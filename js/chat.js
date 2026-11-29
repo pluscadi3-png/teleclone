@@ -572,7 +572,7 @@ function renderAttachmentHtml(att) {
     let anchorId = null;
     let anchorDelta = 0;
     const cRectBefore = container.getBoundingClientRect();
-    if (!shouldStickBottom && !wasNearBottom) {
+    if (!shouldStickBottom) {
       const existingRows = container.querySelectorAll(".msg-row[data-msg-id]");
       for (let i = 0; i < existingRows.length; i++) {
         const r = existingRows[i].getBoundingClientRect();

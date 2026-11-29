@@ -353,10 +353,6 @@
           _renderedMsgSig.set(cid, msgListSignature(chat.messages));
           if (window.ChatUI && String(Store.getState().activeChatId) === String(cid)) {
             window.ChatUI.renderActiveChat(true);
-            const afterEl = getMsgScrollEl();
-            if (afterEl && prevHeight > 0) {
-              afterEl.scrollTop = afterEl.scrollHeight - prevHeight + prevTop;
-            }
           }
         }
       }
