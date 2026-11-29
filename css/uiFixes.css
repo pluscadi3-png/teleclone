@@ -5531,11 +5531,7 @@ body.tc-acc-switching #messages-container {
   pointer-events: none !important;
 }
 
-#chat-list,
-#sidebar-tab-panel,
-#messages-container {
-  transition: opacity 0.16s ease;
-}
+
 
 #account-list .tc-dacc-row {
   width: 100%;
@@ -6006,3 +6002,44 @@ body.tc-acc-switching #messages-container {
   color: #ffffff;
 }
 /* === TC_CHAT_ACTIONS_END === */
+
+/* === TC_ANTI_FLICKER_START === */
+/* Prevent Android WebView / mobile viewport height jump & GPU layer flicker */
+html,
+body {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-container,
+.app-shell,
+#app {
+  height: 100% !important;
+  height: 100dvh !important;
+}
+
+#chat-list,
+#messages-container,
+#sidebar-tab-panel {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Disable expensive backdrop-filter blurs on mobile/touch WebViews where they trigger full-screen flashes */
+@media (max-width: 900px), (hover: none) {
+  .tc-vc-overlay,
+  .tc-ca-overlay,
+  .modal-overlay,
+  .chat-dropdown,
+  .context-menu,
+  #live-chat-ctx-menu,
+  .drawer-overlay,
+  #drawer-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+/* === TC_ANTI_FLICKER_END === */

@@ -185,8 +185,14 @@
     else checkConnectivity();
 
     scanVisibleMedia();
+    let scanTimer = null;
     const obs = new MutationObserver(() => {
-      if (navigator.onLine) scanVisibleMedia();
+      if (!navigator.onLine || document.hidden) return;
+      if (scanTimer) return;
+      scanTimer = setTimeout(() => {
+        scanTimer = null;
+        if (navigator.onLine && !document.hidden) scanVisibleMedia();
+      }, 900);
     });
     obs.observe(document.body, { childList: true, subtree: true });
 

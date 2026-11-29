@@ -399,18 +399,26 @@
     if (window._tcLiveCtxObsStarted) return;
     window._tcLiveCtxObsStarted = true;
 
-    const obs = new MutationObserver(() => {
+    let menuAttrObs = null;
+    const attachMenuObserver = () => {
       const menu = document.getElementById("live-chat-ctx-menu");
-      if (menu && !menu.classList.contains("hidden") && menu.style.display !== "none") {
+      if (!menu || menu._tcAttrObsAttached) return;
+      menu._tcAttrObsAttached = true;
+      menuAttrObs = new MutationObserver(() => {
+        if (!menu.classList.contains("hidden") && menu.style.display !== "none") {
+          enhanceLiveCtxMenu();
+        }
+      });
+      menuAttrObs.observe(menu, { attributes: true, attributeFilter: ["class", "style"] });
+      if (!menu.classList.contains("hidden") && menu.style.display !== "none") {
         enhanceLiveCtxMenu();
       }
+    };
+    attachMenuObserver();
+    const bodyChildObs = new MutationObserver(() => {
+      attachMenuObserver();
     });
-    obs.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class", "style"]
-    });
+    bodyChildObs.observe(document.body, { childList: true });
 
     // Track which chat row was right-clicked or long-pressed in sidebar
     const trackChatItem = (e) => {
