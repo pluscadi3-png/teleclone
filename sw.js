@@ -1,4 +1,4 @@
-const SHELL_CACHE = "teleclone-shell-v42";
+const SHELL_CACHE = "teleclone-shell-v43";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
 

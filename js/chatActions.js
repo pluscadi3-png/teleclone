@@ -305,7 +305,210 @@
   }
 
   // ===== 5. Global Click Interceptors =====
+  /* === TC_LIVE_CTX_ENHANCER === */
+  let lastCtxChatId = null;
+
+  function getContextTargetChat() {
+    if (lastCtxChatId && window.Store) {
+      const c = window.Store.getChatById(String(lastCtxChatId));
+      if (c) return c;
+    }
+    return getActiveChat();
+  }
+
+  function closeLiveCtxMenu() {
+    const m = document.getElementById("live-chat-ctx-menu");
+    if (m) {
+      m.classList.add("hidden");
+      m.style.display = "none";
+    }
+  }
+
+  function closePeerProfileIfOpen() {
+    const upMenu = document.getElementById("tcUpMoreMenu");
+    if (upMenu) upMenu.classList.add("hidden");
+    const backBtn = document.getElementById("tcUpBackBtn");
+    if (backBtn) {
+      backBtn.click();
+      return;
+    }
+    const ov = document.getElementById("tc-user-profile-overlay") || document.querySelector(".tc-up-overlay");
+    if (ov) ov.remove();
+  }
+
+  function enhanceLiveCtxMenu() {
+    const menu = document.getElementById("live-chat-ctx-menu");
+    if (!menu) return;
+    if (menu.classList.contains("hidden") || menu.style.display === "none") return;
+
+    const chat = getContextTargetChat();
+    if (!chat) return;
+
+    const sig = String(chat.id) + ":" + (chat.blockedByMe ? "1" : "0") + ":" + (isBlockableChat(chat) ? "1" : "0");
+    if (menu.dataset.tcEnhancedSig === sig && menu.querySelector('[data-tc-ca="clear"]')) {
+      return;
+    }
+
+    menu.querySelectorAll("[data-tc-ca]").forEach((el) => el.remove());
+
+    const btns = Array.from(menu.querySelectorAll("button"));
+    const delBtn = btns.find((b) => {
+      const t = (b.textContent || "").toLowerCase();
+      const d = (b.dataset.act || b.dataset.ctx || b.dataset.action || "").toLowerCase();
+      return d === "delete" || t.includes("delete");
+    });
+
+    const baseCls = delBtn ? delBtn.className : (btns[0] ? btns[0].className : "context-item danger");
+
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = baseCls.includes("danger") ? baseCls : (baseCls + " danger");
+    clearBtn.setAttribute("data-tc-ca", "clear");
+    clearBtn.innerHTML = "&#129529; Clear History";
+
+    let blockBtn = null;
+    if (isBlockableChat(chat)) {
+      blockBtn = document.createElement("button");
+      blockBtn.type = "button";
+      blockBtn.className = baseCls.includes("danger") ? baseCls : (baseCls + " danger");
+      blockBtn.setAttribute("data-tc-ca", "block");
+      blockBtn.innerHTML = chat.blockedByMe ? "&#9989; Unblock User" : "&#128683; Block User";
+    }
+
+    if (delBtn && delBtn.parentElement === menu) {
+      menu.insertBefore(clearBtn, delBtn);
+      if (blockBtn) menu.insertBefore(blockBtn, delBtn);
+    } else {
+      menu.appendChild(clearBtn);
+      if (blockBtn) menu.appendChild(blockBtn);
+    }
+
+    menu.dataset.tcEnhancedSig = sig;
+
+    // Keep dropdown inside viewport on small mobile screens
+    requestAnimationFrame(() => {
+      const r = menu.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 10) {
+        const nextTop = Math.max(10, window.innerHeight - r.height - 12);
+        menu.style.top = nextTop + "px";
+      }
+    });
+  }
+
+  function startCtxMenuObserver() {
+    if (window._tcLiveCtxObsStarted) return;
+    window._tcLiveCtxObsStarted = true;
+
+    const obs = new MutationObserver(() => {
+      const menu = document.getElementById("live-chat-ctx-menu");
+      if (menu && !menu.classList.contains("hidden") && menu.style.display !== "none") {
+        enhanceLiveCtxMenu();
+      }
+    });
+    obs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"]
+    });
+
+    // Track which chat row was right-clicked or long-pressed in sidebar
+    const trackChatItem = (e) => {
+      const item = e.target && e.target.closest ? e.target.closest(".chat-item[data-chat-id], [data-chat-id]") : null;
+      if (item && item.closest("#chat-list, .chat-list, .sidebar")) {
+        lastCtxChatId = item.getAttribute("data-chat-id") || null;
+      }
+    };
+    document.addEventListener("contextmenu", trackChatItem, true);
+    document.addEventListener("pointerdown", trackChatItem, true);
+
+    // Handle clicks on injected items + Delete inside #live-chat-ctx-menu and Peer Profile menu
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (e.target && e.target.closest && e.target.closest("#chat-more-btn")) {
+          lastCtxChatId = null;
+          setTimeout(enhanceLiveCtxMenu, 0);
+          setTimeout(enhanceLiveCtxMenu, 40);
+          return;
+        }
+
+        // Sync Peer Profile Block label on open
+        if (e.target && e.target.closest && e.target.closest("#tcUpMoreBtn")) {
+          setTimeout(() => {
+            const c = getActiveChat();
+            const b = document.querySelector('#tcUpMoreMenu [data-up-more="block"]');
+            if (b && c) {
+              b.innerHTML = c.blockedByMe ? "&#9989; Unblock User" : "&#128683; Block User";
+            }
+          }, 0);
+          return;
+        }
+
+        // Handle Peer Profile Clear History & Delete Chat
+        const upClear = e.target && e.target.closest ? e.target.closest('[data-up-more="clear"]') : null;
+        if (upClear) {
+          const chat = getActiveChat();
+          if (chat) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            closePeerProfileIfOpen();
+            handleClearChat(chat);
+          }
+          return;
+        }
+
+        const upDelete = e.target && e.target.closest ? e.target.closest('[data-up-more="delete"]') : null;
+        if (upDelete) {
+          const chat = getActiveChat();
+          if (chat) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            closePeerProfileIfOpen();
+            handleDeleteChat(chat);
+          }
+          return;
+        }
+
+        // Handle injected Clear / Block inside #live-chat-ctx-menu
+        const caBtn = e.target && e.target.closest ? e.target.closest("#live-chat-ctx-menu [data-tc-ca]") : null;
+        if (caBtn) {
+          const act = caBtn.getAttribute("data-tc-ca");
+          const chat = getContextTargetChat();
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          closeLiveCtxMenu();
+          if (act === "clear") handleClearChat(chat);
+          else if (act === "block") handleToggleBlock(chat, false);
+          return;
+        }
+
+        // Intercept Delete inside #live-chat-ctx-menu so it uses our confirmation modal (for me / for both)
+        const ctxBtn = e.target && e.target.closest ? e.target.closest("#live-chat-ctx-menu button") : null;
+        if (ctxBtn && !ctxBtn.hasAttribute("data-tc-ca")) {
+          const t = (ctxBtn.textContent || "").toLowerCase();
+          const d = (ctxBtn.dataset.act || ctxBtn.dataset.ctx || ctxBtn.dataset.action || "").toLowerCase();
+          if (d === "delete" || t.includes("delete")) {
+            const chat = getContextTargetChat();
+            if (chat) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              closeLiveCtxMenu();
+              handleDeleteChat(chat);
+            }
+          }
+        }
+      },
+      true
+    );
+  }
+
   function bindEvents() {
+    startCtxMenuObserver();
     if (window._tcChatActionsBound) return;
     window._tcChatActionsBound = true;
 
