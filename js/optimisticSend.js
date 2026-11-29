@@ -180,22 +180,37 @@
       : -1;
 
     if (tempId && resolvedTempIds.has(tempId) && idx === -1) {
-      // Ensure serverMsg still exists even if loadChatMessages wiped it
       if (serverMsg && serverMsg.id && !chat.messages.some((m) => String(m.id) === String(serverMsg.id))) {
-        chat.messages.push({ ...serverMsg, status: serverMsg.status || "sent", _justConfirmedAt: nowMs });
-        refreshChatUI(cid, true);
+        chat.messages.push({
+          ...serverMsg,
+          status: serverMsg.status || "sent",
+          _replacedTempId: tempId,
+          _justConfirmedAt: nowMs
+        });
+        refreshChatUI(cid, false);
       }
       return;
     }
 
     if (idx === -1) {
-      // Temp bubble missing (e.g. race with loadChatMessages) -> insert confirmed message directly
       if (serverMsg && serverMsg.id) {
-        if (!chat.messages.some((m) => String(m.id) === String(serverMsg.id))) {
-          chat.messages.push({ ...serverMsg, status: serverMsg.status || "sent", _justConfirmedAt: nowMs });
+        const ex = chat.messages.findIndex((m) => String(m.id) === String(serverMsg.id));
+        if (ex === -1) {
+          chat.messages.push({
+            ...serverMsg,
+            status: serverMsg.status || "sent",
+            _replacedTempId: tempId || undefined,
+            _justConfirmedAt: nowMs
+          });
+        } else {
+          chat.messages[ex] = {
+            ...chat.messages[ex],
+            ...serverMsg,
+            status: chat.messages[ex].status === "read" ? "read" : (serverMsg.status || "sent")
+          };
         }
         if (tempId) resolvedTempIds.add(tempId);
-        refreshChatUI(cid, true);
+        refreshChatUI(cid, false);
       }
       return;
     }
@@ -209,7 +224,8 @@
         chat.messages[existingIdx] = {
           ...chat.messages[existingIdx],
           ...serverMsg,
-          status: serverMsg.status || "sent",
+          status: chat.messages[existingIdx].status === "read" ? "read" : (serverMsg.status || "sent"),
+          _replacedTempId: tempId || old._tempId,
           _justConfirmedAt: nowMs
         };
         chat.messages.splice(idx, 1);
@@ -217,6 +233,7 @@
         chat.messages[idx] = {
           ...serverMsg,
           status: serverMsg.status || "sent",
+          _replacedTempId: tempId || old._tempId,
           _justConfirmedAt: nowMs
         };
       }
@@ -254,7 +271,11 @@
     const sid = String(serverMsg.id);
     const alreadyIdx = chat.messages.findIndex((m) => String(m.id) === sid);
     if (alreadyIdx !== -1) {
-      chat.messages[alreadyIdx] = { ...chat.messages[alreadyIdx], ...serverMsg };
+      chat.messages[alreadyIdx] = {
+        ...chat.messages[alreadyIdx],
+        ...serverMsg,
+        status: chat.messages[alreadyIdx].status === "read" ? "read" : (serverMsg.status || chat.messages[alreadyIdx].status)
+      };
       return true;
     }
 
@@ -264,12 +285,13 @@
     const sType = sHasAtt ? (serverMsg.attachment.type || "") : "";
 
     let matchIdx = -1;
+    let fallbackTextIdx = -1;
+
+    // ONLY match truly pending bubbles (never overwrite an already-confirmed message!)
     for (let i = 0; i < chat.messages.length; i++) {
       const m = chat.messages[i];
-      const isCandidate =
-        m.sender === "me" &&
-        (m._pending || (m._justConfirmedAt && now - m._justConfirmedAt < 10000));
-      if (!isCandidate) continue;
+      const isPending = m.sender === "me" && (m._pending === true || String(m.id || "").startsWith("temp_"));
+      if (!isPending) continue;
 
       const mHasAtt = Boolean(m.attachment);
       if (sHasAtt !== mHasAtt) continue;
@@ -280,19 +302,32 @@
           matchIdx = i;
           break;
         }
-      } else if ((m.text || "").trim() === sText) {
-        matchIdx = i;
-        break;
+      } else {
+        const mText = (m.text || "").trim();
+        const mTrans = (m._translatedText || "").trim();
+        if (mText === sText || (mTrans && mTrans === sText)) {
+          matchIdx = i;
+          break;
+        }
+        // Fallback when outgoing auto-translator changed text before WS confirmation
+        if (fallbackTextIdx === -1 && now - (Number(m.timestamp) || 0) < 20000) {
+          fallbackTextIdx = i;
+        }
       }
     }
 
+    if (matchIdx === -1 && fallbackTextIdx !== -1 && !sHasAtt) {
+      matchIdx = fallbackTextIdx;
+    }
     if (matchIdx === -1) return false;
 
     const old = chat.messages[matchIdx];
-    if (old._tempId) resolvedTempIds.add(old._tempId);
+    const oldTempId = old._tempId || (String(old.id).startsWith("temp_") ? String(old.id) : undefined);
+    if (oldTempId) resolvedTempIds.add(oldTempId);
     chat.messages[matchIdx] = {
       ...serverMsg,
       status: serverMsg.status || "sent",
+      _replacedTempId: oldTempId,
       _justConfirmedAt: Date.now()
     };
     releaseBlobLater(old._localUrl);

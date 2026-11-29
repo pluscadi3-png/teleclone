@@ -355,6 +355,131 @@ function renderAttachmentHtml(att) {
       .join("");
   }
 
+  let _lastRenderedChatId = null;
+  let _lastRenderedSearchQ = "";
+
+  function dedupeAndSortChatMessages(rawList) {
+    if (!Array.isArray(rawList) || rawList.length <= 1) return Array.isArray(rawList) ? rawList : [];
+    const statusRank = { failed: 0, sending: 1, sent: 2, delivered: 3, read: 4 };
+    const byId = new Map();
+    const replacedTemps = new Set();
+
+    for (const m of rawList) {
+      if (!m) continue;
+      if (m._replacedTempId) replacedTemps.add(String(m._replacedTempId));
+    }
+
+    for (const m of rawList) {
+      if (!m || m.id === undefined || m.id === null) continue;
+      const idStr = String(m.id);
+      if (m._tempId && replacedTemps.has(String(m._tempId))) continue;
+      if (idStr.startsWith("temp_") && replacedTemps.has(idStr)) continue;
+
+      const prev = byId.get(idStr);
+      if (!prev) {
+        byId.set(idStr, m);
+      } else {
+        const pRank = statusRank[prev.status] ?? 1;
+        const nRank = statusRank[m.status] ?? 1;
+        byId.set(idStr, nRank >= pRank ? { ...prev, ...m } : { ...m, ...prev });
+      }
+    }
+
+    const list = Array.from(byId.values());
+    list.sort((a, b) => {
+      const aId = String(a.id);
+      const bId = String(b.id);
+      const aPending = Boolean(a._pending) || aId.startsWith("temp_");
+      const bPending = Boolean(b._pending) || bId.startsWith("temp_");
+      if (aPending !== bPending) return aPending ? 1 : -1;
+
+      const aNum = /^\d+$/.test(aId) ? Number(aId) : null;
+      const bNum = /^\d+$/.test(bId) ? Number(bId) : null;
+      if (aNum !== null && bNum !== null) return aNum - bNum;
+      return (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0);
+    });
+    return list;
+  }
+
+  function buildTicksHtml(msg) {
+    if (msg.sender !== "me") return "";
+    if (msg.status === "sending") return '<span class="msg-tick-sending" title="Sending">??</span>';
+    if (msg.status === "failed") return '<span class="msg-tick-failed" title="Failed">?</span>';
+    if (msg.status === "read") return "??";
+    return "?";
+  }
+
+  function buildMsgContentSig(msg, isMatch) {
+    const att = msg.attachment;
+    return JSON.stringify([
+      msg.sender || "",
+      msg.senderName || "",
+      msg.text || "",
+      Boolean(msg.edited),
+      Boolean(msg.silent),
+      msg.time || "",
+      msg.replyTo ? [msg.replyTo.id || "", msg.replyTo.author || "", msg.replyTo.text || ""] : null,
+      att ? [att.type || "", att.src || "", att.name || "", att.duration || "", Boolean(att._uploading)] : null,
+      msg.reactions || null,
+      msg.poll || null,
+      msg.inlineKeyboard || null,
+      Boolean(isMatch)
+    ]);
+  }
+
+  function buildMsgRowHtml(msg, isMatch) {
+    const isMe = msg.sender === "me";
+    const replyHtml = msg.replyTo
+      ? `
+          <div class="msg-reply-box" data-reply-id="${escapeHtml(String(msg.replyTo.id || ""))}" data-reply-text="${escapeHtml(msg.replyTo.text || "")}" data-reply-author="${escapeHtml(msg.replyTo.author || "")}">
+            <span class="msg-reply-author">${escapeHtml(msg.replyTo.author)}</span>
+            <span class="msg-reply-snippet">${escapeHtml(msg.replyTo.text)}</span>
+          </div>
+        `
+      : "";
+
+    const fwdInfo = window.TCChatEnhancements
+      ? window.TCChatEnhancements.parseForwarded(msg.text)
+      : null;
+    const forwardHtml = fwdInfo
+      ? window.TCChatEnhancements.renderForwardHeader(fwdInfo)
+      : "";
+    const displayText = fwdInfo ? fwdInfo.body : (msg.text || "");
+    const ticks = buildTicksHtml(msg);
+
+    return `
+      <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${escapeHtml(String(msg.id))}">
+        <div class="msg-bubble" data-msg-id="${escapeHtml(String(msg.id))}">
+          ${!isMe && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : ""}
+          ${forwardHtml}
+          ${replyHtml}
+          ${renderAttachmentHtml(msg.attachment)}
+          ${renderPollHtml(msg)}
+          ${displayText ? `<div class="msg-text">${formatMessageText(displayText)}</div>` : ""}
+          ${renderReactionsHtml(msg)}
+          <div class="msg-meta">
+            ${msg.silent ? '<span title="Sent silently">??</span>' : ""}
+            ${msg.edited ? "<span>edited</span>" : ""}
+            <span>${escapeHtml(msg.time)}</span>
+            ${isMe ? `<span class="msg-ticks">${ticks}</span>` : ""}
+          </div>
+        </div>
+        ${renderInlineKeyboardHtml(msg)}
+      </div>
+    `;
+  }
+
+  function createRowElement(msg, isMatch, contentSig, statusSig) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = buildMsgRowHtml(msg, isMatch).trim();
+    const row = tpl.content.firstElementChild;
+    if (row) {
+      row.dataset.tcContentSig = contentSig;
+      row.dataset.tcStatusSig = statusSig;
+    }
+    return row;
+  }
+
   function renderActiveChat(keepScroll = false) {
     const chat = getActiveChat();
     if (!chat) return;
@@ -378,16 +503,21 @@ function renderAttachmentHtml(att) {
 
     renderReplyKeyboard(chat);
 
-    // Render Messages
-    const msgs = chat.messages || [];
+    // Deduplicate & sort messages chronologically so bubbles never repeat or jump order
+    const msgs = dedupeAndSortChatMessages(chat.messages || []);
+    chat.messages = msgs;
+
     const searchQ = inChatSearchQuery.trim().toLowerCase();
+    const chatIdStr = String(chat.id);
     let matchCount = 0;
 
     if (msgs.length === 0) {
+      _lastRenderedChatId = chatIdStr;
+      _lastRenderedSearchQ = searchQ;
       if (chat.isBot) {
         els.messagesContainer.innerHTML = `
           <div class="bot-intro-card">
-            <div style="font-size:34px;margin-bottom:8px;">🤖</div>
+            <div style="font-size:34px;margin-bottom:8px;">??</div>
             <h3>What can ${escapeHtml(chat.name)} do?</h3>
             <p>${escapeHtml(chat.description || "Press START below to interact with this bot.")}</p>
           </div>
@@ -396,69 +526,151 @@ function renderAttachmentHtml(att) {
         els.messagesContainer.innerHTML = `<div class="date-divider">No messages here yet. Say hello!</div>`;
       }
       els.searchCount.textContent = "";
+      updateActionButton();
       return;
     }
 
-    const htmlParts = [`<div class="date-divider">Today</div>`];
+    const container = els.messagesContainer;
+    const sameChatView =
+      _lastRenderedChatId === chatIdStr &&
+      _lastRenderedSearchQ === searchQ &&
+      Boolean(container.querySelector(".date-divider")) &&
+      Boolean(container.querySelector(".msg-row[data-msg-id]"));
 
-    msgs.forEach((msg) => {
-      const isMe = msg.sender === "me";
-      const isMatch = searchQ && (msg.text || "").toLowerCase().includes(searchQ);
-      if (isMatch) matchCount++;
+    if (!sameChatView) {
+      _lastRenderedChatId = chatIdStr;
+      _lastRenderedSearchQ = searchQ;
+      const frag = document.createDocumentFragment();
+      const divider = document.createElement("div");
+      divider.className = "date-divider";
+      divider.textContent = "Today";
+      frag.appendChild(divider);
 
-      const replyHtml = msg.replyTo
-        ? `
-          <div class="msg-reply-box" data-reply-id="${escapeHtml(String(msg.replyTo.id || ""))}" data-reply-text="${escapeHtml(msg.replyTo.text || "")}" data-reply-author="${escapeHtml(msg.replyTo.author || "")}">
-            <span class="msg-reply-author">${escapeHtml(msg.replyTo.author)}</span>
-            <span class="msg-reply-snippet">${escapeHtml(msg.replyTo.text)}</span>
-          </div>
-        `
-        : "";
+      msgs.forEach((msg) => {
+        const isMatch = Boolean(searchQ && (msg.text || "").toLowerCase().includes(searchQ));
+        if (isMatch) matchCount++;
+        const row = createRowElement(msg, isMatch, buildMsgContentSig(msg, isMatch), String(msg.status || ""));
+        if (row) frag.appendChild(row);
+      });
 
-     const fwdInfo = window.TCChatEnhancements
-        ? window.TCChatEnhancements.parseForwarded(msg.text)
-        : null;
-      const forwardHtml = fwdInfo
-        ? window.TCChatEnhancements.renderForwardHeader(fwdInfo)
-        : "";
-      const displayText = fwdInfo ? fwdInfo.body : (msg.text || "");
-const ticks = isMe
-        ? msg.status === "sending"
-          ? '<span class="msg-tick-sending" title="Sending">🕒</span>'
-          : msg.status === "failed"
-          ? '<span class="msg-tick-failed" title="Failed">❗</span>'
-          : msg.status === "read"
-          ? "✓✓"
-          : "✓"
-        : "";
+      container.innerHTML = "";
+      container.appendChild(frag);
+      els.searchCount.textContent = searchQ ? `${matchCount} found` : "";
 
-      htmlParts.push(`
-        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
-          <div class="msg-bubble" data-msg-id="${msg.id}">
-            ${!isMe && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : ""}
-            ${forwardHtml}
-            ${replyHtml}
-            ${renderAttachmentHtml(msg.attachment)}
-            ${renderPollHtml(msg)}
-            ${displayText ? `<div class="msg-text">${formatMessageText(displayText)}</div>` : ""}
-            ${renderReactionsHtml(msg)}
-            <div class="msg-meta">
-              ${msg.silent ? '<span title="Sent silently">🔕</span>' : ""}
-              ${msg.edited ? "<span>edited</span>" : ""}
-              <span>${escapeHtml(msg.time)}</span>
-              ${ticks ? `<span>${ticks}</span>` : ""}
-            </div>
-          </div>
-          ${renderInlineKeyboardHtml(msg)}
-        </div>
-      `);
+      if (!keepScroll) {
+        scrollToBottom(true);
+      }
+      updateActionButton();
+      return;
+    }
+
+    // ===== In-Place Zero-Flicker DOM Patching (same chat) =====
+    const distFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+    const wasNearBottom = distFromBottom < 90;
+    const shouldStickBottom = !keepScroll;
+
+    let anchorId = null;
+    let anchorDelta = 0;
+    const cRectBefore = container.getBoundingClientRect();
+    if (!shouldStickBottom && !wasNearBottom) {
+      const existingRows = container.querySelectorAll(".msg-row[data-msg-id]");
+      for (let i = 0; i < existingRows.length; i++) {
+        const r = existingRows[i].getBoundingClientRect();
+        if (r.bottom >= cRectBefore.top + 4) {
+          anchorId = existingRows[i].dataset.msgId;
+          anchorDelta = r.top - cRectBefore.top;
+          break;
+        }
+      }
+    }
+
+    const existingById = new Map();
+    container.querySelectorAll(".msg-row[data-msg-id]").forEach((el) => {
+      const id = el.dataset.msgId;
+      if (id && !existingById.has(id)) {
+        existingById.set(id, el);
+      } else {
+        el.remove();
+      }
     });
 
-    els.messagesContainer.innerHTML = htmlParts.join("");
+    const used = new Set();
+    let cursor = container.querySelector(".date-divider");
+    if (!cursor) {
+      cursor = document.createElement("div");
+      cursor.className = "date-divider";
+      cursor.textContent = "Today";
+      container.insertBefore(cursor, container.firstChild);
+    }
+
+    msgs.forEach((msg) => {
+      const isMatch = Boolean(searchQ && (msg.text || "").toLowerCase().includes(searchQ));
+      if (isMatch) matchCount++;
+
+      const idStr = String(msg.id);
+      const contentSig = buildMsgContentSig(msg, isMatch);
+      const statusSig = String(msg.status || "");
+
+      let row = existingById.get(idStr);
+      if (!row && msg._replacedTempId) {
+        const tempRow = existingById.get(String(msg._replacedTempId));
+        if (tempRow && !used.has(tempRow)) {
+          row = tempRow;
+          existingById.delete(String(msg._replacedTempId));
+          existingById.set(idStr, row);
+          row.dataset.msgId = idStr;
+          const bub = row.querySelector(".msg-bubble");
+          if (bub) bub.dataset.msgId = idStr;
+        }
+      }
+
+      if (row) {
+        if (row.dataset.tcContentSig !== contentSig) {
+          const fresh = createRowElement(msg, isMatch, contentSig, statusSig);
+          if (fresh) {
+            row.replaceWith(fresh);
+            row = fresh;
+            existingById.set(idStr, row);
+          }
+        } else if (row.dataset.tcStatusSig !== statusSig) {
+          row.classList.toggle("is-sending", statusSig === "sending");
+          row.classList.toggle("is-failed", statusSig === "failed");
+          const tickEl = row.querySelector(".msg-ticks");
+          if (tickEl) tickEl.innerHTML = buildTicksHtml(msg);
+          row.dataset.tcStatusSig = statusSig;
+        }
+      } else {
+        row = createRowElement(msg, isMatch, contentSig, statusSig);
+        if (row) existingById.set(idStr, row);
+      }
+
+      if (row) {
+        const expectedNext = cursor ? cursor.nextElementSibling : container.firstElementChild;
+        if (row !== expectedNext) {
+          container.insertBefore(row, expectedNext);
+        }
+        cursor = row;
+        used.add(row);
+      }
+    });
+
+    container.querySelectorAll(".msg-row[data-msg-id]").forEach((el) => {
+      if (!used.has(el)) el.remove();
+    });
+
     els.searchCount.textContent = searchQ ? `${matchCount} found` : "";
 
-    if (!keepScroll) {
+    if (shouldStickBottom) {
       scrollToBottom(true);
+    } else if (anchorId) {
+      const aRow = existingById.get(anchorId);
+      if (aRow) {
+        const cRectAfter = container.getBoundingClientRect();
+        const diff = (aRow.getBoundingClientRect().top - cRectAfter.top) - anchorDelta;
+        if (Math.abs(diff) > 1) {
+          container.scrollTop += diff;
+        }
+      }
     }
     updateActionButton();
   }

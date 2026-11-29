@@ -269,13 +269,28 @@
       const nowKeep = Date.now();
       const extraLocal = (chat.messages || []).filter((m) => {
         if (!m || serverIds.has(String(m.id))) return false;
-        if (m._pending || String(m.id || "").startsWith("temp_")) return true;
-        if (m._justConfirmedAt && nowKeep - m._justConfirmedAt < 25000) return true;
-        const numId = Number(m.id);
+        if (m._pending || String(m.id || "").startsWith("temp_")) {
+          return nowKeep - (Number(m.timestamp) || 0) < 45000;
+        }
+        const idStr = String(m.id || "");
+        const numId = /^\d+$/.test(idStr) ? Number(idStr) : NaN;
         if (Number.isFinite(numId) && numId > maxServerNumId) return true;
         return false;
       });
-      const merged = serverMsgs.concat(extraLocal);
+      const mergedMap = new Map();
+      for (const m of serverMsgs.concat(extraLocal)) {
+        if (!m) continue;
+        mergedMap.set(String(m.id), m);
+      }
+      const merged = Array.from(mergedMap.values()).sort((a, b) => {
+        const aP = Boolean(a._pending) || String(a.id).startsWith("temp_");
+        const bP = Boolean(b._pending) || String(b.id).startsWith("temp_");
+        if (aP !== bP) return aP ? 1 : -1;
+        const aN = /^\d+$/.test(String(a.id)) ? Number(a.id) : null;
+        const bN = /^\d+$/.test(String(b.id)) ? Number(b.id) : null;
+        if (aN !== null && bN !== null) return aN - bN;
+        return (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0);
+      });
 
       const newSig = msgListSignature(merged);
       const prevSig = _renderedMsgSig.get(cid);
@@ -314,7 +329,7 @@
     const chat = Store.getChatById(cid);
     if (!chat || chat._loadingOlder || chat._hasMore === false) return;
 
-    const firstReal = (chat.messages || []).find((m) => m && /^d+$/.test(String(m.id)));
+    const firstReal = (chat.messages || []).find((m) => m && /^\d+$/.test(String(m.id)));
     if (!firstReal) {
       chat._hasMore = false;
       return;
@@ -458,7 +473,11 @@
             // Mark read on server silently
             api(`/api/chats/${cid}/messages?limit=1`).catch(() => {});
           }
-          if (window.ChatUI) window.ChatUI.renderActiveChat();
+          if (window.ChatUI) {
+            const sc = getMsgScrollEl();
+            const nearBot = !sc || (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < 120;
+            window.ChatUI.renderActiveChat(!(msg.sender === "me" || nearBot));
+          }
         } else if (msg.sender !== "me") {
           chat.unreadCount = (chat.unreadCount || 0) + 1;
         }
@@ -664,6 +683,11 @@
             typeof window.TCTranslator.translateOutgoing === "function"
           ) {
             outgoingText = await window.TCTranslator.translateOutgoing(cid, outgoingText, tempId);
+            if (tempId) {
+              const _tcChat = Store.getChatById(cid);
+              const _tcPend = _tcChat && (_tcChat.messages || []).find((m) => m._tempId === tempId || String(m.id) === String(tempId));
+              if (_tcPend) _tcPend._translatedText = outgoingText;
+            }
           }
 
           const res = await api(`/api/chats/${cid}/messages`, {
