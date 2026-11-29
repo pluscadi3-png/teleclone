@@ -105,7 +105,11 @@
       senderId: String(m.senderId),
       sender: myId && String(m.senderId) === myId ? "me" : "them",
       viewsCount: Number(m.viewsCount || 1),
-      commentsCount: Number(m.commentsCount || 0)
+      commentsCount: Number(m.commentsCount || 0),
+      senderInitials: m.senderInitials || "",
+      senderAvatarColor: m.senderAvatarColor || "#3390ec",
+      senderAvatarUrl: m.senderAvatarUrl || "",
+      senderRole: m.senderRole || "member"
     };
   }
 
@@ -120,6 +124,9 @@
       myRole: c.myRole || "member",
       commentsEnabled: c.commentsEnabled !== false,
       signMessages: Boolean(c.signMessages),
+      membersCanSend: c.membersCanSend !== false,
+      membersCanMedia: c.membersCanMedia !== false,
+      slowModeSeconds: Number(c.slowModeSeconds || 0),
       botStarted: true,
       messages: existingMessages !== null ? existingMessages : []
     };

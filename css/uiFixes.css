@@ -6227,3 +6227,97 @@ body.tc-acc-switching #messages-container {
 .msg-row {
   animation: none !important;
 }
+
+
+/* === Realistic Telegram Group UI === */
+.msg-row.group-in {
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(86%, 560px);
+}
+.msg-row.group-in > .msg-bubble {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 42px);
+}
+.msg-row.group-in > .inline-keyboard {
+  flex-basis: 100%;
+  margin-left: 40px;
+}
+.grp-msg-av {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.grp-msg-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.grp-sender-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 3px;
+  cursor: pointer;
+}
+.grp-sender-head .msg-sender-name { margin-bottom: 0; font-weight: 700; font-size: 13px; }
+.grp-role-tag { font-size: 11px; opacity: 0.68; font-weight: 500; }
+.tc-group-restrict-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 16px;
+  background: var(--bg-surface, #17212b);
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+  font-size: 13.5px;
+  opacity: 0.85;
+}
+.tc-grp-slow-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-color, #5eb5f7);
+  background: rgba(51, 144, 236, 0.16);
+  padding: 3px 7px;
+  border-radius: 10px;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.tc-mention-popup {
+  background: var(--bg-surface, #17212b);
+  border-top: 1px solid rgba(128, 128, 128, 0.22);
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.tc-mention-item {
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.tc-mention-item:active, .tc-mention-item:hover { background: rgba(128, 128, 128, 0.14); }
+.tc-mention-meta { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.tc-mention-name { font-size: 13.5px; font-weight: 600; }
+.tc-mention-un { font-size: 12px; opacity: 0.65; }
+.tc-gmg-add-row { display: flex; gap: 8px; }
+.tc-gmg-add-row .tc-mg-inp { flex: 1; }
+.tc-grp-qcard { display: flex; flex-direction: column; gap: 14px; }
+.tc-grp-qtop { display: flex; align-items: center; gap: 12px; }
+.tc-grp-qbtns { display: flex; flex-direction: column; gap: 8px; }
