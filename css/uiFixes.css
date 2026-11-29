@@ -5874,3 +5874,67 @@ body.tc-acc-switching #messages-container {
   }
 }
 /* === TC_VC_TOGGLE_END === */
+
+
+/* === Chat Actions Modal & Block Banner === */
+.tc-ca-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(0, 0, 0, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.tc-ca-dialog {
+  width: 100%;
+  max-width: 340px;
+  background: var(--bg-surface, #1e2733);
+  color: var(--text-primary, #ffffff);
+  border-radius: 14px;
+  padding: 18px 18px 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+.tc-ca-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+.tc-ca-body { font-size: 14px; opacity: 0.88; line-height: 1.45; margin-bottom: 14px; }
+.tc-ca-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+.tc-ca-check input { width: 17px; height: 17px; accent-color: #3390ec; }
+.tc-ca-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.tc-ca-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tc-ca-btn.cancel { color: var(--accent-color, #5eb5f7); }
+.tc-ca-btn.danger { color: #ff595a; }
+.tc-block-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg-surface, #17212b);
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+  font-size: 14px;
+}
+.tc-unblock-btn {
+  border: none;
+  background: #3390ec;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}

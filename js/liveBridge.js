@@ -113,6 +113,8 @@
       id: String(c.id),
       peerUserId: c.peerUserId ? String(c.peerUserId) : null,
       pinnedMessageId: c.pinnedMessageId ? String(c.pinnedMessageId) : null,
+      blockedByMe: Boolean(c.blockedByMe),
+      blockedMe: Boolean(c.blockedMe),
       botStarted: true,
       messages: existingMessages !== null ? existingMessages : []
     };
@@ -501,6 +503,39 @@
         if (!chat) return;
         chat.pinnedMessageId = data.pinnedMessageId ? String(data.pinnedMessageId) : null;
         if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
+      } else if (data.type === "chat_cleared") {
+        const chat = Store.getChatById(String(data.chatId));
+        if (chat) {
+          chat.messages = [];
+          chat.unreadCount = 0;
+          chat.lastMessage = "No messages yet";
+          chat.lastSender = "";
+          chat.pinnedMessageId = null;
+          scheduleRenderAll();
+          if (window.ChatUI && String(state.activeChatId) === String(chat.id)) window.ChatUI.renderActiveChat(false);
+        }
+      } else if (data.type === "chat_deleted") {
+        const cid = String(data.chatId);
+        state.chats = (state.chats || []).filter((c) => String(c.id) !== cid);
+        if (String(state.activeChatId) === cid && window.TCChatActions) {
+          window.TCChatActions.closeActiveChatUI();
+        }
+        scheduleRenderAll();
+      } else if (data.type === "block_updated") {
+        const chat = Store.getChatById(String(data.chatId));
+        const myId = currentUser ? String(currentUser.id) : "";
+        if (chat) {
+          if (String(data.blockerId) === myId) chat.blockedByMe = Boolean(data.blocked);
+          else if (String(data.blockedId) === myId) chat.blockedMe = Boolean(data.blocked);
+          if (chat.blockedByMe) { chat.online = false; chat.statusText = "blocked"; }
+          else if (chat.blockedMe) { chat.online = false; chat.statusText = "last seen a long time ago"; }
+          else { chat.statusText = "last seen recently"; }
+          if (String(state.activeChatId) === String(chat.id)) {
+            const stEl = document.getElementById("preview-chat-status");
+            if (stEl) stEl.textContent = chat.statusText;
+            if (window.TCChatActions) window.TCChatActions.syncBlockBanner();
+          }
+        }
       } else if (data.type === "chat_created" || data.type === "chat_updated") {
         await syncChats();
       } else if (data.type === "user_status") {

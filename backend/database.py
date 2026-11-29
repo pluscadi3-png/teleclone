@@ -192,6 +192,26 @@ def init_db():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_members_user ON chat_members(user_id);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_bot_updates_bot ON bot_updates(bot_id, update_id);")
 
+    # Safe per-user chat action columns (Clear History / Delete Chat for me)
+    cm_cols = {r[1] for r in cur.execute("PRAGMA table_info(chat_members)").fetchall()}
+    if "cleared_before_id" not in cm_cols:
+        cur.execute("ALTER TABLE chat_members ADD COLUMN cleared_before_id INTEGER DEFAULT 0;")
+    if "hidden" not in cm_cols:
+        cur.execute("ALTER TABLE chat_members ADD COLUMN hidden INTEGER DEFAULT 0;")
+
+    # Blocked Users table
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS blocked_users (
+        blocker_id INTEGER NOT NULL,
+        blocked_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (blocker_id, blocked_id),
+        FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_blocked_pair ON blocked_users(blocker_id, blocked_id);")
+
     # Seed Official System @BotFather if missing
     existing_bf = cur.execute(
         "SELECT id FROM users WHERE LOWER(username) = 'botfather'"

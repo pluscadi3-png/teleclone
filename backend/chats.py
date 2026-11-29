@@ -193,6 +193,8 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
     bot_token = None
     peer_user_id = None
     members_list = []
+    blocked_by_me = False
+    blocked_me = False
 
     if chat_type == "saved":
         name = "Saved Messages"
@@ -224,7 +226,16 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
                 if peer["bot_owner_id"] == user_id:
                     bot_token = peer["bot_token"]
             else:
-                status_text = "online" if online else "last seen recently"
+                blocked_by_me = bool(conn.execute("SELECT 1 FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?", (user_id, peer["id"])).fetchone())
+                blocked_me = bool(conn.execute("SELECT 1 FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?", (peer["id"], user_id)).fetchone())
+                if blocked_by_me:
+                    online = False
+                    status_text = "blocked"
+                elif blocked_me:
+                    online = False
+                    status_text = "last seen a long time ago"
+                else:
+                    status_text = "online" if online else "last seen recently"
     else:
         # Group or Channel
         m_rows = conn.execute(
@@ -260,15 +271,16 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
             for r in m_rows
         ]
 
+    cleared_before = int(mem["cleared_before_id"] or 0) if "cleared_before_id" in mem.keys() else 0
     last_msg = conn.execute(
         """
         SELECT m.*, u.name AS sender_name
         FROM messages m
         JOIN users u ON u.id = m.sender_id
-        WHERE m.chat_id = ?
+        WHERE m.chat_id = ? AND m.id > ?
         ORDER BY m.id DESC LIMIT 1
         """,
-        (chat_id,),
+        (chat_id, cleared_before),
     ).fetchone()
 
     if last_msg:
@@ -318,6 +330,8 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
         "lastTime": last_time,
         "lastTimestamp": last_ts,
         "members": members_list,
+        "blockedByMe": blocked_by_me,
+        "blockedMe": blocked_me,
     }
 
 
@@ -348,7 +362,7 @@ def list_chats(user: dict = Depends(get_current_user)):
     try:
         _ensure_perf_indexes(conn)
         rows = conn.execute(
-            "SELECT chat_id FROM chat_members WHERE user_id = ?", (user["id"],)
+            "SELECT chat_id FROM chat_members WHERE user_id = ? AND COALESCE(hidden, 0) = 0", (user["id"],)
         ).fetchall()
         chats = []
         for r in rows:
@@ -451,6 +465,8 @@ async def open_or_create_direct(body: DirectChatRequest, user: dict = Depends(ge
         ).fetchone()
 
         if existing:
+            conn.execute("UPDATE chat_members SET hidden = 0 WHERE chat_id = ? AND user_id = ?", (existing["id"], user["id"]))
+            conn.commit()
             return {"ok": True, "chat": serialize_chat_for_user(conn, existing["id"], user["id"])}
 
         now = int(time.time())
@@ -636,16 +652,139 @@ def update_chat_state(chat_id: int, body: ChatStateUpdate, user: dict = Depends(
         conn.close()
 
 
+class ClearChatRequest(BaseModel):
+    forBoth: bool = False
+
+
+@router.post("/chats/{chat_id}/clear")
+async def clear_chat_history(
+    chat_id: int,
+    body: Optional[ClearChatRequest] = None,
+    user: dict = Depends(get_current_user),
+):
+    for_both = bool(body.forBoth) if body else False
+    conn = get_conn()
+    broadcast_both = False
+    try:
+        ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if for_both and chat and chat["type"] in ("personal", "secret", "saved"):
+            conn.execute("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
+            conn.execute("UPDATE chats SET pinned_message_id = NULL WHERE id = ?", (chat_id,))
+            conn.execute("UPDATE chat_members SET unread_count = 0, cleared_before_id = 0 WHERE chat_id = ?", (chat_id,))
+            conn.commit()
+            broadcast_both = True
+        else:
+            row = conn.execute("SELECT COALESCE(MAX(id), 0) AS mid FROM messages WHERE chat_id = ?", (chat_id,)).fetchone()
+            max_id = int(row["mid"]) if row else 0
+            conn.execute(
+                "UPDATE chat_members SET cleared_before_id = MAX(COALESCE(cleared_before_id, 0), ?), unread_count = 0 WHERE chat_id = ? AND user_id = ?",
+                (max_id, chat_id, user["id"]),
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+    if broadcast_both:
+        await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_cleared", "chatId": chat_id, "forBoth": True})
+    return {"ok": True, "forBoth": broadcast_both}
+
+
 @router.delete("/chats/{chat_id}")
-def leave_or_delete_chat(chat_id: int, user: dict = Depends(get_current_user)):
+async def leave_or_delete_chat(
+    chat_id: int,
+    forBoth: bool = Query(default=False),
+    user: dict = Depends(get_current_user),
+):
     conn = get_conn()
     try:
         ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        if chat["type"] == "saved":
+            raise HTTPException(status_code=400, detail="Cannot delete Saved Messages")
+
+        if forBoth and chat["type"] in ("personal", "secret"):
+            await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_deleted", "chatId": chat_id})
+            conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
+            conn.commit()
+            return {"ok": True, "forBoth": True}
+
+        if chat["type"] in ("personal", "bot", "secret"):
+            row = conn.execute("SELECT COALESCE(MAX(id), 0) AS mid FROM messages WHERE chat_id = ?", (chat_id,)).fetchone()
+            max_id = int(row["mid"]) if row else 0
+            conn.execute(
+                "UPDATE chat_members SET hidden = 1, pinned = 0, archived = 0, unread_count = 0, cleared_before_id = MAX(COALESCE(cleared_before_id, 0), ?) WHERE chat_id = ? AND user_id = ?",
+                (max_id, chat_id, user["id"]),
+            )
+            conn.commit()
+            return {"ok": True, "forBoth": False}
+
         conn.execute("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, user["id"]))
         conn.commit()
-        return {"ok": True}
+        return {"ok": True, "forBoth": False}
     finally:
         conn.close()
+
+
+@router.post("/users/{target_user_id}/block")
+async def block_user(target_user_id: int, user: dict = Depends(get_current_user)):
+    if target_user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Cannot block yourself")
+    conn = get_conn()
+    shared_ids = []
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO blocked_users (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)",
+            (user["id"], target_user_id, int(time.time())),
+        )
+        rows = conn.execute(
+            """
+            SELECT c.id FROM chats c
+            JOIN chat_members m1 ON c.id = m1.chat_id AND m1.user_id = ?
+            JOIN chat_members m2 ON c.id = m2.chat_id AND m2.user_id = ?
+            WHERE c.type IN ('personal', 'secret')
+            """,
+            (user["id"], target_user_id),
+        ).fetchall()
+        shared_ids = [r["id"] for r in rows]
+        conn.commit()
+    finally:
+        conn.close()
+
+    for cid in shared_ids:
+        await ws_manager.broadcast_to_chat(
+            cid, {"type": "block_updated", "chatId": cid, "blockerId": user["id"], "blockedId": target_user_id, "blocked": True}
+        )
+    return {"ok": True, "blocked": True, "targetUserId": target_user_id}
+
+
+@router.delete("/users/{target_user_id}/block")
+async def unblock_user(target_user_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    shared_ids = []
+    try:
+        conn.execute("DELETE FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?", (user["id"], target_user_id))
+        rows = conn.execute(
+            """
+            SELECT c.id FROM chats c
+            JOIN chat_members m1 ON c.id = m1.chat_id AND m1.user_id = ?
+            JOIN chat_members m2 ON c.id = m2.chat_id AND m2.user_id = ?
+            WHERE c.type IN ('personal', 'secret')
+            """,
+            (user["id"], target_user_id),
+        ).fetchall()
+        shared_ids = [r["id"] for r in rows]
+        conn.commit()
+    finally:
+        conn.close()
+
+    for cid in shared_ids:
+        await ws_manager.broadcast_to_chat(
+            cid, {"type": "block_updated", "chatId": cid, "blockerId": user["id"], "blockedId": target_user_id, "blocked": False}
+        )
+    return {"ok": True, "blocked": False, "targetUserId": target_user_id}
 
 
 # ==================== MESSAGES ENDPOINTS ====================
@@ -683,16 +822,17 @@ async def get_messages(
                     marked_read = cur.rowcount > 0
                 conn.commit()
 
+        cleared_before = int(mem["cleared_before_id"] or 0) if "cleared_before_id" in mem.keys() else 0
         now_ts = int(time.time())
         if beforeId is not None:
             rows = conn.execute(
-                "SELECT * FROM messages WHERE chat_id = ? AND id < ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT ?",
-                (chat_id, int(beforeId), now_ts, limit + 1),
+                "SELECT * FROM messages WHERE chat_id = ? AND id > ? AND id < ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT ?",
+                (chat_id, cleared_before, int(beforeId), now_ts, limit + 1),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM messages WHERE chat_id = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT ?",
-                (chat_id, now_ts, limit + 1),
+                "SELECT * FROM messages WHERE chat_id = ? AND id > ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT ?",
+                (chat_id, cleared_before, now_ts, limit + 1),
             ).fetchall()
 
         has_more = len(rows) > limit
@@ -721,6 +861,23 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
         chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
         if chat["type"] == "channel" and mem["role"] not in ("owner", "admin"):
             raise HTTPException(status_code=403, detail="Only channel admins can post")
+
+        if chat["type"] in ("personal", "bot", "secret"):
+            peer_row = conn.execute(
+                "SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ? LIMIT 1",
+                (chat_id, user["id"]),
+            ).fetchone()
+            if peer_row and chat["type"] != "bot":
+                pid = peer_row["user_id"]
+                blk = conn.execute(
+                    "SELECT blocker_id FROM blocked_users WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?) LIMIT 1",
+                    (user["id"], pid, pid, user["id"]),
+                ).fetchone()
+                if blk:
+                    if blk["blocker_id"] == user["id"]:
+                        raise HTTPException(status_code=403, detail="You blocked this user. Unblock to send messages.")
+                    raise HTTPException(status_code=403, detail="You cannot send messages to this user.")
+            conn.execute("UPDATE chat_members SET hidden = 0 WHERE chat_id = ?", (chat_id,))
 
     
         ttl = int(body.ttlSeconds) if (body.ttlSeconds and int(body.ttlSeconds) > 0) else None

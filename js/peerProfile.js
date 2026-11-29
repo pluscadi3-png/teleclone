@@ -413,7 +413,8 @@
       : (state.online ? "online" : (state.lastSeen || "last seen recently"));
 
     const blockKey = state.userId || state.username || state.chatId;
-    const isBlocked = getBlockedSet().has(String(blockKey));
+    const _liveC = window.Store && state.chatId ? window.Store.getChatById(String(state.chatId)) : null;
+    const isBlocked = _liveC && typeof _liveC.blockedByMe === "boolean" ? _liveC.blockedByMe : getBlockedSet().has(String(blockKey));
 
     // Available tabs
     const tabs = [];
@@ -559,7 +560,9 @@
             ${!state.isGroupOrChannel ? `<button type="button" data-up-more="contact">➕ Add to Contacts</button>` : ""}
             ${state.username ? `<button type="button" data-up-more="copyuser">📋 Copy @${esc(state.username)}</button>` : ""}
             <button type="button" data-up-more="mute">${state.muted ? "🔔 Unmute Notifications" : "🔕 Mute Notifications"}</button>
+            <button type="button" class="danger" data-up-more="clear">&#129529; Clear History</button>
             ${!state.isGroupOrChannel ? `<button type="button" class="danger" data-up-more="block">${isBlocked ? "✅ Unblock User" : "🚫 Block User"}</button>` : ""}
+            <button type="button" class="danger" data-up-more="delete">&#128465;&#65039; Delete Chat</button>
           </div>
         </div>
 
@@ -672,10 +675,20 @@
         navigator.clipboard?.writeText(`@${state.username}`).catch(() => {});
         toast(`@${state.username} copied`);
       } else if (act === "mute") handleToggleMute(state);
-      else if (act === "block") {
-        const blockedNow = toggleBlockedUser(blockKey);
-        toast(blockedNow ? `${state.name} blocked` : `${state.name} unblocked`);
-        renderPeerProfile();
+      else if (act === "clear" && window.TCChatActions && state.chatId) {
+        const bk = document.getElementById("tcUpBackBtn"); if (bk) bk.click();
+        window.TCChatActions.clearChat(state.chatId);
+      } else if (act === "delete" && window.TCChatActions && state.chatId) {
+        const bk = document.getElementById("tcUpBackBtn"); if (bk) bk.click();
+        window.TCChatActions.deleteChat(state.chatId);
+      } else if (act === "block") {
+        if (window.TCChatActions && state.chatId) {
+          window.TCChatActions.toggleBlock(state.chatId).then(() => renderPeerProfile());
+        } else {
+          const blockedNow = toggleBlockedUser(blockKey);
+          toast(blockedNow ? `${state.name} blocked` : `${state.name} unblocked`);
+          renderPeerProfile();
+        }
       }
     };
     overlay.onclick = () => moreMenu.classList.add("hidden");

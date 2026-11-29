@@ -267,6 +267,16 @@
       <button type="button" class="live-ctx-item" data-lctx="archive">
         <span>${chat.archived ? "📤" : "📦"}</span><span>${chat.archived ? "Unarchive Chat" : "Archive Chat"}</span>
       </button>
+      <button type="button" class="live-ctx-item danger" data-lctx="clear">
+        <span>&#129529;</span><span>Clear History</span>
+      </button>
+      ${
+        (chat.type === "personal" || chat.type === "secret") && !chat.isBot && chat.peerUserId
+          ? `<button type="button" class="live-ctx-item danger" data-lctx="block">
+               <span>${chat.blockedByMe ? "&#9989;" : "&#128683;"}</span><span>${chat.blockedByMe ? "Unblock User" : "Block User"}</span>
+             </button>`
+          : ""
+      }
       ${
         chat.type !== "saved"
           ? `<button type="button" class="live-ctx-item danger" data-lctx="delete">
@@ -277,7 +287,7 @@
     `;
 
     const left = Math.max(8, Math.min(x, window.innerWidth - 210));
-    const top = Math.max(8, Math.min(y, window.innerHeight - 210));
+    const top = Math.max(8, Math.min(y, window.innerHeight - 315));
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
     menu.classList.remove("hidden");
@@ -291,7 +301,9 @@
       if (act === "pin") togglePinLive(chat.id);
       else if (act === "mute") toggleMuteLive(chat.id);
       else if (act === "archive") toggleArchiveLive(chat.id);
-      else if (act === "delete") deleteChatLive(chat.id);
+      else if (act === "clear" && window.TCChatActions) window.TCChatActions.clearChat(chat.id);
+      else if (act === "block" && window.TCChatActions) window.TCChatActions.toggleBlock(chat.id);
+      else if (act === "delete") { if (window.TCChatActions) window.TCChatActions.deleteChat(chat.id); else deleteChatLive(chat.id); }
     };
   }
 
