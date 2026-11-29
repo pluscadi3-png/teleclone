@@ -287,8 +287,6 @@
   }
 
   function installAntiFlickerPatcher() {
-    /* TC_DISABLED_CONFLICT */
-    return;
     const container = document.getElementById("messages-container");
     if (!container || container._tcPatched) return;
 

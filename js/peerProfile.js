@@ -413,8 +413,7 @@
       : (state.online ? "online" : (state.lastSeen || "last seen recently"));
 
     const blockKey = state.userId || state.username || state.chatId;
-    const _liveBlockChat = window.Store && state.chatId ? window.Store.getChatById(String(state.chatId)) : null;
-    const isBlocked = _liveBlockChat && typeof _liveBlockChat.blockedByMe === "boolean" ? _liveBlockChat.blockedByMe : getBlockedSet().has(String(blockKey));
+    const isBlocked = getBlockedSet().has(String(blockKey));
 
     // Available tabs
     const tabs = [];
@@ -560,9 +559,7 @@
             ${!state.isGroupOrChannel ? `<button type="button" data-up-more="contact">➕ Add to Contacts</button>` : ""}
             ${state.username ? `<button type="button" data-up-more="copyuser">📋 Copy @${esc(state.username)}</button>` : ""}
             <button type="button" data-up-more="mute">${state.muted ? "🔔 Unmute Notifications" : "🔕 Mute Notifications"}</button>
-            <button type="button" class="danger" data-up-more="clear">&#129529; Clear History</button>
             ${!state.isGroupOrChannel ? `<button type="button" class="danger" data-up-more="block">${isBlocked ? "✅ Unblock User" : "🚫 Block User"}</button>` : ""}
-            <button type="button" class="danger" data-up-more="delete">&#128465;&#65039; Delete Chat</button>
           </div>
         </div>
 

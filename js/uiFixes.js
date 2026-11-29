@@ -469,12 +469,10 @@
   }
   // ==================== 6. SHOW PROFILE PICS EVERYWHERE (BULLETPROOF) ====================
   let avatarMap = { byId: {}, byUsername: {} };
-  let lastAvatarMapSig = "";
   let isHydratingAvatars = false;
   let avatarRafId = null;
 
   async function refreshAvatarMap() {
-    if (document.hidden) return;
     const token = localStorage.getItem(JWT_KEY) || "";
     if (!token) return;
     try {
@@ -484,16 +482,11 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.ok) {
-        const nextMap = {
+        avatarMap = {
           byId: data.byId || {},
           byUsername: data.byUsername || {}
         };
-        const sig = JSON.stringify(nextMap);
-        if (sig !== lastAvatarMapSig) {
-          lastAvatarMapSig = sig;
-          avatarMap = nextMap;
-          scheduleHydrate();
-        }
+        hydrateAllAvatars();
       }
     } catch {}
   }
@@ -595,10 +588,10 @@
 
   function scheduleHydrate() {
     if (avatarRafId) return;
-    avatarRafId = setTimeout(() => {
+    avatarRafId = requestAnimationFrame(() => {
       avatarRafId = null;
-      if (!document.hidden) hydrateAllAvatars();
-    }, 180);
+      hydrateAllAvatars();
+    });
   }
 
   function bindAvatarHooks() {
@@ -618,7 +611,7 @@
     window.addEventListener("focus", refreshAvatarMap);
     refreshAvatarMap();
     // Har 5 second par fresh avatars sync kar lein (agar koi aur user DP badle)
-    setInterval(refreshAvatarMap, 45000);
+    setInterval(refreshAvatarMap, 5000);
   }
   // ==================== 8. FULL-SIZE PROFILE PHOTO VIEWER + DOWNLOAD ====================
   async function downloadProfileImage(url, label) {

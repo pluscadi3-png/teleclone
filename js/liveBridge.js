@@ -269,28 +269,13 @@
       const nowKeep = Date.now();
       const extraLocal = (chat.messages || []).filter((m) => {
         if (!m || serverIds.has(String(m.id))) return false;
-        if (m._pending || String(m.id || "").startsWith("temp_")) {
-          return nowKeep - (Number(m.timestamp) || 0) < 45000;
-        }
-        const idStr = String(m.id || "");
-        const numId = /^\d+$/.test(idStr) ? Number(idStr) : NaN;
+        if (m._pending || String(m.id || "").startsWith("temp_")) return true;
+        if (m._justConfirmedAt && nowKeep - m._justConfirmedAt < 25000) return true;
+        const numId = Number(m.id);
         if (Number.isFinite(numId) && numId > maxServerNumId) return true;
         return false;
       });
-      const mergedMap = new Map();
-      for (const m of serverMsgs.concat(extraLocal)) {
-        if (!m) continue;
-        mergedMap.set(String(m.id), m);
-      }
-      const merged = Array.from(mergedMap.values()).sort((a, b) => {
-        const aP = Boolean(a._pending) || String(a.id).startsWith("temp_");
-        const bP = Boolean(b._pending) || String(b.id).startsWith("temp_");
-        if (aP !== bP) return aP ? 1 : -1;
-        const aN = /^\d+$/.test(String(a.id)) ? Number(a.id) : null;
-        const bN = /^\d+$/.test(String(b.id)) ? Number(b.id) : null;
-        if (aN !== null && bN !== null) return aN - bN;
-        return (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0);
-      });
+      const merged = serverMsgs.concat(extraLocal);
 
       const newSig = msgListSignature(merged);
       const prevSig = _renderedMsgSig.get(cid);
@@ -329,7 +314,7 @@
     const chat = Store.getChatById(cid);
     if (!chat || chat._loadingOlder || chat._hasMore === false) return;
 
-    const firstReal = (chat.messages || []).find((m) => m && /^\d+$/.test(String(m.id)));
+    const firstReal = (chat.messages || []).find((m) => m && /^d+$/.test(String(m.id)));
     if (!firstReal) {
       chat._hasMore = false;
       return;
@@ -353,6 +338,10 @@
           _renderedMsgSig.set(cid, msgListSignature(chat.messages));
           if (window.ChatUI && String(Store.getState().activeChatId) === String(cid)) {
             window.ChatUI.renderActiveChat(true);
+            const afterEl = getMsgScrollEl();
+            if (afterEl && prevHeight > 0) {
+              afterEl.scrollTop = afterEl.scrollHeight - prevHeight + prevTop;
+            }
           }
         }
       }
@@ -469,11 +458,7 @@
             // Mark read on server silently
             api(`/api/chats/${cid}/messages?limit=1`).catch(() => {});
           }
-          if (window.ChatUI) {
-            const sc = getMsgScrollEl();
-            const nearBot = !sc || (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < 120;
-            window.ChatUI.renderActiveChat(!(msg.sender === "me" || nearBot));
-          }
+          if (window.ChatUI) window.ChatUI.renderActiveChat();
         } else if (msg.sender !== "me") {
           chat.unreadCount = (chat.unreadCount || 0) + 1;
         }
@@ -511,46 +496,6 @@
           if (m.sender === "me") m.status = "read";
         });
         if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
-      } else if (data.type === "chat_cleared") {
-        const cid = String(data.chatId);
-        const chat = Store.getChatById(cid);
-        if (chat) {
-          chat.messages = [];
-          chat.lastMessage = "No messages yet";
-          chat.lastSender = "";
-          chat.unreadCount = 0;
-          if (data.forBoth) chat.pinnedMessageId = null;
-          _renderedMsgSig.delete(cid);
-          if (window.ChatUI && String(state.activeChatId) === cid) window.ChatUI.renderActiveChat(true);
-          if (window.App) window.App.renderAll();
-        }
-      } else if (data.type === "chat_deleted") {
-        const cid = String(data.chatId);
-        state.chats = (state.chats || []).filter((c) => String(c.id) !== cid);
-        _renderedMsgSig.delete(cid);
-        if (String(state.activeChatId) === cid) {
-          state.activeChatId = null;
-          document.body.classList.remove("chat-open");
-          document
-            .querySelectorAll(".app-container.chat-open, .app-shell.chat-open, #app.chat-open")
-            .forEach((el) => el.classList.remove("chat-open"));
-          if (window.ChatUI && typeof window.ChatUI.renderActiveChat === "function") {
-            window.ChatUI.renderActiveChat(true);
-          }
-        }
-        if (window.App) window.App.renderAll();
-      } else if (data.type === "block_updated") {
-        const pid = String(data.peerUserId || "");
-        (state.chats || []).forEach((c) => {
-          if (String(c.peerUserId || "") === pid && (c.type === "direct" || c.type === "secret")) {
-            if (typeof data.blockedByMe === "boolean") c.blockedByMe = data.blockedByMe;
-            if (typeof data.blockedByPeer === "boolean") c.blockedByPeer = data.blockedByPeer;
-          }
-        });
-        window.dispatchEvent(new CustomEvent("tc-block-updated", { detail: data }));
-        if (window.TCChatActions && typeof window.TCChatActions.refreshActiveState === "function") {
-          window.TCChatActions.refreshActiveState();
-        }
       } else if (data.type === "chat_pinned") {
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;
@@ -679,11 +624,6 @@
             typeof window.TCTranslator.translateOutgoing === "function"
           ) {
             outgoingText = await window.TCTranslator.translateOutgoing(cid, outgoingText, tempId);
-            if (tempId) {
-              const _tcChat = Store.getChatById(cid);
-              const _tcPend = _tcChat && (_tcChat.messages || []).find((m) => m._tempId === tempId || String(m.id) === String(tempId));
-              if (_tcPend) _tcPend._translatedText = outgoingText;
-            }
           }
 
           const res = await api(`/api/chats/${cid}/messages`, {

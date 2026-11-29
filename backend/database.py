@@ -187,27 +187,6 @@ def init_db():
     );
     """)
 
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS blocked_users (
-        blocker_id INTEGER NOT NULL,
-        blocked_id INTEGER NOT NULL,
-        created_at INTEGER NOT NULL,
-        PRIMARY KEY (blocker_id, blocked_id),
-        FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-    """)
-
-    # Idempotent migrations for per-user Clear Chat & Delete-for-me
-    for _col_sql in (
-        "ALTER TABLE chat_members ADD COLUMN cleared_before_id INTEGER DEFAULT 0",
-        "ALTER TABLE chat_members ADD COLUMN hidden INTEGER DEFAULT 0",
-    ):
-        try:
-            cur.execute(_col_sql)
-        except Exception:
-            pass
-
     # Performance Indexes
     cur.execute("CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id, id);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_members_user ON chat_members(user_id);")
