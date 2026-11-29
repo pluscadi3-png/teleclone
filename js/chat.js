@@ -412,10 +412,9 @@ function renderAttachmentHtml(att) {
       return;
     }
 
-    const htmlParts = [`<div class="date-divider">Today</div>`];
-
+    /* TC_FAST_APPEND */
     const isChannel = chat.type === "channel";
-    msgs.forEach((msg) => {
+    const buildMsgRowHtml = (msg) => {
       const isMe = !isChannel && msg.sender === "me";
       const isMatch = searchQ && (msg.text || "").toLowerCase().includes(searchQ);
       if (isMatch) matchCount++;
@@ -466,7 +465,7 @@ function renderAttachmentHtml(att) {
         ? `<button type="button" class="ch-share-fab" data-ch-share="${escapeHtml(String(msg.id))}" title="Forward">&#8618;</button>`
         : "";
 
-      htmlParts.push(`
+      return `
         <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isChannel ? "channel-post" : ""} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
           <div class="msg-bubble" data-msg-id="${msg.id}">
             ${chAuthorHtml}
@@ -489,9 +488,51 @@ function renderAttachmentHtml(att) {
           ${chShareHtml}
           ${renderInlineKeyboardHtml(msg)}
         </div>
-      `);
-    });
+      `;
+    };
 
+    // Fast-path: same chat + only new message(s) added at bottom -> append ONLY the new node(s) with ZERO full DOM diff/blink
+    const mc = els.messagesContainer;
+    const sameChat = mc.dataset.tcChatId === String(chat.id);
+    if (sameChat && !searchQ) {
+      const domRows = mc.querySelectorAll(":scope > .msg-row[data-msg-id]");
+      if (domRows.length > 0 && msgs.length > domRows.length) {
+        let prefixOk = true;
+        for (let i = 0; i < domRows.length; i++) {
+          if (domRows[i].getAttribute("data-msg-id") !== String(msgs[i].id)) {
+            prefixOk = false;
+            break;
+          }
+        }
+        if (prefixOk) {
+          const distFromBottom = mc.scrollHeight - mc.scrollTop - mc.clientHeight;
+          const wasNearBottom = distFromBottom < 140;
+          const tmp = document.createElement("div");
+          const frag = document.createDocumentFragment();
+          for (let i = domRows.length; i < msgs.length; i++) {
+            tmp.innerHTML = buildMsgRowHtml(msgs[i]);
+            const rowEl = tmp.firstElementChild;
+            if (rowEl) {
+              rowEl.dataset.tcRawHtml = rowEl.innerHTML;
+              frag.appendChild(rowEl);
+            }
+          }
+          mc.appendChild(frag);
+          const lastNew = msgs[msgs.length - 1];
+          if (!keepScroll && (wasNearBottom || (lastNew && lastNew.sender === "me"))) {
+            mc.scrollTop = mc.scrollHeight;
+          }
+          els.searchCount.textContent = "";
+          updateActionButton();
+          return;
+        }
+      }
+    }
+
+    const htmlParts = [`<div class="date-divider">Today</div>`];
+    msgs.forEach((msg) => htmlParts.push(buildMsgRowHtml(msg)));
+
+    mc.dataset.tcChatId = String(chat.id);
     els.messagesContainer.innerHTML = htmlParts.join("");
     els.searchCount.textContent = searchQ ? `${matchCount} found` : "";
 

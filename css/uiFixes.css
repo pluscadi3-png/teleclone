@@ -6221,3 +6221,9 @@ body.tc-acc-switching #messages-container {
   font-weight: 700;
   cursor: pointer;
 }
+
+
+/* === Permanent New-Message Anti-Flash Fix === */
+.msg-row {
+  animation: none !important;
+}

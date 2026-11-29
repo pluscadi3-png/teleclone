@@ -466,11 +466,17 @@
             api(`/api/chats/${cid}/messages?limit=1`).catch(() => {});
           }
           if (window.ChatUI) window.ChatUI.renderActiveChat();
-        } else if (msg.sender !== "me") {
-          chat.unreadCount = (chat.unreadCount || 0) + 1;
+          if (window.App && typeof window.App.renderChatList === "function") {
+            window.App.renderChatList();
+          } else if (window.App) {
+            window.App.renderAll();
+          }
+        } else {
+          if (msg.sender !== "me") {
+            chat.unreadCount = (chat.unreadCount || 0) + 1;
+          }
+          if (window.App) window.App.renderAll();
         }
-
-        if (window.App) window.App.renderAll();
       } else if (data.type === "message_edited") {
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;

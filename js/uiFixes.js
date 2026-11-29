@@ -1204,7 +1204,9 @@
       true
     );
 
-    const obs = new MutationObserver(() => {
+    const obs = new MutationObserver((muts) => {
+      const mc = document.getElementById("messages-container");
+      if (mc && muts.every((m) => mc.contains(m.target))) return;
       ensurePlusUploadButton();
       markCopyableUsernames();
     });
@@ -1349,7 +1351,9 @@
   function initStoriesPullReveal() {
     tagStoriesTray();
     findArchivedRow();
-    const obs = new MutationObserver(() => {
+    const obs = new MutationObserver((muts) => {
+      const mc = document.getElementById("messages-container");
+      if (mc && muts.every((m) => mc.contains(m.target))) return;
       tagStoriesTray();
       findArchivedRow();
     });

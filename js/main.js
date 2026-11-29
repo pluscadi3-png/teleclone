@@ -337,14 +337,31 @@
     els.emptyState.classList.add("hidden");
     els.activeChatShell.classList.remove("hidden");
 
-    els.previewAvatar.textContent = chat.initials;
-    els.previewAvatar.style.background = chat.avatarColor;
-    els.previewTitle.innerHTML = `
-      ${escapeHtml(chat.name)}
-      ${chat.isBot ? '<span class="bot-badge">BOT</span>' : ""}
-      ${chat.verified ? '<span class="verified-badge">✔</span>' : ""}
-    `;
-    els.previewStatus.textContent = chat.statusText || "last seen recently";
+    const avSig = `${chat.id}|${chat.initials}|${chat.avatarColor}|${chat.avatarUrl || ""}`;
+    if (els.previewAvatar.dataset.tcPreviewAvSig !== avSig) {
+      els.previewAvatar.dataset.tcPreviewAvSig = avSig;
+      if (chat.avatarUrl) {
+        els.previewAvatar.innerHTML = `<img src="${escapeHtml(chat.avatarUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+      } else {
+        els.previewAvatar.textContent = chat.initials;
+      }
+      els.previewAvatar.style.background = chat.avatarColor;
+    }
+
+    const titleSig = `${chat.id}|${chat.name}|${chat.isBot ? 1 : 0}|${chat.verified ? 1 : 0}`;
+    if (els.previewTitle.dataset.tcPreviewTitleSig !== titleSig) {
+      els.previewTitle.dataset.tcPreviewTitleSig = titleSig;
+      els.previewTitle.innerHTML = `
+        ${escapeHtml(chat.name)}
+        ${chat.isBot ? '<span class="bot-badge">BOT</span>' : ""}
+        ${chat.verified ? '<span class="verified-badge">&#10004;</span>' : ""}
+      `;
+    }
+
+    const nextStatus = chat.statusText || "last seen recently";
+    if (els.previewStatus.textContent !== nextStatus) {
+      els.previewStatus.textContent = nextStatus;
+    }
 
     if (chat.isBot) {
       const cmds = (chat.botCommands || []).map((c) => c.command).join(", ");
@@ -653,6 +670,7 @@
   // Export public API for Modules 2, 3, 4
   window.App = {
     renderAll,
+    renderChatList,
     openChat,
     showToast,
     applyTheme,
