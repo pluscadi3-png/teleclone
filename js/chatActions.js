@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const JWT_KEY = "tc_live_jwt_token_v1";
+  const JWT_KEY = "teleclone_live_jwt";
 
   function toast(msg) {
     if (window.App && typeof window.App.showToast === "function") window.App.showToast(msg);
