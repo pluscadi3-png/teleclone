@@ -1,232 +1,197 @@
 (() => {
   "use strict";
 
-  function closeSideDrawer() {
-    const drawerOv =
-      document.getElementById("drawer-overlay") ||
-      document.querySelector(".drawer-overlay");
-    const openDrawer = document.querySelector(
-      "#drawer.open, #side-drawer.open, #drawer.active, #side-drawer.active, .drawer.open, .side-drawer.open"
-    );
+  const ACCOUNTS_KEY = "tc_saved_accounts_v1";
+  const JWT_KEY = "teleclone_live_jwt";
 
-    if (openDrawer) {
-      openDrawer.classList.remove("open", "active", "show");
-      openDrawer.style.transform = "";
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function closeSideDrawer() {
+    const navDrawer = document.getElementById("nav-drawer");
+    const drawerOv = document.getElementById("drawer-overlay");
+    if (navDrawer) {
+      navDrawer.classList.remove("open", "active", "show");
     }
     if (drawerOv) {
       drawerOv.classList.add("hidden");
       drawerOv.classList.remove("open", "active", "show");
     }
-
     document.body.classList.remove("drawer-open", "side-drawer-open");
-    document.documentElement.classList.remove("drawer-open");
   }
 
-  function hideInlineDrawerSettings() {
-    const drawer =
-      document.getElementById("drawer") ||
-      document.getElementById("side-drawer") ||
-      document.querySelector(".drawer, .side-drawer");
-    if (!drawer) return;
-
-    const candidates = drawer.querySelectorAll(
-      '[id*="setting" i], [class*="setting" i], [data-view*="setting" i], [data-panel*="setting" i]'
-    );
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      const tag = el.tagName;
-      if (tag === "BUTTON" || tag === "A") continue;
-      if (el.querySelector("button, a, input, select")) continue;
-      if (el.id === "drawer" || el.id === "side-drawer") continue;
-      el.classList.add("hidden");
-      el.classList.remove("open", "active", "show");
-      el.style.display = "none";
-    }
-  }
-
-  function navigateToSettingsTab() {
+  function goToSettingsTab() {
     closeSideDrawer();
-    hideInlineDrawerSettings();
 
-    // Hide any open modals/overlays that might block the Settings tab
+    // Hide legacy full-screen settings overlay
+    const legacyOverlay = document.getElementById("settings-overlay");
+    if (legacyOverlay) legacyOverlay.classList.add("hidden");
+
+    // Exit active mobile chat view so sidebar + bottom nav Settings tab is visible
+    document.body.classList.remove("chat-open");
     document
-      .querySelectorAll(
-        "#app-modal:not(.hidden), #info-panel:not(.hidden), #tcProSettingsOverlay, .tc-ps-overlay, .tc-pro-overlay"
-      )
-      .forEach((el) => {
-        if (el.id === "app-modal" || el.id === "info-panel") {
-          el.classList.add("hidden");
-        } else if (el.classList) {
-          el.classList.remove("open", "show");
-          if (el.style) el.style.display = "none";
-        }
-      });
+      .querySelectorAll(".app-container.chat-open, .app-shell.chat-open, #app.chat-open")
+      .forEach((el) => el.classList.remove("chat-open"));
 
-    const settingsBtn = document.querySelector(
-      '#tcBottomNav [data-tab="settings"], #tcBottomNav [data-bnav="settings"], .tc-bottom-nav [data-tab="settings"], [data-tab="settings"], [data-bnav="settings"], #nav-settings, #tab-settings, button[aria-label*="Settings" i]'
-    );
-    if (settingsBtn && !settingsBtn.closest("#drawer, #side-drawer, .drawer, .side-drawer")) {
+    const settingsBtn = document.querySelector('.bottom-nav-item[data-btab="settings"]');
+    if (settingsBtn) {
       settingsBtn.click();
       return true;
     }
 
-    if (window.App && typeof window.App.switchTab === "function") {
-      window.App.switchTab("settings");
+    if (window.ProSettings && typeof window.ProSettings.openSettings === "function") {
+      window.ProSettings.openSettings();
       return true;
     }
-    if (window.App && typeof window.App.setActiveTab === "function") {
-      window.App.setActiveTab("settings");
-      return true;
-    }
-
-    const hashFallback = () => {
-      try {
-        window.dispatchEvent(new CustomEvent("tc-navigate-tab", { detail: { tab: "settings" } }));
-      } catch (_) {}
-    };
-    hashFallback();
     return false;
   }
 
-  function isDrawerSettingsTrigger(target) {
-    if (!target || !target.closest) return false;
-    const item = target.closest(
-      '#drawer button, #drawer a, #drawer .drawer-item, #side-drawer button, #side-drawer a, #side-drawer .drawer-item, .drawer button, .drawer a, .drawer .drawer-item, .side-drawer button, .side-drawer a, .side-drawer .drawer-item'
-    );
-    if (!item) return false;
-
-    const attrBlob = [
-      item.id || "",
-      typeof item.className === "string" ? item.className : "",
-      item.getAttribute("data-tab") || "",
-      item.getAttribute("data-bnav") || "",
-      item.getAttribute("data-action") || "",
-      item.getAttribute("data-view") || "",
-      item.getAttribute("href") || ""
-    ].join(" ");
-
-    if (/setting/i.test(attrBlob)) return true;
-
-    const text = (item.textContent || "").trim().toLowerCase();
-    return text === "settings" || text === "setting" || text.startsWith("settings ");
-  }
-
-  function bindDrawerSettingsIntercept() {
-    if (window._tcDrawerSettingsBound) return;
-    window._tcDrawerSettingsBound = true;
+  function bindDrawerSettingsRedirect() {
+    if (window._tcNavDrawerSetBound) return;
+    window._tcNavDrawerSetBound = true;
 
     document.addEventListener(
       "click",
       (e) => {
-        if (!isDrawerSettingsTrigger(e.target)) return;
+        const btn =
+          e.target && e.target.closest
+            ? e.target.closest('#nav-drawer .drawer-item[data-action="settings"], #prof-settings-btn')
+            : null;
+        if (!btn) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        navigateToSettingsTab();
+        goToSettingsTab();
       },
       true
     );
   }
 
-  function performSmoothAccountSwitch() {
-    closeSideDrawer();
-    hideInlineDrawerSettings();
+  // Sync real saved accounts into the side drawer #account-list dropdown for instant switching
+  function renderDrawerSavedAccounts() {
+    const listEl = document.getElementById("account-list");
+    if (!listEl) return;
 
-    // Clear previous chat/call/translation transient UI states cleanly
+    let accounts = [];
     try {
-      document.body.classList.remove("chat-open");
-      document
-        .querySelectorAll(".app-container.chat-open, .app-shell.chat-open")
-        .forEach((el) => el.classList.remove("chat-open"));
+      const parsed = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "[]");
+      if (Array.isArray(parsed)) accounts = parsed;
     } catch (_) {}
 
-    try {
-      if (window.Store && typeof window.Store.getState === "function") {
-        const st = window.Store.getState();
-        if (st && "activeChatId" in st) {
-          st.activeChatId = null;
-        }
-      }
-    } catch (_) {}
+    if (accounts.length === 0) return;
 
-    const runRefresh = () => {
-      try {
-        if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") {
-          window.LiveBridge.syncAll();
-        } else if (window.LiveBridge && typeof window.LiveBridge.refresh === "function") {
-          window.LiveBridge.refresh();
-        }
-      } catch (_) {}
+    const activeTok = localStorage.getItem(JWT_KEY) || "";
+    const rowsHtml = accounts
+      .map((acc) => {
+        const isCur = acc.token === activeTok;
+        const initials = String(acc.name || "U").trim().slice(0, 2).toUpperCase();
+        const avatarInner = acc.avatarUrl
+          ? '<img src="' + esc(acc.avatarUrl) + '" alt="" class="tc-dacc-img" />'
+          : '<span>' + esc(initials) + "</span>";
+        return (
+          '<button type="button" class="account-item tc-dacc-row' +
+          (isCur ? " active" : "") +
+          '" data-tc-acc-token="' +
+          esc(acc.token) +
+          '">' +
+            '<span class="tc-dacc-av">' + avatarInner + "</span>" +
+            '<span class="tc-dacc-info">' +
+              '<span class="tc-dacc-name">' + esc(acc.name || "Account") + "</span>" +
+              '<span class="tc-dacc-sub">' + esc(acc.phone || acc.username || (isCur ? "Active" : "")) + "</span>" +
+            "</span>" +
+            (isCur ? '<span class="tc-dacc-check">&#10003;</span>' : "") +
+          "</button>"
+        );
+      })
+      .join("");
 
-      try {
-        if (window.App && typeof window.App.renderAll === "function") {
-          window.App.renderAll();
-        }
-      } catch (_) {}
-    };
+    const addRow =
+      accounts.length < 3
+        ? '<button type="button" class="account-item tc-dacc-row tc-dacc-add" data-tc-acc-add="1">' +
+            '<span class="tc-dacc-av">+</span>' +
+            '<span class="tc-dacc-info"><span class="tc-dacc-name">Add Account</span></span>' +
+          "</button>"
+        : "";
 
-    requestAnimationFrame(() => {
-      runRefresh();
-      setTimeout(runRefresh, 180);
-      setTimeout(runRefresh, 650);
-    });
+    listEl.innerHTML = rowsHtml + addRow;
   }
 
-  function bindAccountSwitchListeners() {
-    if (window._tcAccSwitchBound) return;
-    window._tcAccSwitchBound = true;
+  function bindDrawerAccountSwitcher() {
+    if (window._tcDrawerAccBound) return;
+    window._tcDrawerAccBound = true;
 
-    window.addEventListener("tc-account-switched", performSmoothAccountSwitch);
-    window.addEventListener("tc-auth-changed", performSmoothAccountSwitch);
-    window.addEventListener("tc-user-changed", performSmoothAccountSwitch);
-
-    // Watch for account switch actions or token changes
-    let lastToken = "";
-    try {
-      lastToken = localStorage.getItem("teleclone_live_jwt") || "";
-    } catch (_) {}
+    const trigger = document.getElementById("account-switcher-trigger");
+    if (trigger) {
+      trigger.addEventListener("click", () => {
+        setTimeout(renderDrawerSavedAccounts, 10);
+      });
+    }
 
     document.addEventListener(
       "click",
       (e) => {
-        const btn = e.target && e.target.closest ? e.target.closest("button, a, .account-item, .tc-acc-item, [data-account-id], [data-switch-account]") : null;
-        if (!btn) return;
-        const meta = [
-          btn.id || "",
-          typeof btn.className === "string" ? btn.className : "",
-          btn.getAttribute("data-action") || "",
-          (btn.textContent || "").trim()
-        ].join(" ");
-        if (/switch.?account|use.?account|select.?account/i.test(meta) || btn.hasAttribute("data-switch-account") || btn.hasAttribute("data-account-id")) {
-          setTimeout(() => {
-            let curToken = "";
-            try {
-              curToken = localStorage.getItem("teleclone_live_jwt") || "";
-            } catch (_) {}
-            if (curToken && curToken !== lastToken) {
-              lastToken = curToken;
-              performSmoothAccountSwitch();
-            } else {
-              performSmoothAccountSwitch();
-            }
-          }, 120);
+        const addBtn = e.target && e.target.closest ? e.target.closest("#account-list [data-tc-acc-add]") : null;
+        if (addBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          closeSideDrawer();
+          if (window.ProSettings && typeof window.ProSettings.openAddAccount === "function") {
+            window.ProSettings.openAddAccount();
+          } else {
+            goToSettingsTab();
+          }
+          return;
+        }
+
+        const accBtn = e.target && e.target.closest ? e.target.closest("#account-list [data-tc-acc-token]") : null;
+        if (!accBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        const tok = accBtn.getAttribute("data-tc-acc-token") || "";
+        const activeTok = localStorage.getItem(JWT_KEY) || "";
+        if (!tok || tok === activeTok) {
+          closeSideDrawer();
+          return;
+        }
+
+        let accounts = [];
+        try {
+          accounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "[]");
+        } catch (_) {}
+        const targetAcc = accounts.find((a) => a.token === tok);
+        if (!targetAcc) return;
+
+        if (window.ProSettings && typeof window.ProSettings.switchToAccount === "function") {
+          window.ProSettings.switchToAccount(targetAcc);
+        } else if (typeof window.LiveBridgeHotSwitch === "function") {
+          document.body.classList.add("tc-acc-switching");
+          window.LiveBridgeHotSwitch(tok).then((ok) => {
+            closeSideDrawer();
+            document.body.classList.remove("tc-acc-switching");
+            if (!ok) window.location.reload();
+          });
         }
       },
       true
     );
 
-    window.addEventListener("storage", (e) => {
-      if (e.key === "teleclone_live_jwt" && e.newValue && e.newValue !== lastToken) {
-        lastToken = e.newValue;
-        performSmoothAccountSwitch();
-      }
+    window.addEventListener("tc-account-switched", () => {
+      setTimeout(renderDrawerSavedAccounts, 120);
     });
   }
 
   function boot() {
-    bindDrawerSettingsIntercept();
-    bindAccountSwitchListeners();
-    hideInlineDrawerSettings();
+    bindDrawerSettingsRedirect();
+    bindDrawerAccountSwitcher();
+    setTimeout(renderDrawerSavedAccounts, 700);
   }
 
   if (document.readyState === "loading") {
@@ -236,8 +201,8 @@
   }
 
   window.TCAccountUX = {
-    goToSettingsTab: navigateToSettingsTab,
-    switchAccountSmooth: performSmoothAccountSwitch,
-    closeDrawer: closeSideDrawer
+    goToSettingsTab,
+    closeDrawer: closeSideDrawer,
+    refreshDrawerAccounts: renderDrawerSavedAccounts
   };
 })();

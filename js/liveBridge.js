@@ -1738,4 +1738,57 @@
   bootLiveSession();
   patchLiveUploadsAndStories();
   patchLiveFabPen();
+
+  /* === TC_HOT_ACCOUNT_SWITCH === */
+  window.LiveBridgeHotSwitch = async function (newToken) {
+    if (!newToken) return false;
+    try {
+      disconnectWebSocket();
+
+      // Clear stale cached snapshots from previous account
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && /(chats?_?snapshot|tc_snap|teleclone_snapshot)/i.test(k)) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch (_) {}
+
+      setToken(newToken);
+      clearFakeDummyData();
+
+      // Close active mobile chat view & overlays cleanly
+      document.body.classList.remove("chat-open");
+      document
+        .querySelectorAll(".app-container.chat-open, .app-shell.chat-open, #app.chat-open")
+        .forEach((el) => el.classList.remove("chat-open"));
+      const oldSetOv = document.getElementById("settings-overlay");
+      if (oldSetOv) oldSetOv.classList.add("hidden");
+
+      const meRes = await api("/api/auth/me");
+      const userObj = meRes && meRes.user ? meRes.user : meRes;
+      if (!userObj || !userObj.id) {
+        throw new Error("Invalid session response");
+      }
+
+      applyLoggedInUser(userObj);
+      await syncChats(true);
+      try {
+        loadLiveStories();
+      } catch (_) {}
+      connectWebSocket();
+
+      if (window.App && typeof window.App.renderAll === "function") {
+        window.App.renderAll();
+      }
+      window.dispatchEvent(
+        new CustomEvent("tc-account-switched", { detail: { user: userObj, token: newToken } })
+      );
+      return true;
+    } catch (err) {
+      console.warn("[LiveBridgeHotSwitch] Fallback to reload:", err);
+      return false;
+    }
+  };
 })();

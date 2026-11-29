@@ -75,6 +75,15 @@
 
   // ==================== SETTINGS NAVIGATION ====================
   function openSettings(page = "home") {
+    if (!page || page === "home") {
+      if (els.overlay) els.overlay.classList.add("hidden");
+      if (window.TCAccountUX && typeof window.TCAccountUX.goToSettingsTab === "function") {
+        window.TCAccountUX.goToSettingsTab();
+        return;
+      }
+      const b = document.querySelector('.bottom-nav-item[data-btab="settings"]');
+      if (b) { b.click(); return; }
+    }
     currentPage = page;
     els.overlay.classList.remove("hidden");
     renderPage();
@@ -967,7 +976,16 @@
     applyVisualSettings,
     lockApp,
     handleAction(action) {
-      if (action === "settings") { openSettings("home"); return true; }
+      if (action === "settings") {
+        if (window.TCAccountUX && typeof window.TCAccountUX.goToSettingsTab === "function") {
+          window.TCAccountUX.goToSettingsTab();
+          return true;
+        }
+        const b = document.querySelector('.bottom-nav-item[data-btab="settings"]');
+        if (b) { b.click(); return true; }
+        openSettings("home");
+        return true;
+      }
       if (action === "wallet") { openSettings("wallet"); return true; }
       return false;
     }

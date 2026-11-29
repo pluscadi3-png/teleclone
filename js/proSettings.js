@@ -206,10 +206,46 @@
 
   async function switchToAccount(account) {
     if (!account || !account.token) return;
-    toast(`Switching to ${account.name}...`);
-    await clearApiOfflineCache();
-    setActiveToken(account.token);
-    setTimeout(() => window.location.reload(), 160);
+    if (window._tcSwitchingAccount) return;
+    window._tcSwitchingAccount = true;
+    document.body.classList.add("tc-acc-switching");
+
+    try {
+      toast(`Switching to ${account.name}...`);
+      await clearApiOfflineCache();
+      setActiveToken(account.token);
+      currentUser = account;
+      activeSubPage = null;
+      searchMode = false;
+
+      const ok =
+        typeof window.LiveBridgeHotSwitch === "function"
+          ? await window.LiveBridgeHotSwitch(account.token)
+          : false;
+
+      if (!ok) {
+        window.location.reload();
+        return;
+      }
+
+      // Close side drawer if open
+      const navDrawer = document.getElementById("nav-drawer");
+      const drawerOv = document.getElementById("drawer-overlay");
+      if (navDrawer) navDrawer.classList.remove("open");
+      if (drawerOv) drawerOv.classList.add("hidden");
+
+      // Switch smoothly to Chats tab so new account chats show immediately
+      const chatsTabBtn = document.querySelector('.bottom-nav-item[data-btab="chats"]');
+      if (chatsTabBtn) chatsTabBtn.click();
+
+      syncCurrentAccountProfile().catch(() => {});
+      toast(`Switched to ${account.name}`);
+    } finally {
+      window._tcSwitchingAccount = false;
+      requestAnimationFrame(() => {
+        setTimeout(() => document.body.classList.remove("tc-acc-switching"), 80);
+      });
+    }
   }
 
   async function removeOrLogoutAccount(targetId, isActive) {
@@ -225,9 +261,7 @@
 
     await clearApiOfflineCache();
     if (remaining.length > 0) {
-      setActiveToken(remaining[0].token);
-      toast(`Switched to ${remaining[0].name}`);
-      setTimeout(() => window.location.reload(), 160);
+      await switchToAccount(remaining[0]);
     } else {
       setActiveToken("");
       toast("Logged out");
@@ -1593,6 +1627,7 @@
       if (btn) btn.click();
     },
     openAddAccount: openAddAccountModal,
+    switchToAccount,
     lockNow: showPasscodeLockScreen,
     getPrefs,
     applyPreferences
