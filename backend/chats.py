@@ -119,12 +119,8 @@ def ensure_member(conn, chat_id: int, user_id: int):
 
 def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
     sender = conn.execute(
-        "SELECT id, name, username, is_bot, avatar_color, avatar_url FROM users WHERE id = ?", (row["sender_id"],)
+        "SELECT id, name, username, is_bot FROM users WHERE id = ?", (row["sender_id"],)
     ).fetchone()
-    s_mem = conn.execute(
-        "SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?", (row["chat_id"], row["sender_id"])
-    ).fetchone()
-    sender_role = s_mem["role"] if s_mem and s_mem["role"] else "member"
 
     reply_obj = None
     if row["reply_to_id"]:
@@ -165,10 +161,6 @@ def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
         "sender": "me" if (viewer_user_id and row["sender_id"] == viewer_user_id) else "them",
         "senderName": sender["name"] if sender else "Unknown",
         "senderUsername": ("@" + sender["username"]) if sender else "",
-        "senderInitials": make_initials(sender["name"]) if sender else "U",
-        "senderAvatarColor": (sender["avatar_color"] or "#3390ec") if sender else "#3390ec",
-        "senderAvatarUrl": (sender["avatar_url"] or "") if (sender and "avatar_url" in sender.keys()) else "",
-        "senderRole": sender_role,
         "text": row["text"] or "",
         "time": fmt_time(row["created_at"]),
         "timestamp": row["created_at"] * 1000,
@@ -351,9 +343,6 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
         "myRole": mem["role"] if "role" in mem.keys() and mem["role"] else "member",
         "commentsEnabled": bool(chat["comments_enabled"]) if ("comments_enabled" in chat.keys() and chat["comments_enabled"] is not None) else True,
         "signMessages": bool(chat["sign_messages"]) if ("sign_messages" in chat.keys() and chat["sign_messages"] is not None) else False,
-        "membersCanSend": bool(chat["members_can_send"]) if ("members_can_send" in chat.keys() and chat["members_can_send"] is not None) else True,
-        "membersCanMedia": bool(chat["members_can_media"]) if ("members_can_media" in chat.keys() and chat["members_can_media"] is not None) else True,
-        "slowModeSeconds": int(chat["slow_mode_seconds"] or 0) if ("slow_mode_seconds" in chat.keys() and chat["slow_mode_seconds"] is not None) else 0,
     }
 
 
@@ -727,7 +716,7 @@ async def leave_or_delete_chat(
         if chat["type"] == "saved":
             raise HTTPException(status_code=400, detail="Cannot delete Saved Messages")
 
-        if forBoth and (chat["type"] in ("personal", "secret") or (chat["type"] in ("channel", "group") and mem["role"] == "owner")):
+        if forBoth and (chat["type"] in ("personal", "secret") or (chat["type"] == "channel" and mem["role"] == "owner")):
             await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_deleted", "chatId": chat_id})
             conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
             conn.commit()
@@ -894,24 +883,6 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
         chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
         if chat["type"] == "channel" and mem["role"] not in ("owner", "admin"):
             raise HTTPException(status_code=403, detail="Only channel admins can post")
-        if chat["type"] == "group" and mem["role"] not in ("owner", "admin"):
-            can_send = True if ("members_can_send" not in chat.keys() or chat["members_can_send"] is None) else bool(chat["members_can_send"])
-            can_media = True if ("members_can_media" not in chat.keys() or chat["members_can_media"] is None) else bool(chat["members_can_media"])
-            slow_sec = int(chat["slow_mode_seconds"] or 0) if ("slow_mode_seconds" in chat.keys() and chat["slow_mode_seconds"] is not None) else 0
-            if not can_send:
-                raise HTTPException(status_code=403, detail="Only admins can send messages in this group")
-            if body.attachment and not can_media:
-                raise HTTPException(status_code=403, detail="Sending media is disabled for members in this group")
-            if slow_sec > 0:
-                last_mine = conn.execute(
-                    "SELECT created_at FROM messages WHERE chat_id = ? AND sender_id = ? ORDER BY id DESC LIMIT 1",
-                    (chat_id, user["id"]),
-                ).fetchone()
-                if last_mine:
-                    elapsed = now - int(last_mine["created_at"])
-                    if elapsed < slow_sec:
-                        wait_s = max(1, slow_sec - elapsed)
-                        raise HTTPException(status_code=429, detail=f"Slow mode active. Please wait {wait_s}s.")
 
         if chat["type"] in ("personal", "bot", "secret"):
             peer_row = conn.execute(
@@ -1028,13 +999,12 @@ async def delete_message(chat_id: int, msg_id: int, user: dict = Depends(get_cur
     conn = get_conn()
     try:
         mem = ensure_member(conn, chat_id, user["id"])
-        row = conn.execute(
-            "SELECT * FROM messages WHERE id = ? AND chat_id = ?", (msg_id, chat_id)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM messages WHERE id = ? AND chat_id = ?", (msg_id, chat_id)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Message not found")
         if row["sender_id"] != user["id"] and mem["role"] not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="You can only delete your own messages")
+            raise HTTPException(status_code=403, detail="You do not have permission to delete this message")
+
         conn.execute("DELETE FROM messages WHERE id = ?", (msg_id,))
         conn.execute(
             "UPDATE chats SET pinned_message_id = NULL WHERE id = ? AND pinned_message_id = ?",
@@ -1044,9 +1014,7 @@ async def delete_message(chat_id: int, msg_id: int, user: dict = Depends(get_cur
     finally:
         conn.close()
 
-    await ws_manager.broadcast_to_chat(
-        chat_id, {"type": "message_deleted", "chatId": chat_id, "msgId": msg_id}
-    )
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "message_deleted", "chatId": chat_id, "msgId": msg_id})
     return {"ok": True}
 
 
@@ -1376,9 +1344,6 @@ class ChannelProfileUpdate(BaseModel):
     avatarUrl: Optional[str] = None
     commentsEnabled: Optional[bool] = None
     signMessages: Optional[bool] = None
-    membersCanSend: Optional[bool] = None
-    membersCanMedia: Optional[bool] = None
-    slowModeSeconds: Optional[int] = None
 
 
 class MemberRoleUpdate(BaseModel):
@@ -1434,30 +1399,13 @@ async def update_channel_profile(
             else (int(chat["sign_messages"]) if "sign_messages" in chat.keys() and chat["sign_messages"] is not None else 0)
         )
 
-        m_send = (
-            (1 if body.membersCanSend else 0)
-            if body.membersCanSend is not None
-            else (int(chat["members_can_send"]) if "members_can_send" in chat.keys() and chat["members_can_send"] is not None else 1)
-        )
-        m_media = (
-            (1 if body.membersCanMedia else 0)
-            if body.membersCanMedia is not None
-            else (int(chat["members_can_media"]) if "members_can_media" in chat.keys() and chat["members_can_media"] is not None else 1)
-        )
-        s_mode = (
-            max(0, min(3600, int(body.slowModeSeconds)))
-            if body.slowModeSeconds is not None
-            else (int(chat["slow_mode_seconds"] or 0) if "slow_mode_seconds" in chat.keys() and chat["slow_mode_seconds"] is not None else 0)
-        )
-
         conn.execute(
             """
             UPDATE chats
-            SET title = ?, username = ?, description = ?, avatar_url = ?, comments_enabled = ?, sign_messages = ?,
-                members_can_send = ?, members_can_media = ?, slow_mode_seconds = ?
+            SET title = ?, username = ?, description = ?, avatar_url = ?, comments_enabled = ?, sign_messages = ?
             WHERE id = ?
             """,
-            (new_title, new_uname, new_desc, new_avatar, c_en, s_msg, m_send, m_media, s_mode, chat_id),
+            (new_title, new_uname, new_desc, new_avatar, c_en, s_msg, chat_id),
         )
         conn.commit()
         updated = serialize_chat_for_user(conn, chat_id, user["id"])

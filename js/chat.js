@@ -369,11 +369,9 @@ function renderAttachmentHtml(att) {
     // Bot START bar vs Normal Composer
     const needsStart = chat.isBot && chat.botStarted === false && (!chat.messages || chat.messages.length === 0);
     const isChReadOnly = chat.type === "channel" && chat.myRole !== "owner" && chat.myRole !== "admin";
-    const isGrpReadOnly = chat.type === "group" && chat.myRole !== "owner" && chat.myRole !== "admin" && chat.membersCanSend === false;
     els.botStartBar.classList.toggle("hidden", !needsStart);
-    els.composer.classList.toggle("hidden", needsStart || isChReadOnly || isGrpReadOnly);
+    els.composer.classList.toggle("hidden", needsStart || isChReadOnly);
     if (window.TCChannelPro) window.TCChannelPro.syncChannelUI(chat);
-    if (window.TCGroupPro) window.TCGroupPro.syncGroupUI(chat);
 
     // Bot Menu button visibility
     const hasBotMenu = chat.isBot && Array.isArray(chat.botCommands) && chat.botCommands.length > 0;
@@ -447,16 +445,8 @@ function renderAttachmentHtml(att) {
           : "&#10003;"
         : "";
 
-      const isGroupIn = chat.type === "group" && !isMe;
-      const grpNameColor = isGroupIn && window.TCGroupPro ? window.TCGroupPro.senderColor(msg.senderId || msg.senderName) : "";
-      const grpRoleLabel = isGroupIn ? (msg.senderRole === "owner" ? "owner" : msg.senderRole === "admin" ? "admin" : "") : "";
-      const grpAvHtml = isGroupIn
-        ? `<button type="button" class="grp-msg-av" data-grp-uid="${escapeHtml(String(msg.senderId || ""))}" style="background:${escapeHtml(msg.senderAvatarColor || "#3390ec")}" title="${escapeHtml(msg.senderName || "")}">${msg.senderAvatarUrl ? `<img src="${escapeHtml(msg.senderAvatarUrl)}" alt="" />` : escapeHtml(msg.senderInitials || (msg.senderName || "U").slice(0, 2).toUpperCase())}</button>`
-        : "";
       const chAuthorHtml = isChannel
         ? `<div class="ch-post-author">${escapeHtml(chat.name)}</div>`
-        : isGroupIn && msg.senderName
-        ? `<div class="grp-sender-head" data-grp-uid="${escapeHtml(String(msg.senderId || ""))}"><span class="msg-sender-name" style="color:${grpNameColor}">${escapeHtml(msg.senderName)}</span>${grpRoleLabel ? `<span class="grp-role-tag">${grpRoleLabel}</span>` : ""}</div>`
         : (!isMe && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : "");
 
       const chViewsHtml = isChannel
@@ -476,8 +466,7 @@ function renderAttachmentHtml(att) {
         : "";
 
       return `
-        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isChannel ? "channel-post" : ""} ${isGroupIn ? "group-in" : ""} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
-          ${grpAvHtml}
+        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isChannel ? "channel-post" : ""} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
           <div class="msg-bubble" data-msg-id="${msg.id}">
             ${chAuthorHtml}
             ${forwardHtml}

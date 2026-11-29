@@ -220,12 +220,6 @@ def init_db():
         cur.execute("ALTER TABLE chats ADD COLUMN comments_enabled INTEGER DEFAULT 1;")
     if "sign_messages" not in ch_cols:
         cur.execute("ALTER TABLE chats ADD COLUMN sign_messages INTEGER DEFAULT 0;")
-    if "members_can_send" not in ch_cols:
-        cur.execute("ALTER TABLE chats ADD COLUMN members_can_send INTEGER DEFAULT 1;")
-    if "members_can_media" not in ch_cols:
-        cur.execute("ALTER TABLE chats ADD COLUMN members_can_media INTEGER DEFAULT 1;")
-    if "slow_mode_seconds" not in ch_cols:
-        cur.execute("ALTER TABLE chats ADD COLUMN slow_mode_seconds INTEGER DEFAULT 0;")
 
     # Channel Post Unique Views
     cur.execute("""

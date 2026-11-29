@@ -119,18 +119,15 @@
     const chat = getChat(chatId);
     if (!chat || chat.type === "saved") return;
     const isChOwner = chat.type === "channel" && chat.myRole === "owner";
-    const isGrpOwner = chat.type === "group" && chat.myRole === "owner";
-    const canBoth = chat.type === "personal" || chat.type === "secret" || isChOwner || isGrpOwner;
+    const canBoth = chat.type === "personal" || chat.type === "secret" || isChOwner;
     const isGroup = chat.type === "group" || chat.type === "channel";
     showConfirmModal({
-      title: isChOwner ? "Delete Channel" : isGrpOwner ? "Delete Group" : (isGroup ? "Leave & Delete Chat" : "Delete Chat"),
+      title: isChOwner ? "Delete Channel" : (isGroup ? "Leave & Delete Chat" : "Delete Chat"),
       body: isChOwner
         ? `Delete channel "${chat.name}"?`
-        : isGrpOwner
-        ? `Leave or delete group "${chat.name}"?`
         : (isGroup ? `Leave and remove "${chat.name}" from your chat list?` : `Delete chat with "${chat.name}"?`),
-      checkLabel: isChOwner ? "Delete channel for all subscribers" : isGrpOwner ? "Delete group for all members" : (canBoth ? `Also delete for ${chat.name}` : ""),
-      confirmText: isChOwner ? "Delete Channel" : isGrpOwner ? "Delete Group" : (isGroup ? "Leave Chat" : "Delete Chat"),
+      checkLabel: isChOwner ? "Delete channel for all subscribers" : (canBoth ? `Also delete for ${chat.name}` : ""),
+      confirmText: isChOwner ? "Delete Channel" : (isGroup ? "Leave Chat" : "Delete Chat"),
       onConfirm: async (forBoth) => {
         const q = forBoth ? "?forBoth=true" : "";
         await apiReq(`/api/chats/${chat.id}${q}`, { method: "DELETE" });
@@ -194,7 +191,7 @@
     if (!shouldShow) {
       if (bar) bar.classList.add("hidden");
       if (composer.dataset.tcBlockHidden === "1") {
-        const ro = (window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat)) || (window.TCGroupPro && window.TCGroupPro.isGroupReadOnly(chat));
+        const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
         if (!ro) composer.classList.remove("hidden");
         delete composer.dataset.tcBlockHidden;
       }

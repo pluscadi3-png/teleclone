@@ -561,7 +561,6 @@
             ${state.username ? `<button type="button" data-up-more="copyuser">📋 Copy @${esc(state.username)}</button>` : ""}
             <button type="button" data-up-more="mute">${state.muted ? "🔔 Unmute Notifications" : "🔕 Mute Notifications"}</button>
             ${(_liveC && _liveC.type === "channel" && (_liveC.myRole === "owner" || _liveC.myRole === "admin")) ? `<button type="button" data-up-more="manage-channel">&#9881;&#65039; Manage Channel</button>` : ""}
-            ${(_liveC && _liveC.type === "group" && (_liveC.myRole === "owner" || _liveC.myRole === "admin")) ? `<button type="button" data-up-more="manage-group">&#9881;&#65039; Manage Group</button>` : ""}
             <button type="button" class="danger" data-up-more="clear">&#129529; Clear History</button>
             ${!state.isGroupOrChannel ? `<button type="button" class="danger" data-up-more="block">${isBlocked ? "✅ Unblock User" : "🚫 Block User"}</button>` : ""}
             <button type="button" class="danger" data-up-more="delete">&#128465;&#65039; Delete Chat</button>
@@ -677,10 +676,7 @@
         navigator.clipboard?.writeText(`@${state.username}`).catch(() => {});
         toast(`@${state.username} copied`);
       } else if (act === "mute") handleToggleMute(state);
-      else if (act === "manage-group" && window.TCGroupPro && state.chatId) {
-        const bk = document.getElementById("tcUpBackBtn"); if (bk) bk.click();
-        window.TCGroupPro.openManageModal(state.chatId);
-      } else if (act === "manage-channel" && window.TCChannelPro && state.chatId) {
+      else if (act === "manage-channel" && window.TCChannelPro && state.chatId) {
         const bk = document.getElementById("tcUpBackBtn"); if (bk) bk.click();
         window.TCChannelPro.openManageModal(state.chatId);
       } else if (act === "clear" && window.TCChatActions && state.chatId) {
