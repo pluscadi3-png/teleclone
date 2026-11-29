@@ -5516,3 +5516,29 @@ a,
   min-width: 175px !important;
 }
 /* === TC_MOBILE_COMPOSER_FIT_END === */
+
+/* === TC_ACCOUNT_DRAWER_SMOOTH_START === */
+#drawer [id*="setting" i],
+#drawer [class*="setting" i]:not(button):not(a),
+#side-drawer [id*="setting" i],
+#side-drawer [class*="setting" i]:not(button):not(a),
+.drawer [id*="setting" i],
+.drawer [class*="setting" i]:not(button):not(a),
+.side-drawer [id*="setting" i],
+.side-drawer [class*="setting" i]:not(button):not(a) {
+  display: none !important;
+}
+
+#drawer,
+#side-drawer,
+.drawer,
+.side-drawer {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: transform;
+}
+
+#chat-list,
+#messages-container {
+  transition: opacity 0.14s ease;
+}
+/* === TC_ACCOUNT_DRAWER_SMOOTH_END === */
