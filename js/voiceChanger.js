@@ -217,7 +217,104 @@
   }
 
   // ===== Preview & Voice Effect Modal =====
-  function openPreview(rawSamples, sampleRate, durationStr) {
+  const VC_ENABLED_KEY = "tc_voice_changer_enabled";
+
+  function isEnabled() {
+    try {
+      return localStorage.getItem(VC_ENABLED_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function updateToggleBtnUI() {
+    const btn = document.getElementById("tc-vc-toggle-btn");
+    if (!btn) return;
+    const on = isEnabled();
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.title = on ? "Voice Changer: ON (tap to disable)" : "Voice Changer: OFF (tap to enable)";
+  }
+
+  function setEnabled(val) {
+    try {
+      localStorage.setItem(VC_ENABLED_KEY, val ? "1" : "0");
+    } catch (_) {}
+    updateToggleBtnUI();
+  }
+
+  function toggleEnabled() {
+    const next = !isEnabled();
+    setEnabled(next);
+    if (window.App && typeof window.App.showToast === "function") {
+      window.App.showToast(
+        next ? "Voice Changer ON (preview before send)" : "Voice Changer OFF (direct voice send)"
+      );
+    }
+    return next;
+  }
+
+  function mountToggleBtn() {
+    const wrap =
+      document.getElementById("composer-input-wrap") ||
+      document.querySelector(".composer-input-wrap");
+    if (!wrap) return;
+
+    let btn = document.getElementById("tc-vc-toggle-btn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "tc-vc-toggle-btn";
+      btn.className = "icon-btn tc-vc-toggle-btn";
+      btn.setAttribute("aria-label", "Toggle Voice Changer");
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>' +
+          '<path d="M19 10v1a7 7 0 0 1-14 0v-1"/>' +
+          '<path d="M4 6l1.5 1.5M20 6l-1.5 1.5M12 18v4"/>' +
+        "</svg>" +
+        '<span class="tc-vc-dot" aria-hidden="true"></span>';
+
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleEnabled();
+      });
+
+      const plusBtn =
+        document.getElementById("plus-attach-btn") ||
+        document.getElementById("attach-btn");
+      if (plusBtn && plusBtn.parentElement === wrap) {
+        wrap.insertBefore(btn, plusBtn);
+      } else {
+        wrap.appendChild(btn);
+      }
+    }
+    updateToggleBtnUI();
+  }
+
+  function bootToggleBtn() {
+    mountToggleBtn();
+    setTimeout(mountToggleBtn, 500);
+    setTimeout(mountToggleBtn, 1500);
+  }
+
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", bootToggleBtn);
+  } else {
+    bootToggleBtn();
+  }
+
+  function openPreview(rawSamples, sampleRate, durationStr, forceOpen) {
+    if (!forceOpen && !isEnabled()) {
+      const sr0 = sampleRate || 16000;
+      return Promise.resolve({
+        preset: "normal",
+        samples: rawSamples,
+        durationStr: durationStr || formatSec(rawSamples.length / sr0)
+      });
+    }
+
     return new Promise((resolve) => {
       const existing = document.getElementById("tc-voice-changer-overlay");
       if (existing) existing.remove();
@@ -429,6 +526,9 @@
   window.TCVoiceChanger = {
     PRESETS,
     applyVoicePreset,
-    openPreview
+    openPreview,
+    isEnabled,
+    setEnabled,
+    toggle: toggleEnabled
   };
 })();
