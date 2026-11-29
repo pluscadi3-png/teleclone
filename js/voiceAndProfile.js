@@ -259,7 +259,13 @@
       }
 
       const targetRate = 16000;
-      const samples = downsampleBuffer(captured, inRate, targetRate);
+      let samples = downsampleBuffer(captured, inRate, targetRate);
+      if (window.TCVoiceChanger && typeof window.TCVoiceChanger.openPreview === "function") {
+        const chosen = await window.TCVoiceChanger.openPreview(samples, targetRate, durationStr);
+        if (!chosen) return null;
+        samples = chosen.samples;
+        if (chosen.durationStr) durationStr = chosen.durationStr;
+      }
       const wavBlob = encodeWavBlob(samples, targetRate);
 
       const auth = getAuthHeader();
