@@ -162,6 +162,28 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
 
                 target_id = int(target_id)
                 if ev_type == "call_offer":
+                    _bconn = get_conn()
+                    _is_blocked_call = False
+                    try:
+                        _brow = _bconn.execute(
+                            "SELECT 1 FROM blocked_users WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?) LIMIT 1",
+                            (user_id, target_id, target_id, user_id),
+                        ).fetchone()
+                        _is_blocked_call = bool(_brow)
+                    except Exception:
+                        _is_blocked_call = False
+                    finally:
+                        _bconn.close()
+                    if _is_blocked_call:
+                        await ws.send_json(
+                            {
+                                "type": "call_offline",
+                                "callId": data.get("callId"),
+                                "targetUserId": target_id,
+                                "blocked": True,
+                            }
+                        )
+                        continue
                     conn = get_conn()
                     try:
                         upsert_call_log(

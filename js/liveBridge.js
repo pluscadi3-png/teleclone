@@ -496,6 +496,46 @@
           if (m.sender === "me") m.status = "read";
         });
         if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
+      } else if (data.type === "chat_cleared") {
+        const cid = String(data.chatId);
+        const chat = Store.getChatById(cid);
+        if (chat) {
+          chat.messages = [];
+          chat.lastMessage = "No messages yet";
+          chat.lastSender = "";
+          chat.unreadCount = 0;
+          if (data.forBoth) chat.pinnedMessageId = null;
+          _renderedMsgSig.delete(cid);
+          if (window.ChatUI && String(state.activeChatId) === cid) window.ChatUI.renderActiveChat(true);
+          if (window.App) window.App.renderAll();
+        }
+      } else if (data.type === "chat_deleted") {
+        const cid = String(data.chatId);
+        state.chats = (state.chats || []).filter((c) => String(c.id) !== cid);
+        _renderedMsgSig.delete(cid);
+        if (String(state.activeChatId) === cid) {
+          state.activeChatId = null;
+          document.body.classList.remove("chat-open");
+          document
+            .querySelectorAll(".app-container.chat-open, .app-shell.chat-open, #app.chat-open")
+            .forEach((el) => el.classList.remove("chat-open"));
+          if (window.ChatUI && typeof window.ChatUI.renderActiveChat === "function") {
+            window.ChatUI.renderActiveChat(true);
+          }
+        }
+        if (window.App) window.App.renderAll();
+      } else if (data.type === "block_updated") {
+        const pid = String(data.peerUserId || "");
+        (state.chats || []).forEach((c) => {
+          if (String(c.peerUserId || "") === pid && (c.type === "direct" || c.type === "secret")) {
+            if (typeof data.blockedByMe === "boolean") c.blockedByMe = data.blockedByMe;
+            if (typeof data.blockedByPeer === "boolean") c.blockedByPeer = data.blockedByPeer;
+          }
+        });
+        window.dispatchEvent(new CustomEvent("tc-block-updated", { detail: data }));
+        if (window.TCChatActions && typeof window.TCChatActions.refreshActiveState === "function") {
+          window.TCChatActions.refreshActiveState();
+        }
       } else if (data.type === "chat_pinned") {
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;
