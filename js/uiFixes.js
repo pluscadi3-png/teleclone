@@ -267,6 +267,13 @@
       <button type="button" class="live-ctx-item" data-lctx="archive">
         <span>${chat.archived ? "📤" : "📦"}</span><span>${chat.archived ? "Unarchive Chat" : "Archive Chat"}</span>
       </button>
+      ${
+        chat.type === "channel" && (chat.myRole === "owner" || chat.myRole === "admin")
+          ? `<button type="button" class="live-ctx-item" data-lctx="manage-channel">
+               <span>&#9881;&#65039;</span><span>Manage Channel</span>
+             </button>`
+          : ""
+      }
       <button type="button" class="live-ctx-item danger" data-lctx="clear">
         <span>&#129529;</span><span>Clear History</span>
       </button>
@@ -301,6 +308,7 @@
       if (act === "pin") togglePinLive(chat.id);
       else if (act === "mute") toggleMuteLive(chat.id);
       else if (act === "archive") toggleArchiveLive(chat.id);
+      else if (act === "manage-channel" && window.TCChannelPro) window.TCChannelPro.openManageModal(chat.id);
       else if (act === "clear" && window.TCChatActions) window.TCChatActions.clearChat(chat.id);
       else if (act === "block" && window.TCChatActions) window.TCChatActions.toggleBlock(chat.id);
       else if (act === "delete") { if (window.TCChatActions) window.TCChatActions.deleteChat(chat.id); else deleteChatLive(chat.id); }

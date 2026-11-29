@@ -212,6 +212,44 @@ def init_db():
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_blocked_pair ON blocked_users(blocker_id, blocked_id);")
 
+    # Realistic Channel columns on chats
+    ch_cols = {r[1] for r in cur.execute("PRAGMA table_info(chats)").fetchall()}
+    if "avatar_url" not in ch_cols:
+        cur.execute("ALTER TABLE chats ADD COLUMN avatar_url TEXT DEFAULT '';")
+    if "comments_enabled" not in ch_cols:
+        cur.execute("ALTER TABLE chats ADD COLUMN comments_enabled INTEGER DEFAULT 1;")
+    if "sign_messages" not in ch_cols:
+        cur.execute("ALTER TABLE chats ADD COLUMN sign_messages INTEGER DEFAULT 0;")
+
+    # Channel Post Unique Views
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS message_views (
+        message_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        viewed_at INTEGER NOT NULL,
+        PRIMARY KEY (message_id, user_id),
+        FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_msg_views_msg ON message_views(message_id);")
+
+    # Channel Post Comments
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS channel_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id INTEGER NOT NULL,
+        message_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE,
+        FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_ch_comments_msg ON channel_comments(message_id, id);")
+
     # Seed Official System @BotFather if missing
     existing_bf = cur.execute(
         "SELECT id FROM users WHERE LOWER(username) = 'botfather'"

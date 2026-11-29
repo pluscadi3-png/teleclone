@@ -368,8 +368,10 @@ function renderAttachmentHtml(att) {
 
     // Bot START bar vs Normal Composer
     const needsStart = chat.isBot && chat.botStarted === false && (!chat.messages || chat.messages.length === 0);
+    const isChReadOnly = chat.type === "channel" && chat.myRole !== "owner" && chat.myRole !== "admin";
     els.botStartBar.classList.toggle("hidden", !needsStart);
-    els.composer.classList.toggle("hidden", needsStart);
+    els.composer.classList.toggle("hidden", needsStart || isChReadOnly);
+    if (window.TCChannelPro) window.TCChannelPro.syncChannelUI(chat);
 
     // Bot Menu button visibility
     const hasBotMenu = chat.isBot && Array.isArray(chat.botCommands) && chat.botCommands.length > 0;
@@ -393,7 +395,18 @@ function renderAttachmentHtml(att) {
           </div>
         `;
       } else {
-        els.messagesContainer.innerHTML = `<div class="date-divider">No messages here yet. Say hello!</div>`;
+        if (chat.type === "channel") {
+          const isAdm = chat.myRole === "owner" || chat.myRole === "admin";
+          els.messagesContainer.innerHTML = `
+            <div class="bot-intro-card ch-empty-card">
+              <div style="font-size:34px;margin-bottom:8px;">&#128226;</div>
+              <h3>${escapeHtml(chat.name)}</h3>
+              <p>${escapeHtml(chat.description || (isAdm ? "Channel created. Broadcast your first post below!" : "No posts in this channel yet."))}</p>
+            </div>
+          `;
+        } else {
+          els.messagesContainer.innerHTML = `<div class="date-divider">No messages here yet. Say hello!</div>`;
+        }
       }
       els.searchCount.textContent = "";
       return;
@@ -401,8 +414,9 @@ function renderAttachmentHtml(att) {
 
     const htmlParts = [`<div class="date-divider">Today</div>`];
 
+    const isChannel = chat.type === "channel";
     msgs.forEach((msg) => {
-      const isMe = msg.sender === "me";
+      const isMe = !isChannel && msg.sender === "me";
       const isMatch = searchQ && (msg.text || "").toLowerCase().includes(searchQ);
       if (isMatch) matchCount++;
 
@@ -415,27 +429,47 @@ function renderAttachmentHtml(att) {
         `
         : "";
 
-     const fwdInfo = window.TCChatEnhancements
+      const fwdInfo = window.TCChatEnhancements
         ? window.TCChatEnhancements.parseForwarded(msg.text)
         : null;
       const forwardHtml = fwdInfo
         ? window.TCChatEnhancements.renderForwardHeader(fwdInfo)
         : "";
       const displayText = fwdInfo ? fwdInfo.body : (msg.text || "");
-const ticks = isMe
+      const ticks = isMe
         ? msg.status === "sending"
-          ? '<span class="msg-tick-sending" title="Sending">🕒</span>'
+          ? '<span class="msg-tick-sending" title="Sending">&#128338;</span>'
           : msg.status === "failed"
-          ? '<span class="msg-tick-failed" title="Failed">❗</span>'
+          ? '<span class="msg-tick-failed" title="Failed">&#10071;</span>'
           : msg.status === "read"
-          ? "✓✓"
-          : "✓"
+          ? "&#10003;&#10003;"
+          : "&#10003;"
+        : "";
+
+      const chAuthorHtml = isChannel
+        ? `<div class="ch-post-author">${escapeHtml(chat.name)}</div>`
+        : (!isMe && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : "");
+
+      const chViewsHtml = isChannel
+        ? `<span class="ch-post-views">&#128065; ${Number(msg.viewsCount || 1)}</span>`
+        : "";
+      const chSignHtml = isChannel && chat.signMessages && msg.senderName
+        ? `<span class="ch-post-sign">${escapeHtml(msg.senderName)},</span>`
+        : "";
+      const chCommentsHtml = isChannel && chat.commentsEnabled !== false && !String(msg.id).startsWith("temp_")
+        ? `<button type="button" class="ch-comments-bar" data-ch-comments="${escapeHtml(String(msg.id))}">
+             <span>&#128172; ${Number(msg.commentsCount || 0) > 0 ? (Number(msg.commentsCount) + (Number(msg.commentsCount) === 1 ? " Comment" : " Comments")) : "Leave a comment"}</span>
+             <span class="ch-comments-arrow">&rsaquo;</span>
+           </button>`
+        : "";
+      const chShareHtml = isChannel && !String(msg.id).startsWith("temp_")
+        ? `<button type="button" class="ch-share-fab" data-ch-share="${escapeHtml(String(msg.id))}" title="Forward">&#8618;</button>`
         : "";
 
       htmlParts.push(`
-        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
+        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isChannel ? "channel-post" : ""} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
           <div class="msg-bubble" data-msg-id="${msg.id}">
-            ${!isMe && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : ""}
+            ${chAuthorHtml}
             ${forwardHtml}
             ${replyHtml}
             ${renderAttachmentHtml(msg.attachment)}
@@ -443,12 +477,16 @@ const ticks = isMe
             ${displayText ? `<div class="msg-text">${formatMessageText(displayText)}</div>` : ""}
             ${renderReactionsHtml(msg)}
             <div class="msg-meta">
-              ${msg.silent ? '<span title="Sent silently">🔕</span>' : ""}
+              ${chViewsHtml}
+              ${chSignHtml}
+              ${msg.silent ? '<span title="Sent silently">&#128277;</span>' : ""}
               ${msg.edited ? "<span>edited</span>" : ""}
               <span>${escapeHtml(msg.time)}</span>
               ${ticks ? `<span>${ticks}</span>` : ""}
             </div>
+            ${chCommentsHtml}
           </div>
+          ${chShareHtml}
           ${renderInlineKeyboardHtml(msg)}
         </div>
       `);
@@ -507,6 +545,9 @@ const ticks = isMe
     }
 
     // Standard / Silent Send
+    if (!silent && chat.type === "channel" && window.TCChannelPro && window.TCChannelPro.isSilentMode(chat.id)) {
+      silent = true;
+    }
     Store.addMessage(chat.id, {
       sender: "me",
       text,

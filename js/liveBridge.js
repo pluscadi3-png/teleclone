@@ -103,7 +103,9 @@
       id: String(m.id),
       chatId: String(m.chatId),
       senderId: String(m.senderId),
-      sender: myId && String(m.senderId) === myId ? "me" : "them"
+      sender: myId && String(m.senderId) === myId ? "me" : "them",
+      viewsCount: Number(m.viewsCount || 1),
+      commentsCount: Number(m.commentsCount || 0)
     };
   }
 
@@ -115,6 +117,9 @@
       pinnedMessageId: c.pinnedMessageId ? String(c.pinnedMessageId) : null,
       blockedByMe: Boolean(c.blockedByMe),
       blockedMe: Boolean(c.blockedMe),
+      myRole: c.myRole || "member",
+      commentsEnabled: c.commentsEnabled !== false,
+      signMessages: Boolean(c.signMessages),
       botStarted: true,
       messages: existingMessages !== null ? existingMessages : []
     };
@@ -503,6 +508,20 @@
         if (!chat) return;
         chat.pinnedMessageId = data.pinnedMessageId ? String(data.pinnedMessageId) : null;
         if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
+      } else if (data.type === "channel_comment") {
+        const chat = Store.getChatById(String(data.chatId));
+        if (chat) {
+          const msg = (chat.messages || []).find((m) => String(m.id) === String(data.msgId));
+          if (msg) {
+            msg.commentsCount = Number(data.commentsCount || 0);
+            const lbl = document.querySelector(`.ch-comments-bar[data-ch-comments="${String(data.msgId)}"] span:first-child`);
+            if (lbl) {
+              lbl.innerHTML = msg.commentsCount > 0
+                ? `&#128172; ${msg.commentsCount} ${msg.commentsCount === 1 ? "Comment" : "Comments"}`
+                : "&#128172; Leave a comment";
+            }
+          }
+        }
       } else if (data.type === "chat_cleared") {
         const chat = Store.getChatById(String(data.chatId));
         if (chat) {

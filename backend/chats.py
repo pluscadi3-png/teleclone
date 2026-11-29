@@ -149,6 +149,11 @@ def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
                 "mine": viewer_user_id in user_ids if viewer_user_id else False,
             }
 
+    v_row = conn.execute("SELECT COUNT(*) FROM message_views WHERE message_id = ?", (row["id"],)).fetchone()
+    c_row = conn.execute("SELECT COUNT(*) FROM channel_comments WHERE message_id = ?", (row["id"],)).fetchone()
+    views_count = max(1, int(v_row[0])) if v_row else 1
+    comments_count = int(c_row[0]) if c_row else 0
+
     return {
         "id": row["id"],
         "chatId": row["chat_id"],
@@ -168,6 +173,8 @@ def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
         "poll": safe_json(row["poll_json"], None),
         "inlineKeyboard": safe_json(row["inline_keyboard_json"], None),
         "reactions": formatted_reactions,
+        "viewsCount": views_count,
+        "commentsCount": comments_count,
     }
 
 
@@ -238,6 +245,7 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
                     status_text = "online" if online else "last seen recently"
     else:
         # Group or Channel
+        avatar_url = chat["avatar_url"] if "avatar_url" in chat.keys() and chat["avatar_url"] else ""
         m_rows = conn.execute(
             """
             SELECT u.id, u.name, u.username, u.avatar_color, u.avatar_url, u.is_bot, cm.role
@@ -332,6 +340,9 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
         "members": members_list,
         "blockedByMe": blocked_by_me,
         "blockedMe": blocked_me,
+        "myRole": mem["role"] if "role" in mem.keys() and mem["role"] else "member",
+        "commentsEnabled": bool(chat["comments_enabled"]) if ("comments_enabled" in chat.keys() and chat["comments_enabled"] is not None) else True,
+        "signMessages": bool(chat["sign_messages"]) if ("sign_messages" in chat.keys() and chat["sign_messages"] is not None) else False,
     }
 
 
@@ -698,14 +709,14 @@ async def leave_or_delete_chat(
 ):
     conn = get_conn()
     try:
-        ensure_member(conn, chat_id, user["id"])
+        mem = ensure_member(conn, chat_id, user["id"])
         chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
         if not chat:
             raise HTTPException(status_code=404, detail="Chat not found")
         if chat["type"] == "saved":
             raise HTTPException(status_code=400, detail="Cannot delete Saved Messages")
 
-        if forBoth and chat["type"] in ("personal", "secret"):
+        if forBoth and (chat["type"] in ("personal", "secret") or (chat["type"] == "channel" and mem["role"] == "owner")):
             await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_deleted", "chatId": chat_id})
             conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
             conn.commit()
@@ -837,6 +848,17 @@ async def get_messages(
 
         has_more = len(rows) > limit
         rows = list(reversed(rows[:limit]))
+        ch_row = conn.execute("SELECT type FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if ch_row and ch_row["type"] == "channel" and rows:
+            view_pairs = []
+            for r in rows:
+                view_pairs.append((r["id"], r["sender_id"], r["created_at"]))
+                view_pairs.append((r["id"], user["id"], now_ts))
+            conn.executemany(
+                "INSERT OR IGNORE INTO message_views (message_id, user_id, viewed_at) VALUES (?, ?, ?)",
+                view_pairs,
+            )
+            conn.commit()
         messages = [serialize_message(conn, r, user["id"]) for r in rows]
     finally:
         conn.close()
@@ -1312,3 +1334,263 @@ def get_chat_info(chat_id: int, user: dict = Depends(get_current_user)):
         }
     finally:
         conn.close()
+
+
+# ==================== REALISTIC CHANNEL MANAGEMENT & COMMENTS ====================
+class ChannelProfileUpdate(BaseModel):
+    title: Optional[str] = None
+    username: Optional[str] = None
+    description: Optional[str] = None
+    avatarUrl: Optional[str] = None
+    commentsEnabled: Optional[bool] = None
+    signMessages: Optional[bool] = None
+
+
+class MemberRoleUpdate(BaseModel):
+    role: str
+
+
+class ChannelCommentCreate(BaseModel):
+    text: str
+
+
+@router.put("/chats/{chat_id}/profile")
+async def update_channel_profile(
+    chat_id: int,
+    body: ChannelProfileUpdate,
+    user: dict = Depends(get_current_user),
+):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat or chat["type"] not in ("channel", "group"):
+            raise HTTPException(status_code=404, detail="Channel or group not found")
+        if mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only admins can edit channel settings")
+
+        new_title = body.title.strip()[:80] if body.title is not None else chat["title"]
+        if not new_title:
+            raise HTTPException(status_code=400, detail="Channel name cannot be empty")
+
+        new_desc = body.description.strip()[:250] if body.description is not None else (chat["description"] or "")
+        new_avatar = body.avatarUrl.strip() if body.avatarUrl is not None else (chat["avatar_url"] if "avatar_url" in chat.keys() else "")
+
+        new_uname = chat["username"]
+        if body.username is not None:
+            cleaned = re.sub(r"[^a-zA-Z0-9_]", "", body.username.strip().lstrip("@"))
+            new_uname = cleaned if cleaned else None
+            if new_uname:
+                taken = conn.execute(
+                    "SELECT id FROM chats WHERE LOWER(username) = LOWER(?) AND id != ?",
+                    (new_uname, chat_id),
+                ).fetchone()
+                if taken:
+                    raise HTTPException(status_code=409, detail="Channel @username is already taken")
+
+        c_en = (
+            (1 if body.commentsEnabled else 0)
+            if body.commentsEnabled is not None
+            else (int(chat["comments_enabled"]) if "comments_enabled" in chat.keys() and chat["comments_enabled"] is not None else 1)
+        )
+        s_msg = (
+            (1 if body.signMessages else 0)
+            if body.signMessages is not None
+            else (int(chat["sign_messages"]) if "sign_messages" in chat.keys() and chat["sign_messages"] is not None else 0)
+        )
+
+        conn.execute(
+            """
+            UPDATE chats
+            SET title = ?, username = ?, description = ?, avatar_url = ?, comments_enabled = ?, sign_messages = ?
+            WHERE id = ?
+            """,
+            (new_title, new_uname, new_desc, new_avatar, c_en, s_msg, chat_id),
+        )
+        conn.commit()
+        updated = serialize_chat_for_user(conn, chat_id, user["id"])
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_updated", "chatId": chat_id})
+    return {"ok": True, "chat": updated}
+
+
+@router.put("/chats/{chat_id}/members/{target_user_id}/role")
+async def update_member_role(
+    chat_id: int,
+    target_user_id: int,
+    body: MemberRoleUpdate,
+    user: dict = Depends(get_current_user),
+):
+    role = (body.role or "").strip().lower()
+    if role not in ("admin", "member"):
+        raise HTTPException(status_code=400, detail="Role must be admin or member")
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        if mem["role"] != "owner":
+            raise HTTPException(status_code=403, detail="Only the channel owner can manage admins")
+        if target_user_id == user["id"]:
+            raise HTTPException(status_code=400, detail="Cannot change owner role")
+        conn.execute(
+            "UPDATE chat_members SET role = ? WHERE chat_id = ? AND user_id = ?",
+            (role, chat_id, target_user_id),
+        )
+        conn.commit()
+        updated = serialize_chat_for_user(conn, chat_id, user["id"])
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_updated", "chatId": chat_id})
+    return {"ok": True, "chat": updated}
+
+
+@router.delete("/chats/{chat_id}/members/{target_user_id}")
+async def remove_chat_member(
+    chat_id: int,
+    target_user_id: int,
+    user: dict = Depends(get_current_user),
+):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        if mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only admins can remove subscribers")
+        target_mem = conn.execute(
+            "SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (chat_id, target_user_id),
+        ).fetchone()
+        if not target_mem:
+            raise HTTPException(status_code=404, detail="Member not found")
+        if target_mem["role"] == "owner":
+            raise HTTPException(status_code=403, detail="Cannot remove the channel owner")
+        if target_mem["role"] == "admin" and mem["role"] != "owner":
+            raise HTTPException(status_code=403, detail="Only owner can remove another admin")
+
+        conn.execute("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, target_user_id))
+        conn.commit()
+        updated = serialize_chat_for_user(conn, chat_id, user["id"])
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_updated", "chatId": chat_id})
+    return {"ok": True, "chat": updated}
+
+
+@router.get("/chats/{chat_id}/messages/{msg_id}/comments")
+def list_channel_comments(chat_id: int, msg_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        is_admin = mem["role"] in ("owner", "admin")
+        rows = conn.execute(
+            """
+            SELECT cc.*, u.name, u.username, u.avatar_color, u.avatar_url
+            FROM channel_comments cc
+            JOIN users u ON u.id = cc.user_id
+            WHERE cc.chat_id = ? AND cc.message_id = ?
+            ORDER BY cc.id ASC
+            """,
+            (chat_id, msg_id),
+        ).fetchall()
+        comments = [
+            {
+                "id": r["id"],
+                "userId": r["user_id"],
+                "name": r["name"],
+                "username": ("@" + r["username"]) if r["username"] else "",
+                "initials": make_initials(r["name"]),
+                "avatarColor": r["avatar_color"],
+                "avatarUrl": r["avatar_url"] or "",
+                "text": r["text"],
+                "time": fmt_time(r["created_at"]),
+                "timestamp": r["created_at"] * 1000,
+                "canDelete": bool(is_admin or r["user_id"] == user["id"]),
+            }
+            for r in rows
+        ]
+        return {"ok": True, "comments": comments}
+    finally:
+        conn.close()
+
+
+@router.post("/chats/{chat_id}/messages/{msg_id}/comments")
+async def add_channel_comment(
+    chat_id: int,
+    msg_id: int,
+    body: ChannelCommentCreate,
+    user: dict = Depends(get_current_user),
+):
+    text = (body.text or "").strip()[:1000]
+    if not text:
+        raise HTTPException(status_code=400, detail="Comment cannot be empty")
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        if "comments_enabled" in chat.keys() and chat["comments_enabled"] == 0:
+            raise HTTPException(status_code=403, detail="Comments are disabled for this channel")
+
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO channel_comments (chat_id, message_id, user_id, text, created_at) VALUES (?, ?, ?, ?, ?)",
+            (chat_id, msg_id, user["id"], text, now),
+        )
+        cid = cur.lastrowid
+        cnt = conn.execute("SELECT COUNT(*) FROM channel_comments WHERE message_id = ?", (msg_id,)).fetchone()[0]
+        u = conn.execute("SELECT name, username, avatar_color, avatar_url FROM users WHERE id = ?", (user["id"],)).fetchone()
+        conn.commit()
+        comment = {
+            "id": cid,
+            "userId": user["id"],
+            "name": u["name"] if u else user.get("name", "User"),
+            "username": ("@" + u["username"]) if (u and u["username"]) else "",
+            "initials": make_initials(u["name"] if u else "U"),
+            "avatarColor": u["avatar_color"] if u else "#3390ec",
+            "avatarUrl": (u["avatar_url"] or "") if u else "",
+            "text": text,
+            "time": fmt_time(now),
+            "timestamp": now * 1000,
+            "canDelete": True,
+        }
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(
+        chat_id, {"type": "channel_comment", "chatId": chat_id, "msgId": msg_id, "commentsCount": int(cnt)}
+    )
+    return {"ok": True, "comment": comment, "commentsCount": int(cnt)}
+
+
+@router.delete("/chats/{chat_id}/messages/{msg_id}/comments/{comment_id}")
+async def delete_channel_comment(
+    chat_id: int,
+    msg_id: int,
+    comment_id: int,
+    user: dict = Depends(get_current_user),
+):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        row = conn.execute(
+            "SELECT user_id FROM channel_comments WHERE id = ? AND chat_id = ? AND message_id = ?",
+            (comment_id, chat_id, msg_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Comment not found")
+        if row["user_id"] != user["id"] and mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Not allowed to delete this comment")
+        conn.execute("DELETE FROM channel_comments WHERE id = ?", (comment_id,))
+        cnt = conn.execute("SELECT COUNT(*) FROM channel_comments WHERE message_id = ?", (msg_id,)).fetchone()[0]
+        conn.commit()
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(
+        chat_id, {"type": "channel_comment", "chatId": chat_id, "msgId": msg_id, "commentsCount": int(cnt)}
+    )
+    return {"ok": True, "commentsCount": int(cnt)}
