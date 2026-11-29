@@ -943,6 +943,11 @@ async def upload_media(request: Request, user: dict = Depends(get_current_user))
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     dest = UPLOAD_DIR / saved_name
     dest.write_bytes(content)
+    try:
+        from backend.tg_storage import upload_media_to_telegram
+        await upload_media_to_telegram(saved_name, content, file_ctype, orig_name)
+    except Exception as _tg_err:
+        print(f"[tg_storage] upload hook skipped: {_tg_err}")
     file_url = f"/uploads/{saved_name}"
 
     is_image = file_ctype.lower().startswith("image/") or ext in {

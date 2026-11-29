@@ -19,6 +19,15 @@ from backend.stories import router as stories_router
 from backend.social_api import router as social_router, upsert_call_log
 from backend.translate_api import router as translate_router
 from backend.push import notify_incoming_call, router as push_router
+from backend.tg_storage import (
+    backup_db_to_telegram,
+    ensure_local_media,
+    ensure_tg_media_table,
+    is_tg_storage_enabled,
+    restore_db_from_telegram_if_needed,
+    router as tg_storage_router,
+    run_tg_db_backup_watcher,
+)
 from backend.database import get_conn, init_db
 from backend.ws_manager import ws_manager
 
@@ -30,14 +39,22 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await restore_db_from_telegram_if_needed()
     init_db()
+    ensure_tg_media_table()
     register_bot_hooks(on_user_message_hook, on_callback_query_hook)
     watcher_task = asyncio.create_task(run_expiry_watcher())
-    print("🚀 TeleClone Server & Bot Engine Ready!")
+    tg_backup_task = asyncio.create_task(run_tg_db_backup_watcher())
+    print("TeleClone Server & Bot Engine Ready!")
     try:
         yield
     finally:
         watcher_task.cancel()
+        tg_backup_task.cancel()
+        try:
+            await backup_db_to_telegram(force=True, reason="shutdown")
+        except Exception as _tg_err:
+            print(f"[tg_storage] shutdown backup skipped: {_tg_err}")
 app = FastAPI(title="TeleClone Live Server", version="1.0.0", lifespan=lifespan)
 
 @app.middleware("http")
@@ -64,10 +81,11 @@ app.include_router(stories_router)
 app.include_router(social_router)
 app.include_router(translate_router)
 app.include_router(push_router)
+app.include_router(tg_storage_router)
 
 @app.get("/api/health")
 def health_check():
-    return {"ok": True, "status": "online", "service": "teleclone"}
+    return {"ok": True, "status": "online", "service": "teleclone", "tgStorage": is_tg_storage_enabled()}
 
 
 @app.get("/api/calls/ice")
@@ -226,7 +244,13 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
 
 # ==================== STATIC MEDIA & FRONTEND SERVING ====================
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+@app.api_route("/uploads/{filename}", methods=["GET", "HEAD"])
+async def serve_uploaded_media(filename: str):
+    safe_name = Path(filename).name
+    target = await ensure_local_media(safe_name)
+    if not target or not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(target, headers={"Cache-Control": "public, max-age=31536000"})
 
 if (ROOT_DIR / "css").exists():
     app.mount("/css", StaticFiles(directory=str(ROOT_DIR / "css")), name="css")
@@ -248,8 +272,8 @@ async def serve_logo():
 @app.get("/api/media/download/{filename}")
 async def download_uploaded_media(filename: str):
     safe_name = Path(filename).name
-    target = UPLOAD_DIR / safe_name
-    if not target.exists() or not target.is_file():
+    target = await ensure_local_media(safe_name)
+    if not target or not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(
         target,
