@@ -1,45 +1,45 @@
-const SHELL_CACHE = "teleclone-shell-v46";
+const SHELL_CACHE = "teleclone-shell-v47";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
 const PRECACHE_URLS = [
   "/",
-  "/css/variables.css?v=46",
-  "/css/layout.css?v=46",
-  "/css/chat.css?v=46",
-  "/css/modals.css?v=46",
-  "/css/settings.css?v=46",
-  "/css/auth.css?v=46",
-  "/css/bottomNav.css?v=46",
-  "/css/uiFixes.css?v=46",
+  "/css/variables.css?v=47",
+  "/css/layout.css?v=47",
+  "/css/chat.css?v=47",
+  "/css/modals.css?v=47",
+  "/css/settings.css?v=47",
+  "/css/auth.css?v=47",
+  "/css/bottomNav.css?v=47",
+  "/css/uiFixes.css?v=47",
   "/logo.png",
-  "/js/store.js?v=46",
-  "/js/main.js?v=46",
-  "/js/botEngine.js?v=46",
-  "/js/chat.js?v=46",
-  "/js/social.js?v=46",
-  "/js/settings.js?v=46",
-  "/js/liveBridge.js?v=46",
-  "/js/bottomNav.js?v=46",
-  "/js/peerProfile.js?v=46",
-  "/js/uiFixes.js?v=46",
-  "/js/voiceAndProfile.js?v=46",
-  "/js/offlineMode.js?v=46",
-  "/js/cameraCapture.js?v=46",
-  "/js/chatEnhancements.js?v=46",
-  "/js/proSettings.js?v=46",
-  "/js/proProfile.js?v=46",
-  "/js/smoothRenderFix.js?v=46",
-  "/js/optimisticSend.js?v=46",
-  "/js/googleAuth.js?v=46",
-  "/js/voiceCall.js?v=46",
-  "/js/pushNotifications.js?v=46",
-  "/js/mobileUxFix.js?v=46",
-  "/js/perfSmooth.js?v=46",
-  "/js/translator.js?v=46",
-  "/js/accountSwitchSmooth.js?v=46",
-  "/js/voiceChanger.js?v=46",
-  "/js/chatActions.js?v=46",
-  "/js/channelPro.js?v=46"
+  "/js/store.js?v=47",
+  "/js/main.js?v=47",
+  "/js/botEngine.js?v=47",
+  "/js/chat.js?v=47",
+  "/js/social.js?v=47",
+  "/js/settings.js?v=47",
+  "/js/liveBridge.js?v=47",
+  "/js/bottomNav.js?v=47",
+  "/js/peerProfile.js?v=47",
+  "/js/uiFixes.js?v=47",
+  "/js/voiceAndProfile.js?v=47",
+  "/js/offlineMode.js?v=47",
+  "/js/cameraCapture.js?v=47",
+  "/js/chatEnhancements.js?v=47",
+  "/js/proSettings.js?v=47",
+  "/js/proProfile.js?v=47",
+  "/js/smoothRenderFix.js?v=47",
+  "/js/optimisticSend.js?v=47",
+  "/js/googleAuth.js?v=47",
+  "/js/voiceCall.js?v=47",
+  "/js/pushNotifications.js?v=47",
+  "/js/mobileUxFix.js?v=47",
+  "/js/perfSmooth.js?v=47",
+  "/js/translator.js?v=47",
+  "/js/accountSwitchSmooth.js?v=47",
+  "/js/voiceChanger.js?v=47",
+  "/js/chatActions.js?v=47",
+  "/js/channelPro.js?v=47"
 ];
 
 self.addEventListener("install", (event) => {
@@ -138,8 +138,13 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js" || url.pathname.startsWith("/ws")) return;
   if (url.pathname.startsWith("/api/auth/") || (req.mode === "navigate" && url.pathname.startsWith("/api/"))) return;
 
-  // 1. Uploaded Media (/uploads/*) -> Cache-First
+  // 1. Uploaded Media (/uploads/*) -> Bypass SW for Video/Range streams (Android WebView compatibility)
   if (url.pathname.startsWith("/uploads/")) {
+    const isVideoOrRange =
+      req.headers.has("range") ||
+      req.destination === "video" ||
+      /\.(mp4|mov|m4v|mkv|3gp|avi|ogv)$/i.test(url.pathname);
+    if (isVideoOrRange) return;
     event.respondWith(
       (async () => {
         const cache = await caches.open(MEDIA_CACHE);

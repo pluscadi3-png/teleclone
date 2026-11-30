@@ -6227,3 +6227,100 @@ body.tc-acc-switching #messages-container {
 .msg-row {
   animation: none !important;
 }
+
+
+/* === In-App Video Player Enhancements === */
+.tc-mv-stage {
+  flex-direction: column;
+  gap: 12px;
+}
+.tc-mv-video-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 960px;
+  max-height: calc(100vh - 150px);
+}
+.tc-mv-video {
+  width: 100%;
+  max-height: calc(100vh - 150px);
+  background: #000;
+  border-radius: 10px;
+  outline: none;
+}
+.tc-mv-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.tc-mv-loader.hidden, .tc-mv-bigplay.hidden, .tc-mv-vid-err.hidden {
+  display: none !important;
+}
+.tc-mv-spin {
+  width: 42px;
+  height: 42px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: tcMvSpin 0.8s linear infinite;
+}
+@keyframes tcMvSpin {
+  to { transform: rotate(360deg); }
+}
+.tc-mv-bigplay {
+  position: absolute;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 26px;
+  padding-left: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.tc-mv-vid-err {
+  position: absolute;
+  background: rgba(15, 23, 36, 0.92);
+  color: #fff;
+  padding: 16px 20px;
+  border-radius: 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+}
+.tc-mv-err-btns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.tc-mv-vid-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tc-mv-pill {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 18px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tc-mv-pill:active {
+  background: rgba(255, 255, 255, 0.28);
+}

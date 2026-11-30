@@ -1,3 +1,7 @@
+import mimetypes
+import re as _re
+from fastapi import Request as _FastApiRequest
+from fastapi.responses import Response as _RawResponse, StreamingResponse as _StreamingResponse
 import os 
 import asyncio
 from contextlib import asynccontextmanager
@@ -244,13 +248,107 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
 
 # ==================== STATIC MEDIA & FRONTEND SERVING ====================
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MEDIA_MIME_MAP = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/mp4",
+    ".webm": "video/webm",
+    ".mkv": "video/x-matroska",
+    ".3gp": "video/3gpp",
+    ".ogv": "video/ogg",
+    ".avi": "video/x-msvideo",
+    ".mp3": "audio/mpeg",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".wav": "audio/wav",
+    ".aac": "audio/aac",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".jfif": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
+
+
+def _guess_media_mime(path: Path) -> str:
+    ext = path.suffix.lower()
+    if ext in MEDIA_MIME_MAP:
+        return MEDIA_MIME_MAP[ext]
+    guessed, _ = mimetypes.guess_type(str(path))
+    return guessed or "application/octet-stream"
+
+
+def _iter_file_range(path: Path, start: int, length: int, chunk_size: int = 524288):
+    with open(path, "rb") as f:
+        f.seek(start)
+        remaining = length
+        while remaining > 0:
+            data = f.read(min(chunk_size, remaining))
+            if not data:
+                break
+            remaining -= len(data)
+            yield data
+
+
 @app.api_route("/uploads/{filename}", methods=["GET", "HEAD"])
-async def serve_uploaded_media(filename: str):
+async def serve_uploaded_media(filename: str, request: _FastApiRequest):
     safe_name = Path(filename).name
     target = await ensure_local_media(safe_name)
     if not target or not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(target, headers={"Cache-Control": "public, max-age=31536000"})
+
+    file_size = target.stat().st_size
+    mime_type = _guess_media_mime(target)
+    base_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=31536000",
+    }
+
+    if request.method == "HEAD":
+        return _RawResponse(
+            status_code=200,
+            media_type=mime_type,
+            headers={**base_headers, "Content-Length": str(file_size)},
+        )
+
+    range_header = request.headers.get("range") or request.headers.get("Range")
+    if range_header:
+        m = _re.match(r"bytes=(\d*)-(\d*)", range_header.strip())
+        if m:
+            s_str, e_str = m.group(1), m.group(2)
+            if s_str == "" and e_str != "":
+                suffix = int(e_str)
+                start = max(0, file_size - suffix)
+                end = file_size - 1
+            else:
+                start = int(s_str) if s_str else 0
+                end = int(e_str) if e_str else file_size - 1
+            end = min(end, file_size - 1)
+            if start >= file_size or start > end:
+                return _RawResponse(
+                    status_code=416,
+                    headers={"Content-Range": f"bytes */{file_size}"},
+                )
+            chunk_len = end - start + 1
+            return _StreamingResponse(
+                _iter_file_range(target, start, chunk_len),
+                status_code=206,
+                media_type=mime_type,
+                headers={
+                    **base_headers,
+                    "Content-Range": f"bytes {start}-{end}/{file_size}",
+                    "Content-Length": str(chunk_len),
+                },
+            )
+
+    return _StreamingResponse(
+        _iter_file_range(target, 0, file_size),
+        status_code=200,
+        media_type=mime_type,
+        headers={**base_headers, "Content-Length": str(file_size)},
+    )
 
 if (ROOT_DIR / "css").exists():
     app.mount("/css", StaticFiles(directory=str(ROOT_DIR / "css")), name="css")

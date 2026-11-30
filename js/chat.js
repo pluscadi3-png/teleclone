@@ -197,7 +197,7 @@ function renderAttachmentHtml(att) {
     if (isVideo && att.src) {
       return `
         <div class="msg-media-wrap msg-video-wrap ${isUploading ? "is-uploading" : ""}" data-media-type="video" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "video.mp4")}">
-          <video src="${escapeHtml(att.src)}#t=0.1" class="msg-media-video" preload="metadata" playsinline muted></video>
+          <video src="${escapeHtml(att.src)}#t=0.1" class="msg-media-video" preload="metadata" playsinline webkit-playsinline muted></video>
           ${
             isUploading
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'

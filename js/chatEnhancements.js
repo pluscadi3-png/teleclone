@@ -293,20 +293,53 @@
   }
 
   function openMediaViewer(type, src, name) {
+    // Pause any active video before closing old viewer
+    const prevVid = document.getElementById("tcMvVideo");
+    if (prevVid) {
+      try { prevVid.pause(); prevVid.removeAttribute("src"); prevVid.load(); } catch (_) {}
+    }
     closeMediaViewer();
     if (!src) return;
+
+    // Pause any playing inline audio/video in chat
+    document.querySelectorAll("audio, video").forEach((m) => {
+      try { if (!m.paused) m.pause(); } catch (_) {}
+    });
+
+    const isVideo =
+      type === "video" ||
+      /\.(mp4|mov|m4v|mkv|3gp|avi|ogv)(\?.*)?$/i.test(String(src)) ||
+      /\.(mp4|mov|m4v|mkv|3gp|avi|ogv)$/i.test(String(name || ""));
 
     const viewer = document.createElement("div");
     viewer.id = "tcMediaViewer";
     viewer.className = "tc-media-viewer";
 
     const safeSrc = escapeHtml(src);
-    const safeName = escapeHtml(name || (type === "video" ? "Video" : "Photo"));
+    const safeName = escapeHtml(name || (isVideo ? "Video" : "Photo"));
 
-    const bodyHtml =
-      type === "video"
-        ? `<video id="tcMvVideo" class="tc-mv-video" src="${safeSrc}" controls autoplay playsinline></video>`
-        : `<img id="tcMvImg" class="tc-mv-img" src="${safeSrc}" alt="${safeName}" />`;
+    const bodyHtml = isVideo
+      ? `
+        <div class="tc-mv-video-shell">
+          <video id="tcMvVideo" class="tc-mv-video" src="${safeSrc}" controls playsinline webkit-playsinline preload="auto" controlsList="nodownload"></video>
+          <div class="tc-mv-loader" id="tcMvLoader"><div class="tc-mv-spin"></div></div>
+          <button type="button" class="tc-mv-bigplay hidden" id="tcMvBigPlay" aria-label="Play video">&#9654;</button>
+          <div class="tc-mv-vid-err hidden" id="tcMvVidErr">
+            <div>Video could not play in this player.</div>
+            <div class="tc-mv-err-btns">
+              <button type="button" class="tc-mv-btn" id="tcMvRetryBtn">Retry</button>
+              <button type="button" class="tc-mv-btn tc-mv-dl" id="tcMvErrDlBtn">Download</button>
+            </div>
+          </div>
+        </div>
+        <div class="tc-mv-vid-bar" id="tcMvVidBar">
+          <button type="button" class="tc-mv-pill" id="tcMvBack10">-10s</button>
+          <button type="button" class="tc-mv-pill" id="tcMvFwd10">+10s</button>
+          <button type="button" class="tc-mv-pill" id="tcMvSpeed">1x</button>
+          <button type="button" class="tc-mv-pill" id="tcMvMute">Sound</button>
+        </div>
+      `
+      : `<img id="tcMvImg" class="tc-mv-img" src="${safeSrc}" alt="${safeName}" />`;
 
     viewer.innerHTML = `
       <div class="tc-mv-topbar">
@@ -323,12 +356,25 @@
       <div class="tc-mv-stage" id="tcMvStage">${bodyHtml}</div>
     `;
 
-    viewer.querySelector("#tcMvCloseBtn").addEventListener("click", closeMediaViewer);
+    const safeClose = () => {
+      const v = viewer.querySelector("#tcMvVideo");
+      if (v) {
+        try { v.pause(); v.removeAttribute("src"); v.load(); } catch (_) {}
+      }
+      document.removeEventListener("keydown", onEsc);
+      closeMediaViewer();
+    };
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") safeClose();
+    };
+    document.addEventListener("keydown", onEsc);
+
+    viewer.querySelector("#tcMvCloseBtn").addEventListener("click", safeClose);
     viewer.querySelector("#tcMvDownloadBtn").addEventListener("click", () => {
       downloadMediaFile(src, name);
     });
     viewer.querySelector("#tcMvStage").addEventListener("click", (e) => {
-      if (e.target.id === "tcMvStage") closeMediaViewer();
+      if (e.target.id === "tcMvStage") safeClose();
     });
 
     const imgEl = viewer.querySelector("#tcMvImg");
@@ -340,6 +386,104 @@
     }
 
     document.body.appendChild(viewer);
+
+    const vidEl = viewer.querySelector("#tcMvVideo");
+    if (vidEl) {
+      const loader = viewer.querySelector("#tcMvLoader");
+      const bigPlay = viewer.querySelector("#tcMvBigPlay");
+      const errBox = viewer.querySelector("#tcMvVidErr");
+      const speedBtn = viewer.querySelector("#tcMvSpeed");
+      const muteBtn = viewer.querySelector("#tcMvMute");
+      const speeds = [1, 1.25, 1.5, 2];
+      let sIdx = 0;
+
+      const hideLoader = () => loader && loader.classList.add("hidden");
+      const showLoader = () => loader && loader.classList.remove("hidden");
+
+      vidEl.addEventListener("canplay", hideLoader);
+      vidEl.addEventListener("loadeddata", hideLoader);
+      vidEl.addEventListener("playing", () => {
+        hideLoader();
+        if (bigPlay) bigPlay.classList.add("hidden");
+        if (errBox) errBox.classList.add("hidden");
+      });
+      vidEl.addEventListener("waiting", showLoader);
+      vidEl.addEventListener("pause", () => {
+        hideLoader();
+        if (bigPlay && !vidEl.ended) bigPlay.classList.remove("hidden");
+      });
+      vidEl.addEventListener("ended", () => {
+        if (bigPlay) bigPlay.classList.remove("hidden");
+      });
+      vidEl.addEventListener("error", () => {
+        hideLoader();
+        if (bigPlay) bigPlay.classList.add("hidden");
+        if (errBox) errBox.classList.remove("hidden");
+      });
+
+      const tryPlay = () => {
+        if (errBox) errBox.classList.add("hidden");
+        const p = vidEl.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            hideLoader();
+            if (bigPlay) bigPlay.classList.remove("hidden");
+          });
+        }
+      };
+
+      if (bigPlay) {
+        bigPlay.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          bigPlay.classList.add("hidden");
+          tryPlay();
+        });
+      }
+
+      const retryBtn = viewer.querySelector("#tcMvRetryBtn");
+      if (retryBtn) {
+        retryBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          showLoader();
+          if (errBox) errBox.classList.add("hidden");
+          const sep = src.includes("?") ? "&" : "?";
+          vidEl.src = src + sep + "r=" + Date.now();
+          vidEl.load();
+          tryPlay();
+        });
+      }
+      const errDlBtn = viewer.querySelector("#tcMvErrDlBtn");
+      if (errDlBtn) {
+        errDlBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          downloadMediaFile(src, name);
+        });
+      }
+
+      viewer.querySelector("#tcMvBack10").addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        vidEl.currentTime = Math.max(0, (vidEl.currentTime || 0) - 10);
+      });
+      viewer.querySelector("#tcMvFwd10").addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const dur = isFinite(vidEl.duration) ? vidEl.duration : (vidEl.currentTime || 0) + 10;
+        vidEl.currentTime = Math.min(dur, (vidEl.currentTime || 0) + 10);
+      });
+      speedBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        sIdx = (sIdx + 1) % speeds.length;
+        vidEl.playbackRate = speeds[sIdx];
+        speedBtn.textContent = speeds[sIdx] + "x";
+      });
+      muteBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        vidEl.muted = !vidEl.muted;
+        muteBtn.textContent = vidEl.muted ? "Muted" : "Sound";
+      });
+
+      // Start playback immediately inside tap gesture
+      tryPlay();
+    }
   }
 
   // ===== 4. Multi-Select Mode inside Chat =====
