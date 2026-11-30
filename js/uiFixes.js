@@ -783,6 +783,7 @@
   let stagedFileBytesPromise = null;
   let stagedFileMemUrl = null;
   let stagedPreviewUrl = "";
+        $("staged-file-crop")?.classList.add("hidden");
   let selectedTtlSec = 0;
   let isSendingStagedFile = false;
   let plusHooksBound = false;
@@ -796,10 +797,22 @@
       inp.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;";
       document.body.appendChild(inp);
 
-      inp.addEventListener("change", (e) => {
+      inp.addEventListener("change", async (e) => {
         const file = e.target.files?.[0] || null;
         inp.value = "";
         if (!file) return;
+        if (window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)) {
+          const msgInp = $("msg-input");
+          const res = await window.TCPhotoCropper.open(file, {
+            allowStage: true,
+            initialCaption: msgInp ? msgInp.value : ""
+          });
+          if (!res || !res.file) return;
+          if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
+          stageSelectedFile(res.file);
+          if (res.sendNow) sendStagedFileNow();
+          return;
+        }
         stageSelectedFile(file);
       });
     }
@@ -879,6 +892,7 @@
       if ((file.type || "").startsWith("image/")) {
         stagedPreviewUrl = URL.createObjectURL(file);
         thumb.innerHTML = `<img src="${stagedPreviewUrl}" alt="Preview" />`;
+        $("staged-file-crop")?.classList.toggle("hidden", !(window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)));
       } else {
         stagedPreviewUrl = "";
         thumb.textContent = (file.type || "").startsWith("video/") ? "🎬" : "📄";
@@ -909,12 +923,30 @@
         <div id="staged-file-name" class="staged-file-name"></div>
         <div id="staged-file-meta" class="staged-file-meta"></div>
       </div>
+      <button type="button" id="staged-file-crop" class="staged-file-crop hidden" title="Crop photo">?? Crop</button>
       <button type="button" id="staged-file-send-now" class="tab-pill-btn">Send ➤</button>
       <button type="button" id="staged-file-cancel" class="staged-file-cancel" title="Remove file">✕</button>
     `;
     composer.parentNode.insertBefore(bar, composer);
 
     $("staged-file-cancel").onclick = clearStagedFile;
+    const cropBtn = $("staged-file-crop");
+    if (cropBtn) {
+      cropBtn.onclick = async () => {
+        if (!stagedFile || !window.TCPhotoCropper || !window.TCPhotoCropper.isCroppableImage(stagedFile)) return;
+        const keepTtl = selectedTtlSec;
+        const msgInp = $("msg-input");
+        const res = await window.TCPhotoCropper.open(stagedFile, {
+          onlyApply: true,
+          initialCaption: msgInp ? msgInp.value : ""
+        });
+        if (!res || !res.file) return;
+        if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
+        stageSelectedFile(res.file);
+        selectedTtlSec = keepTtl;
+        updateTimerButtonUI();
+      };
+    }
     $("staged-file-send-now").onclick = () => sendStagedFileNow();
     return bar;
   }
