@@ -417,6 +417,8 @@ def ensure_google_auth_schema(conn):
         "ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''",
         "ALTER TABLE users ADD COLUMN google_sub TEXT",
         "ALTER TABLE users ADD COLUMN email TEXT",
+        "ALTER TABLE users ADD COLUMN password_hash TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0",
     ]:
         try:
             conn.execute(stmt)
@@ -748,5 +750,144 @@ def google_auth_complete(body: GoogleCompleteRequest):
         new_row = conn.execute("SELECT * FROM users WHERE id = ?", (new_user_id,)).fetchone()
         token = create_jwt_token(new_user_id)
         return {"ok": True, "token": token, "user": serialize_user(new_row)}
+    finally:
+        conn.close()
+
+# ==================== EMAIL + PASSWORD AUTH (OTP-READY SCHEMA) ====================
+import hashlib as _hashlib
+import hmac as _hmac
+
+EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+
+
+class EmailAuthRequest(BaseModel):
+    email: str
+    password: str
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = _hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 150000)
+    return f"pbkdf2_sha256$150000${salt}${dk.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    if not stored or "$" not in stored:
+        return False
+    try:
+        algo, iters_str, salt, expected_hex = stored.split("$", 3)
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = _hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iters_str))
+        return _hmac.compare_digest(dk.hex(), expected_hex)
+    except Exception:
+        return False
+
+
+def _normalize_email(raw: str) -> str:
+    em = (raw or "").strip().lower()
+    if not em or len(em) > 120 or not EMAIL_RE.match(em):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address")
+    return em
+
+
+def _make_unique_username_from_email(conn, email: str) -> str:
+    prefix = email.split("@", 1)[0]
+    base = re.sub(r"[^a-zA-Z0-9_]", "", prefix).lower()[:20]
+    if len(base) < 4:
+        base = f"{base or 'user'}_{secrets.randbelow(9000) + 1000}"
+    candidate = base
+    for _ in range(25):
+        taken = conn.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (candidate,)).fetchone()
+        if not taken:
+            return candidate
+        candidate = f"{base[:18]}_{secrets.randbelow(9000) + 1000}"
+    return f"user_{secrets.token_hex(4)}"
+
+
+def _display_name_from_email(email: str) -> str:
+    prefix = email.split("@", 1)[0]
+    cleaned = re.sub(r"[._+-]+", " ", prefix).strip()
+    parts = [p.capitalize() for p in cleaned.split() if p]
+    return (" ".join(parts) or "User")[:64]
+
+
+@router.post("/email/register")
+def email_register(body: EmailAuthRequest):
+    email = _normalize_email(body.email)
+    password = body.password or ""
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    if len(password) > 128:
+        raise HTTPException(status_code=400, detail="Password is too long")
+
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        ensure_google_auth_schema(conn)
+        existing = conn.execute(
+            "SELECT id, google_sub, password_hash FROM users WHERE email IS NOT NULL AND LOWER(email) = LOWER(?) LIMIT 1",
+            (email,),
+        ).fetchone()
+        if existing:
+            if existing["google_sub"] and not existing["password_hash"]:
+                raise HTTPException(status_code=409, detail="This email is linked to Google. Please continue with Google.")
+            raise HTTPException(status_code=409, detail="This email is already registered. Please sign in instead.")
+
+        display_name = _display_name_from_email(email)
+        uname = _make_unique_username_from_email(conn, email)
+        pw_hash = _hash_password(password)
+        color = AVATAR_GRADIENTS[secrets.randbelow(len(AVATAR_GRADIENTS))]
+
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO users (phone, username, name, bio, avatar_color, avatar_url, email, password_hash, email_verified, is_bot, last_seen, created_at)
+            VALUES (NULL, ?, ?, '', ?, '', ?, ?, 0, 0, ?, ?)
+            """,
+            (uname, display_name, color, email, pw_hash, now, now),
+        )
+        new_user_id = cur.lastrowid
+        setup_starter_chats(conn, new_user_id)
+        conn.commit()
+
+        new_row = conn.execute("SELECT * FROM users WHERE id = ?", (new_user_id,)).fetchone()
+        token = create_jwt_token(new_user_id)
+        return {"ok": True, "token": token, "user": serialize_user(new_row)}
+    finally:
+        conn.close()
+
+
+@router.post("/email/login")
+def email_login(body: EmailAuthRequest):
+    email = _normalize_email(body.email)
+    password = body.password or ""
+    if not password:
+        raise HTTPException(status_code=400, detail="Please enter your password")
+
+    conn = get_conn()
+    try:
+        ensure_google_auth_schema(conn)
+        row = conn.execute(
+            "SELECT * FROM users WHERE email IS NOT NULL AND LOWER(email) = LOWER(?) LIMIT 1",
+            (email,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=401, detail="No account found with this email")
+
+        stored_hash = row["password_hash"] if "password_hash" in row.keys() else ""
+        if not stored_hash:
+            if "google_sub" in row.keys() and row["google_sub"]:
+                raise HTTPException(status_code=400, detail="This account uses Google Sign-In. Please continue with Google.")
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+
+        if not _verify_password(password, stored_hash):
+            raise HTTPException(status_code=401, detail="Incorrect password")
+
+        conn.execute("UPDATE users SET last_seen = ? WHERE id = ?", (int(time.time()), row["id"]))
+        conn.commit()
+
+        token = create_jwt_token(row["id"])
+        return {"ok": True, "token": token, "user": serialize_user(row)}
     finally:
         conn.close()

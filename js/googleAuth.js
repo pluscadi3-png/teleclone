@@ -17,6 +17,8 @@
     { code: "+60", label: "🇲🇾 +60 (Malaysia)" }
   ];
 
+  const EMAIL_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>`;
+
   const GOOGLE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20"><path fill="#EA4335" d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.48-3.48C18.08 1.37 15.3 0 12 0 7.31 0 3.25 2.69 1.28 6.6l4.06 3.15C6.31 6.96 8.92 5.04 12 5.04z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.73 2.9c2.18-2.01 3.69-4.97 3.69-8.72z"/><path fill="#FBBC05" d="M5.34 14.25A7.19 7.19 0 0 1 4.96 12c0-.78.14-1.54.38-2.25L1.28 6.6A11.96 11.96 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.06-3.15z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.73-2.9c-1.08.72-2.45 1.16-4.2 1.16-3.08 0-5.69-1.92-6.66-4.6L1.28 17.4C3.25 21.31 7.31 24 12 24z"/></svg>`;
 
   let activePollTimer = null;
@@ -281,6 +283,107 @@
     if (backBtn && onBack) backBtn.onclick = onBack;
   }
 
+  // ===== Email + Password Form Helper (Sign In / Create Account) =====
+  function buildEmailFormHtml(prefix) {
+    return `
+      <div class="tc-ea-tabs" id="${prefix}Tabs">
+        <button type="button" class="tc-ea-tab active" data-mode="login">Sign In</button>
+        <button type="button" class="tc-ea-tab" data-mode="register">Create Account</button>
+      </div>
+
+      <div style="text-align:left;">
+        <label class="tc-ga-lbl" for="${prefix}Email">Email Address</label>
+        <input id="${prefix}Email" class="tc-ga-input" type="email" autocomplete="email" placeholder="you@example.com" />
+
+        <label class="tc-ga-lbl" for="${prefix}Pass">Password</label>
+        <div class="tc-ea-pass-wrap">
+          <input id="${prefix}Pass" class="tc-ga-input tc-ea-pass-inp" type="password" autocomplete="current-password" placeholder="At least 6 characters" />
+          <button type="button" class="tc-ea-eye" id="${prefix}Eye" aria-label="Show password">Show</button>
+        </div>
+      </div>
+
+      <div id="${prefix}Err" class="tc-ga-err"></div>
+      <button type="button" id="${prefix}Submit" class="tc-ga-primary">Sign In</button>
+    `;
+  }
+
+  function bindEmailForm(root, prefix, onBack) {
+    let mode = "login";
+    const tabs = root.querySelectorAll(`#${prefix}Tabs .tc-ea-tab`);
+    const emailInp = root.querySelector(`#${prefix}Email`);
+    const passInp = root.querySelector(`#${prefix}Pass`);
+    const eyeBtn = root.querySelector(`#${prefix}Eye`);
+    const errEl = root.querySelector(`#${prefix}Err`);
+    const submitBtn = root.querySelector(`#${prefix}Submit`);
+
+    tabs.forEach((btn) => {
+      btn.onclick = () => {
+        mode = btn.dataset.mode === "register" ? "register" : "login";
+        tabs.forEach((b) => b.classList.toggle("active", b === btn));
+        passInp.autocomplete = mode === "register" ? "new-password" : "current-password";
+        submitBtn.textContent = mode === "register" ? "Create Account" : "Sign In";
+        errEl.textContent = "";
+      };
+    });
+
+    eyeBtn.onclick = () => {
+      const showing = passInp.type === "text";
+      passInp.type = showing ? "password" : "text";
+      eyeBtn.textContent = showing ? "Show" : "Hide";
+    };
+
+    const doSubmit = async () => {
+      const email = (emailInp.value || "").trim().toLowerCase();
+      const password = passInp.value || "";
+      errEl.textContent = "";
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errEl.textContent = "Please enter a valid email address";
+        emailInp.focus();
+        return;
+      }
+      if (password.length < 6) {
+        errEl.textContent = "Password must be at least 6 characters";
+        passInp.focus();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = mode === "register" ? "Creating account..." : "Signing in...";
+      try {
+        const endpoint = mode === "register" ? "/api/auth/email/register" : "/api/auth/email/login";
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Authentication failed");
+
+        closeAddModal();
+        saveAccountAndLogin(data.user, data.token);
+      } catch (err) {
+        errEl.textContent = err.message;
+        submitBtn.disabled = false;
+        submitBtn.textContent = mode === "register" ? "Create Account" : "Sign In";
+      }
+    };
+
+    submitBtn.onclick = doSubmit;
+    [emailInp, passInp].forEach((inp) => {
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          doSubmit();
+        }
+      });
+    });
+
+    const backBtn = root.querySelector(`#${prefix}Back`);
+    if (backBtn && onBack) backBtn.onclick = onBack;
+    setTimeout(() => emailInp && emailInp.focus(), 40);
+  }
+
   // ===== 1. Main Fullscreen OLED Auth Screen =====
   function renderOledAuthScreen(view = "welcome") {
     const screen = document.getElementById("auth-screen");
@@ -302,6 +405,19 @@
         pendingSetup = null;
         renderOledAuthScreen("welcome");
       });
+      return;
+    }
+
+    if (view === "email") {
+      screen.innerHTML = `
+        <div class="tc-ga-card">
+          <h2 class="tc-ga-title">Continue with Email</h2>
+          <p class="tc-ga-sub">Sign in or set a password for your email account.</p>
+          ${buildEmailFormHtml("tcEmailAuth")}
+          <button type="button" id="tcEmailAuthBack" class="tc-ga-ghost">? Back to Sign-In options</button>
+        </div>
+      `;
+      bindEmailForm(screen, "tcEmailAuth", () => renderOledAuthScreen("welcome"));
       return;
     }
 
@@ -335,12 +451,20 @@
           <span>Continue with Google</span>
         </button>
 
+        <div class="tc-ga-or"><span>or</span></div>
+
+        <button type="button" id="tcEmailLoginBtn" class="tc-ga-email-btn">
+          ${EMAIL_SVG}
+          <span>Continue with Email</span>
+        </button>
+
         <div id="tcGAuthErr" class="tc-ga-err"></div>
         <div class="tc-ga-note">Fast • Secure • Instant Re-login on any phone</div>
       </div>
     `;
 
     screen.querySelector("#tcGoogleLoginBtn").onclick = () => startGoogleOAuth("login");
+    screen.querySelector("#tcEmailLoginBtn").onclick = () => renderOledAuthScreen("email");
   }
 
   // ===== 2. Add Account Modal for 3-Account Switcher (Settings) =====
@@ -384,6 +508,19 @@
       `;
       backdrop.querySelector("#tcAddGClose").onclick = closeAddModal;
       bindProfileForm(backdrop, "tcAddG");
+    } else if (view === "email") {
+      backdrop.innerHTML = `
+        <div class="tc-st-modal-card">
+          <div class="tc-st-modal-head">
+            <h3>Continue with Email</h3>
+            <button type="button" class="tc-st-circle-btn" id="tcAddGClose">?</button>
+          </div>
+          ${buildEmailFormHtml("tcAddEmail")}
+          <button type="button" id="tcAddEmailBack" class="tc-ga-ghost">? Back</button>
+        </div>
+      `;
+      backdrop.querySelector("#tcAddGClose").onclick = closeAddModal;
+      bindEmailForm(backdrop, "tcAddEmail", () => openAddGoogleModal("start"));
     } else if (view === "waiting") {
       backdrop.innerHTML = `
         <div class="tc-st-modal-card" style="text-align:center;">
@@ -410,11 +547,17 @@
             ${GOOGLE_SVG}
             <span>Continue with Google</span>
           </button>
+          <div class="tc-ga-or"><span>or</span></div>
+          <button type="button" id="tcAddEmailBtn" class="tc-ga-email-btn">
+            ${EMAIL_SVG}
+            <span>Continue with Email</span>
+          </button>
           <div id="tcAddGErr" class="tc-ga-err"></div>
         </div>
       `;
       backdrop.querySelector("#tcAddGClose").onclick = closeAddModal;
       backdrop.querySelector("#tcAddGBtn").onclick = () => startGoogleOAuth("add");
+      backdrop.querySelector("#tcAddEmailBtn").onclick = () => openAddGoogleModal("email");
     }
 
     document.body.appendChild(backdrop);
