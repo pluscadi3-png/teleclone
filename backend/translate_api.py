@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import hashlib
 import json
 import os
@@ -7,7 +7,7 @@ import urllib.request
 from collections import OrderedDict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from backend.auth import get_current_user, make_initials, serialize_user
+from backend.auth import get_current_user
 
 router = APIRouter(prefix="/api", tags=["translate"])
 
@@ -37,14 +37,17 @@ BROWSER_UA = (
     "Chrome/128.0.0.0 Safari/537.36"
 )
 
+VALID_PROVIDERS = {"auto", "groq", "gemini", "deepseek"}
+
 _TR_CACHE = OrderedDict()
-_TR_CACHE_MAX = 1200
+_TR_CACHE_MAX = 1500
 
 
 class TranslateReq(BaseModel):
     text: str
     sourceLang: str = "auto"
     targetLang: str = "en"
+    provider: str = "auto"
 
 
 def _get_groq_key() -> str:
@@ -56,6 +59,14 @@ def _get_gemini_key() -> str:
         os.environ.get("GEMINI_API_KEY")
         or os.environ.get("GOOGLE_API_KEY")
         or os.environ.get("GEMINI_KEY")
+        or ""
+    ).strip()
+
+
+def _get_deepseek_key() -> str:
+    return (
+        os.environ.get("DEEPSEEK_API_KEY")
+        or os.environ.get("DEEPSEEK_KEY")
         or ""
     ).strip()
 
@@ -206,6 +217,43 @@ def _call_gemini(text: str, src_code: str, tgt_code: str) -> str:
     return ""
 
 
+def _call_deepseek(text: str, src_code: str, tgt_code: str) -> str:
+    api_key = _get_deepseek_key()
+    if not api_key:
+        return ""
+    model = (os.environ.get("DEEPSEEK_MODEL") or "deepseek-chat").strip() or "deepseek-chat"
+    base_url = (os.environ.get("DEEPSEEK_BASE_URL") or "https://api.deepseek.com").rstrip("/")
+    sys_msg, user_msg = _build_prompt(text, src_code, tgt_code)
+
+    payload = json.dumps(
+        {
+            "model": model,
+            "temperature": 0.2,
+            "max_tokens": 512,
+            "messages": [
+                {"role": "system", "content": sys_msg},
+                {"role": "user", "content": user_msg},
+            ],
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        f"{base_url}/chat/completions",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": BROWSER_UA,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        out = data["choices"][0]["message"]["content"]
+        return _clean_ai_output(out, text)
+
+
 def _call_google_fallback(text: str, src_code: str, tgt_code: str) -> str:
     sl = "auto" if src_code in ("", "auto", "ur-Latn") else src_code
     tl = "ur" if tgt_code == "ur-Latn" else (tgt_code or "en")
@@ -225,31 +273,38 @@ def _call_google_fallback(text: str, src_code: str, tgt_code: str) -> str:
     return text
 
 
-def _translate_sync(text: str, src_code: str, tgt_code: str) -> tuple:
-    cache_key = hashlib.sha1(f"{src_code}|{tgt_code}|{text}".encode("utf-8")).hexdigest()
+def _provider_order(preferred: str) -> list:
+    base = ["groq", "gemini", "deepseek"]
+    if preferred in base:
+        return [preferred] + [p for p in base if p != preferred]
+    return base
+
+
+def _translate_sync(text: str, src_code: str, tgt_code: str, provider: str = "auto") -> tuple:
+    pref = provider if provider in VALID_PROVIDERS else "auto"
+    cache_key = hashlib.sha1(f"{pref}|{src_code}|{tgt_code}|{text}".encode("utf-8")).hexdigest()
     cached = _cache_get(cache_key)
     if cached:
         return cached
 
-    if _get_groq_key():
-        try:
-            out = _call_groq(text, src_code, tgt_code)
-            if out:
-                res = (out, "groq")
-                _cache_put(cache_key, res)
-                return res
-        except Exception as e:
-            print("[translate] Groq error:", e)
+    dispatch = {
+        "groq": (_get_groq_key, _call_groq),
+        "gemini": (_get_gemini_key, _call_gemini),
+        "deepseek": (_get_deepseek_key, _call_deepseek),
+    }
 
-    if _get_gemini_key():
+    for name in _provider_order(pref):
+        key_fn, call_fn = dispatch[name]
+        if not key_fn():
+            continue
         try:
-            out = _call_gemini(text, src_code, tgt_code)
+            out = call_fn(text, src_code, tgt_code)
             if out:
-                res = (out, "gemini")
+                res = (out, name)
                 _cache_put(cache_key, res)
                 return res
         except Exception as e:
-            print("[translate] Gemini error:", e)
+            print(f"[translate] {name} error:", e)
 
     try:
         out = _call_google_fallback(text, src_code, tgt_code)
@@ -263,13 +318,20 @@ def _translate_sync(text: str, src_code: str, tgt_code: str) -> tuple:
 
 @router.get("/translate/status")
 def translate_status(user: dict = Depends(get_current_user)):
-    if _get_groq_key():
+    available = {
+        "groq": bool(_get_groq_key()),
+        "gemini": bool(_get_gemini_key()),
+        "deepseek": bool(_get_deepseek_key()),
+    }
+    if available["groq"]:
         engine = "groq"
-    elif _get_gemini_key():
+    elif available["gemini"]:
         engine = "gemini"
+    elif available["deepseek"]:
+        engine = "deepseek"
     else:
         engine = "fallback"
-    return {"ok": True, "engine": engine}
+    return {"ok": True, "engine": engine, "available": available}
 
 
 @router.post("/translate")
@@ -282,8 +344,12 @@ async def translate_text(body: TranslateReq, user: dict = Depends(get_current_us
 
     src = (body.sourceLang or "auto").strip()
     tgt = (body.targetLang or "en").strip()
+    prov = (body.provider or "auto").strip().lower()
+    if prov not in VALID_PROVIDERS:
+        prov = "auto"
+
     if src == tgt and src != "auto":
         return {"ok": True, "translatedText": raw, "engine": "same"}
 
-    translated, engine = await asyncio.to_thread(_translate_sync, raw, src, tgt)
+    translated, engine = await asyncio.to_thread(_translate_sync, raw, src, tgt, prov)
     return {"ok": True, "translatedText": translated, "engine": engine}
