@@ -180,6 +180,7 @@
   function extractMedia(messages) {
     const list = [];
     for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].ttlSeconds || messages[i].expiresAt) continue;
       const att = messages[i].attachment;
       if (!att || !att.src) continue;
       const isVid = att.type === "video" || isVideoUrl(att.src) || isVideoUrl(att.name);
@@ -197,6 +198,7 @@
   function extractFiles(messages) {
     const list = [];
     for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].ttlSeconds || messages[i].expiresAt) continue;
       const att = messages[i].attachment;
       if (!att || !att.src) continue;
       const isVid = att.type === "video" || isVideoUrl(att.src) || isVideoUrl(att.name);

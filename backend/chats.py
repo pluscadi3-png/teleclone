@@ -165,6 +165,7 @@ def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
         "time": fmt_time(row["created_at"]),
         "timestamp": row["created_at"] * 1000,
         "expiresAt": (row["expires_at"] * 1000) if ("expires_at" in row.keys() and row["expires_at"]) else None,
+        "ttlSeconds": int(row["ttl_seconds"]) if ("ttl_seconds" in row.keys() and row["ttl_seconds"]) else None,
         "status": row["status"] or "sent",
         "edited": bool(row["edited"]),
         "silent": bool(row["silent"]),
@@ -903,15 +904,25 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
 
     
         ttl = int(body.ttlSeconds) if (body.ttlSeconds and int(body.ttlSeconds) > 0) else None
-        expires_at = (now + ttl) if ttl else None
+        att_obj = body.attachment if isinstance(body.attachment, dict) else None
+        att_type = str(att_obj.get("type") or "").lower() if att_obj else ""
+        att_src = str(att_obj.get("src") or "").lower() if att_obj else ""
+        is_view_timed_media = bool(
+            ttl and att_obj and (
+                att_type in ("photo", "video")
+                or att_src.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif", ".jfif", ".mp4", ".mov", ".m4v", ".mkv", ".3gp", ".avi"))
+            )
+        )
+        # Timed photo/video stays blurred & unopened until recipient clicks to view
+        expires_at = None if is_view_timed_media else ((now + ttl) if ttl else None)
 
         cur = conn.cursor()
         cur.execute(
             """
             INSERT INTO messages (
                 chat_id, sender_id, text, reply_to_id,
-                attachment_json, poll_json, status, silent, expires_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?)
+                attachment_json, poll_json, status, silent, expires_at, ttl_seconds, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)
             """,
             (
                 chat_id,
@@ -922,6 +933,7 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
                 json.dumps(body.poll) if body.poll else None,
                 1 if body.silent else 0,
                 expires_at,
+                ttl,
                 now,
             ),
         )
@@ -1594,3 +1606,60 @@ async def delete_channel_comment(
         chat_id, {"type": "channel_comment", "chatId": chat_id, "msgId": msg_id, "commentsCount": int(cnt)}
     )
     return {"ok": True, "commentsCount": int(cnt)}
+
+
+@router.post("/chats/{chat_id}/messages/{msg_id}/view-timed")
+async def view_timed_message(chat_id: int, msg_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    started_now = False
+    try:
+        ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT type FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM messages WHERE id = ? AND chat_id = ?",
+            (msg_id, chat_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Message expired or not found")
+
+        now = int(time.time())
+        ttl_sec = int(row["ttl_seconds"]) if ("ttl_seconds" in row.keys() and row["ttl_seconds"]) else 0
+        exp_at = row["expires_at"] if "expires_at" in row.keys() else None
+
+        if exp_at and exp_at <= now:
+            raise HTTPException(status_code=404, detail="Message already expired")
+
+        chat_type = chat["type"] if chat else "personal"
+        if ttl_sec > 0 and not exp_at and (row["sender_id"] != user["id"] or chat_type == "saved"):
+            exp_at = now + ttl_sec
+            conn.execute(
+                "UPDATE messages SET expires_at = ? WHERE id = ? AND expires_at IS NULL",
+                (exp_at, msg_id),
+            )
+            conn.commit()
+            started_now = True
+            row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
+
+        msg_viewer = serialize_message(conn, row, user["id"])
+        msg_others = serialize_message(conn, row, None)
+    finally:
+        conn.close()
+
+    if started_now:
+        await ws_manager.broadcast_to_chat(
+            chat_id,
+            {"type": "message_updated", "chatId": chat_id, "message": msg_others},
+            exclude_user_id=user["id"],
+        )
+        await ws_manager.send_to_user(
+            user["id"],
+            {"type": "message_updated", "chatId": chat_id, "message": msg_viewer},
+        )
+
+    return {
+        "ok": True,
+        "started": started_now,
+        "message": msg_viewer,
+        "expiresAt": msg_viewer.get("expiresAt"),
+        "ttlSeconds": msg_viewer.get("ttlSeconds"),
+    }

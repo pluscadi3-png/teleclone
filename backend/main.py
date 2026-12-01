@@ -370,6 +370,17 @@ async def serve_logo():
 @app.get("/api/media/download/{filename}")
 async def download_uploaded_media(filename: str):
     safe_name = Path(filename).name
+    from backend.database import get_conn
+    _conn = get_conn()
+    try:
+        _prot = _conn.execute(
+            "SELECT 1 FROM messages WHERE attachment_json LIKE ? AND ((ttl_seconds IS NOT NULL AND ttl_seconds > 0) OR expires_at IS NOT NULL) LIMIT 1",
+            (f"%/uploads/{safe_name}%",),
+        ).fetchone()
+    finally:
+        _conn.close()
+    if _prot:
+        raise HTTPException(status_code=403, detail="Protected timed media cannot be downloaded")
     target = await ensure_local_media(safe_name)
     if not target or not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")

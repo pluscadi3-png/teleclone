@@ -497,6 +497,7 @@
           if (window.ChatUI && state.activeChatId === cid) window.ChatUI.renderActiveChat(true);
         }
       } else if (data.type === "message_deleted") {
+        window.dispatchEvent(new CustomEvent("tc:msg_deleted", { detail: { chatId: String(data.chatId), msgId: String(data.msgId) } }));
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;
         chat.messages = (chat.messages || []).filter((x) => String(x.id) !== String(data.msgId));

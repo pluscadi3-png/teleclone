@@ -176,11 +176,26 @@
       pinnedMsg.text || (pinnedMsg.attachment ? `📎 ${pinnedMsg.attachment.name || "Media"}` : "Pinned message");
   }
 
-function renderAttachmentHtml(att) {
+function renderAttachmentHtml(att, msg) {
     if (!att) return "";
     const srcStr = String(att.src || "");
     const nameStr = String(att.name || "");
     const isUploading = Boolean(att._uploading);
+    const ttlSec = msg && msg.ttlSeconds ? Number(msg.ttlSeconds) : 0;
+    const expAt = msg && msg.expiresAt ? Number(msg.expiresAt) : 0;
+    const isTimed = Boolean(ttlSec > 0 || expAt > 0);
+    const fmtTtl = (sec) => {
+      const s = Math.max(0, Math.ceil(sec));
+      if (s < 60) return s + "s";
+      if (s < 3600) return Math.floor(s / 60) + "m";
+      return Math.floor(s / 3600) + "h";
+    };
+    const timedAttrs = isTimed
+      ? `data-protected="1" data-msg-id="${escapeHtml(String(msg.id || ""))}" data-chat-id="${escapeHtml(String(msg.chatId || ""))}" data-ttl-sec="${ttlSec}" data-expires-at="${expAt}" data-sender="${escapeHtml(String(msg.sender || "them"))}"`
+      : "";
+    const timedLabel = expAt
+      ? `⏱️ ${fmtTtl((expAt - Date.now()) / 1000)} left`
+      : `⏱️ ${fmtTtl(ttlSec)}`;
     const isVideo =
       att.type === "video" ||
       /\.(mp4|mov|m4v|mkv|3gp|avi)(\?.*)?$/i.test(srcStr) ||
@@ -188,19 +203,27 @@ function renderAttachmentHtml(att) {
 
     if (att.type === "photo" && att.src) {
       return `
-        <div class="msg-media-wrap ${isUploading ? "is-uploading" : ""}" data-media-type="photo" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "photo.jpg")}">
-          <img src="${escapeHtml(att.src)}" alt="${escapeHtml(att.name || "Photo")}" class="msg-media-img" loading="lazy" />
-          ${isUploading ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>' : ""}
+        <div class="msg-media-wrap ${isUploading ? "is-uploading" : ""} ${isTimed ? "is-timed-protected" : ""}" data-media-type="photo" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "photo.jpg")}" ${timedAttrs}>
+          <img src="${escapeHtml(att.src)}" alt="${escapeHtml(att.name || "Photo")}" class="msg-media-img" loading="lazy" draggable="false" />
+          ${
+            isUploading
+              ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
+              : isTimed
+              ? `<div class="tc-blur-shield"><div class="tc-blur-pill"><span class="tc-blur-ico">&#128274;</span><span class="tc-blur-txt">Tap to view</span><span class="tc-blur-sub">${timedLabel}</span></div></div>`
+              : ""
+          }
         </div>
       `;
     }
     if (isVideo && att.src) {
       return `
-        <div class="msg-media-wrap msg-video-wrap ${isUploading ? "is-uploading" : ""}" data-media-type="video" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "video.mp4")}">
-          <video src="${escapeHtml(att.src)}#t=0.1" class="msg-media-video" preload="metadata" playsinline webkit-playsinline muted></video>
+        <div class="msg-media-wrap msg-video-wrap ${isUploading ? "is-uploading" : ""} ${isTimed ? "is-timed-protected" : ""}" data-media-type="video" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "video.mp4")}" ${timedAttrs}>
+          <video src="${escapeHtml(att.src)}#t=0.1" class="msg-media-video" preload="metadata" playsinline webkit-playsinline muted controlsList="nodownload"></video>
           ${
             isUploading
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
+              : isTimed
+              ? `<div class="tc-blur-shield"><div class="tc-blur-pill"><span class="tc-blur-ico">&#128274;</span><span class="tc-blur-txt">Tap to view video</span><span class="tc-blur-sub">${timedLabel}</span></div></div>`
               : '<div class="msg-video-play-badge" aria-label="Play video">▶</div>'
           }
         </div>
@@ -237,7 +260,7 @@ function renderAttachmentHtml(att) {
           <div class="msg-file-size">${escapeHtml(isUploading ? "Uploading..." : (att.size || "File"))}</div>
         </div>
         ${
-          att.src && !isUploading
+          att.src && !isUploading && !isTimed
             ? `<button type="button" class="msg-file-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "file")}" title="Download">⬇</button>`
             : ""
         }
@@ -471,7 +494,7 @@ function renderAttachmentHtml(att) {
             ${chAuthorHtml}
             ${forwardHtml}
             ${replyHtml}
-            ${renderAttachmentHtml(msg.attachment)}
+            ${renderAttachmentHtml(msg.attachment, msg)}
             ${renderPollHtml(msg)}
             ${displayText ? `<div class="msg-text">${formatMessageText(displayText)}</div>` : ""}
             ${renderReactionsHtml(msg)}

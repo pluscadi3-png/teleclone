@@ -108,6 +108,10 @@ def init_db():
         cur.execute("ALTER TABLE messages ADD COLUMN expires_at INTEGER DEFAULT NULL;")
     except sqlite3.OperationalError:
         pass
+    try:
+        cur.execute("ALTER TABLE messages ADD COLUMN ttl_seconds INTEGER DEFAULT NULL;")
+    except sqlite3.OperationalError:
+        pass
     
     
     # 2. OTP Verification Codes (Auth Login)

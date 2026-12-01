@@ -1068,7 +1068,10 @@
 
     const now = Date.now();
     chat.messages.forEach((m) => {
-      if (!m.expiresAt) return;
+      const hasExp = Boolean(m.expiresAt);
+      const hasTtl = Boolean(m.ttlSeconds && Number(m.ttlSeconds) > 0);
+      if (!hasExp && !hasTtl) return;
+
       const el = document.querySelector(`[data-msg-id="${m.id}"]`);
       if (!el) return;
       const meta = el.querySelector(".msg-meta, .message-meta, .msg-footer") || el;
@@ -1078,8 +1081,18 @@
         badge.className = "msg-ttl-badge";
         meta.appendChild(badge);
       }
-      const left = m.expiresAt - now;
-      badge.textContent = left > 0 ? `⏱️ ${formatCountdown(left)}` : "⏱️ 0s";
+
+      const blurSub = el.querySelector(".tc-blur-sub");
+      if (hasExp) {
+        const left = m.expiresAt - now;
+        const txt = left > 0 ? `⏱️ ${formatCountdown(left)}` : "⏱️ 0s";
+        badge.textContent = txt;
+        if (blurSub) blurSub.textContent = left > 0 ? `${txt} left` : "Expired";
+      } else {
+        const txt = `⏱️ ${formatCountdown(Number(m.ttlSeconds) * 1000)}`;
+        badge.textContent = txt;
+        if (blurSub) blurSub.textContent = txt;
+      }
     });
   }
 
