@@ -4,38 +4,6 @@
   const PREFS_KEY = "tc_translate_prefs_v1";
   const IN_CACHE_KEY = "tc_translate_in_cache_v1";
   const SENT_ORIG_KEY = "tc_translate_sent_orig_v1";
-  const DEFAULT_MODEL_KEY = "tc_translate_default_model_v1";
-
-  const MODEL_OPTIONS = [
-    { id: "auto", label: "Auto", short: "Auto" },
-    { id: "groq", label: "Groq", short: "Groq" },
-    { id: "gemini", label: "Gemini", short: "Gemini" },
-    { id: "deepseek", label: "DeepSeek", short: "DeepSeek" }
-  ];
-
-  function normalizeProvider(p) {
-    const v = String(p || "auto").toLowerCase();
-    return MODEL_OPTIONS.some((m) => m.id === v) ? v : "auto";
-  }
-
-  function getDefaultProvider() {
-    try {
-      return normalizeProvider(localStorage.getItem(DEFAULT_MODEL_KEY) || "auto");
-    } catch (_) {
-      return "auto";
-    }
-  }
-
-  function setDefaultProvider(p) {
-    try {
-      localStorage.setItem(DEFAULT_MODEL_KEY, normalizeProvider(p));
-    } catch (_) {}
-  }
-
-  function getModelLabel(p) {
-    const f = MODEL_OPTIONS.find((m) => m.id === normalizeProvider(p));
-    return f ? f.short : "Auto";
-  }
 
   const LANGUAGES = [
     { code: "ur-Latn", label: "Roman Urdu", short: "Roman Urdu" },
@@ -167,8 +135,7 @@
       enabled: true,
       myLang: p.myLang || "ur-Latn",
       theirLang: p.theirLang || "en",
-      translateIncoming: p.translateIncoming !== false,
-      provider: normalizeProvider(p.provider || getDefaultProvider())
+      translateIncoming: p.translateIncoming !== false
     };
   }
 
@@ -178,14 +145,11 @@
     if (!pref || !pref.enabled) {
       delete prefsMap[cid];
     } else {
-      const prov = normalizeProvider(pref.provider || getDefaultProvider());
-      setDefaultProvider(prov);
       prefsMap[cid] = {
         enabled: true,
         myLang: pref.myLang || "ur-Latn",
         theirLang: pref.theirLang || "en",
-        translateIncoming: pref.translateIncoming !== false,
-        provider: prov
+        translateIncoming: pref.translateIncoming !== false
       };
     }
     saveJsonTrimmed(PREFS_KEY, prefsMap, 200);
@@ -203,7 +167,7 @@
     return false;
   }
 
-  async function requestTranslation(text, sourceLang, targetLang, provider) {
+  async function requestTranslation(text, sourceLang, targetLang) {
     const token = getToken();
     if (!token) return text;
     try {
@@ -216,8 +180,7 @@
         body: JSON.stringify({
           text: String(text || ""),
           sourceLang: sourceLang || "auto",
-          targetLang: targetLang || "en",
-          provider: normalizeProvider(provider || getDefaultProvider())
+          targetLang: targetLang || "en"
         })
       });
       if (!res.ok) return text;
@@ -237,7 +200,7 @@
     if (shouldSkipText(rawText)) return rawText;
     if (pref.myLang === pref.theirLang) return rawText;
 
-    const translated = await requestTranslation(rawText, pref.myLang, pref.theirLang, pref.provider);
+    const translated = await requestTranslation(rawText, pref.myLang, pref.theirLang);
     if (!translated || translated.trim() === rawText.trim()) return rawText;
 
     const sigKey = cid + "::" + translated.trim();
@@ -275,7 +238,7 @@
     while (activeReqs < 3 && trQueue.length > 0) {
       const task = trQueue.shift();
       activeReqs++;
-      requestTranslation(task.text, task.sourceLang, task.targetLang, task.provider)
+      requestTranslation(task.text, task.sourceLang, task.targetLang)
         .then((translated) => {
           inCache[task.cacheKey] = translated;
           saveJsonTrimmed(IN_CACHE_KEY, inCache, 350);
@@ -356,8 +319,7 @@
       }
 
       const targetLang = pref.myLang;
-      const activeProv = normalizeProvider(pref.provider);
-      const cacheKey = cid + ":" + mid + ":" + targetLang + ":" + activeProv + ":" + msg.text.slice(0, 40);
+      const cacheKey = cid + ":" + mid + ":" + targetLang + ":" + msg.text.slice(0, 40);
       const cached = inCache[cacheKey];
       const showingOrig = showOriginalSet.has(cacheKey);
       const desiredState = cached ? (showingOrig ? "orig:" + cacheKey : "tr:" + cacheKey) : "wait:" + cacheKey;
@@ -404,8 +366,7 @@
           cacheKey,
           text: msg.text,
           sourceLang: pref.theirLang || "auto",
-          targetLang,
-          provider: activeProv
+          targetLang
         });
       }
     }
@@ -488,9 +449,8 @@
     if (pill && pillText) {
       if (pref) {
         const dirArrow = pref.translateIncoming ? " \u21C4 " : " \u2192 ";
-        const mTag = pref.provider && pref.provider !== "auto" ? " [" + getModelLabel(pref.provider) + "]" : "";
         pillText.textContent =
-          "Translate ON" + mTag + ": " + getLangLabel(pref.myLang) + dirArrow + getLangLabel(pref.theirLang);
+          "Translate ON: " + getLangLabel(pref.myLang) + dirArrow + getLangLabel(pref.theirLang);
         pill.classList.remove("hidden");
       } else {
         pill.classList.add("hidden");
@@ -521,34 +481,11 @@
         return;
       }
       const data = await res.json().catch(() => ({}));
-      const avail = data.available || {
-        groq: data.engine === "groq",
-        gemini: data.engine === "gemini",
-        deepseek: data.engine === "deepseek"
-      };
-      const readyList = [];
-      if (avail.groq) readyList.push("Groq");
-      if (avail.gemini) readyList.push("Gemini");
-      if (avail.deepseek) readyList.push("DeepSeek");
-
-      if (modalEl) {
-        modalEl.querySelectorAll("[data-model-id]").forEach((btn) => {
-          const mid = btn.dataset.modelId;
-          if (mid === "auto") return;
-          const isReady = Boolean(avail[mid]);
-          btn.classList.toggle("is-ready", isReady);
-          btn.classList.toggle("is-missing", !isReady);
-          btn.title = isReady
-            ? mid.toUpperCase() + " API key is active"
-            : "Add " + mid.toUpperCase() + "_API_KEY in Railway (will auto-fallback)";
-        });
-      }
-
-      if (readyList.length > 0) {
-        el.textContent = "Active AI Models: " + readyList.join(" ? ");
+      if (data.engine === "groq") {
+        el.textContent = "AI Engine: Groq (Fast)";
         el.className = "tc-trm-engine ai";
       } else {
-        el.textContent = "Standard Mode (Add GROQ / GEMINI / DEEPSEEK API key in Railway)";
+        el.textContent = "Standard Mode (Add GROQ_API_KEY in Railway for AI)";
         el.className = "tc-trm-engine basic";
       }
     } catch (_) {
@@ -569,7 +506,6 @@
     const myVal = cur ? cur.myLang : "ur-Latn";
     const theirVal = cur ? cur.theirLang : "en";
     const incomingVal = cur ? cur.translateIncoming : true;
-    let selectedModel = cur ? normalizeProvider(cur.provider) : getDefaultProvider();
 
     const optionsHtml = (selected) =>
       LANGUAGES.map(
@@ -590,16 +526,6 @@
         "</div>" +
         '<div class="tc-trm-sub">For ' + esc(chatName) + " only. Other chats stay normal.</div>" +
         '<div id="tcTrmEngine" class="tc-trm-engine">Checking translator engine...</div>' +
-        '<div class="tc-trm-field">' +
-          "<label>AI Model</label>" +
-          '<div class="tc-trm-models" id="tcTrmModels">' +
-            MODEL_OPTIONS.map(function (m) {
-              const cls = "tc-trm-model-pill" + (m.id === selectedModel ? " active" : "");
-              const dot = m.id === "auto" ? "" : '<span class="tc-trm-dot"></span>';
-              return '<button type="button" class="' + cls + '" data-model-id="' + m.id + '">' + dot + esc(m.label) + "</button>";
-            }).join("") +
-          "</div>" +
-        "</div>" +
         '<div class="tc-trm-field">' +
           "<label>My Language (what I type &amp; read)</label>" +
           '<select id="tcTrmMyLang">' + optionsHtml(myVal) + "</select>" +
@@ -627,15 +553,6 @@
       if (e.target === ov) closeTranslateModal();
     });
     ov.querySelector("#tcTrmClose").onclick = closeTranslateModal;
-
-    ov.querySelectorAll("[data-model-id]").forEach((btn) => {
-      btn.onclick = () => {
-        selectedModel = normalizeProvider(btn.dataset.modelId);
-        ov.querySelectorAll("[data-model-id]").forEach((b) =>
-          b.classList.toggle("active", b.dataset.modelId === selectedModel)
-        );
-      };
-    });
 
     const mySel = ov.querySelector("#tcTrmMyLang");
     const theirSel = ov.querySelector("#tcTrmTheirLang");
@@ -666,12 +583,11 @@
         enabled: true,
         myLang: mLang,
         theirLang: tLang,
-        translateIncoming: inc,
-        provider: selectedModel
+        translateIncoming: inc
       });
       closeTranslateModal();
       if (window.App && window.App.showToast) {
-        window.App.showToast("Translator ON (" + getModelLabel(selectedModel) + "): " + getLangLabel(mLang) + " -> " + getLangLabel(tLang));
+        window.App.showToast("Translator ON: " + getLangLabel(mLang) + " -> " + getLangLabel(tLang));
       }
     };
 
