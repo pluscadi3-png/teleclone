@@ -4606,7 +4606,7 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   background: #000000;
   opacity: 0;
   transition: opacity 0.25s ease;
@@ -4634,7 +4634,8 @@ body {
 .tc-vc-local-vid {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #0a0d14;
   display: block;
 }
 
@@ -7095,4 +7096,28 @@ body.tc-acc-switching #messages-container {
   font-weight: 600;
   padding: 6px 8px;
   cursor: pointer;
+}
+
+
+/* === Video Call Un-zoomed Fit / Fill Mode === */
+.tc-vc-remote-vid.is-fill {
+  object-fit: cover;
+}
+.tc-vc-fit-btn {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 20, 30, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tc-vc-fit-btn.active {
+  background: rgba(51, 144, 236, 0.85);
+  border-color: rgba(147, 197, 253, 0.7);
 }

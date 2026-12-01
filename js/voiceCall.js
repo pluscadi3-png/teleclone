@@ -240,6 +240,33 @@
     }
   }
 
+  function buildWideVideoConstraints(facingMode, exactFacing) {
+    const fm = facingMode || "user";
+    const isPortrait = window.innerHeight > window.innerWidth;
+    return {
+      facingMode: exactFacing ? { exact: fm } : fm,
+      width: { ideal: isPortrait ? 720 : 960, max: 1280 },
+      height: { ideal: isPortrait ? 960 : 720, max: 1280 },
+      frameRate: { ideal: 30, max: 30 },
+      resizeMode: "none"
+    };
+  }
+
+  function resetVideoTrackZoom(stream) {
+    try {
+      const vt = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      if (!vt) return;
+      if ("contentHint" in vt) vt.contentHint = "motion";
+      if (typeof vt.getCapabilities === "function" && typeof vt.applyConstraints === "function") {
+        const caps = vt.getCapabilities();
+        if (caps && caps.zoom && typeof caps.zoom.min === "number") {
+          const targetZoom = Math.max(caps.zoom.min, Math.min(1, caps.zoom.max || 1));
+          vt.applyConstraints({ advanced: [{ zoom: targetZoom }] }).catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+
   async function acquireMediaStream(wantVideo, facingMode) {
     const audioCfg = {
       echoCancellation: true,
@@ -256,17 +283,18 @@
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: audioCfg,
-        video: {
-          facingMode: facingMode || "user",
-          width: { ideal: 720 },
-          height: { ideal: 1280 }
-        }
+        video: buildWideVideoConstraints(facingMode, false)
       });
+      resetVideoTrackZoom(stream);
       return { stream, hasVideo: true };
     } catch (err) {
-      // Fallback to basic video constraints, then audio-only
+      // Fallback to 4:3 wide constraints, then basic video, then audio-only
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: audioCfg,
+          video: { facingMode: facingMode || "user", width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        resetVideoTrackZoom(stream);
         return { stream, hasVideo: true };
       } catch (_) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: false });
@@ -627,15 +655,16 @@
       let newStream;
       try {
         newStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { exact: nextMode }, width: { ideal: 720 }, height: { ideal: 1280 } },
+          video: buildWideVideoConstraints(nextMode, true),
           audio: false
         });
       } catch (_) {
         newStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: nextMode },
+          video: { facingMode: nextMode, width: { ideal: 640 }, height: { ideal: 480 } },
           audio: false
         });
       }
+      resetVideoTrackZoom(newStream);
 
       const newTrack = newStream.getVideoTracks()[0];
       if (!newTrack) return;
@@ -916,7 +945,7 @@
     ov.innerHTML = `
       ${
         isVideo
-          ? `<video id="tcRemoteCallVideo" class="tc-vc-remote-vid ${showRemoteStage ? "visible" : ""}" autoplay playsinline muted></video>`
+          ? `<video id="tcRemoteCallVideo" class="tc-vc-remote-vid ${showRemoteStage ? "visible" : ""} ${call.videoFill ? "is-fill" : ""}" autoplay playsinline muted></video>`
           : ""
       }
       ${
@@ -938,7 +967,11 @@
                 : ""
             }
           </div>
-          <div style="width:42px;"></div>
+          ${
+            isVideo
+              ? `<button type="button" class="tc-vc-fit-btn ${call.videoFill ? "active" : ""}" id="tcVcFitBtn" title="Toggle Fit / Fill">${call.videoFill ? "Fill" : "Fit"}</button>`
+              : `<div style="width:42px;"></div>`
+          }
         </div>
 
         ${
@@ -977,6 +1010,17 @@
     if (camBtn) camBtn.onclick = toggleCamera;
     if (flipBtn) flipBtn.onclick = switchCamera;
     if (endBtn) endBtn.onclick = () => endActiveCall(true, "Call ended");
+    const fitBtn = overlay.querySelector("#tcVcFitBtn");
+    if (fitBtn) {
+      fitBtn.onclick = () => {
+        if (!activeCall) return;
+        activeCall.videoFill = !activeCall.videoFill;
+        const rVid = document.getElementById("tcRemoteCallVideo");
+        if (rVid) rVid.classList.toggle("is-fill", activeCall.videoFill);
+        fitBtn.classList.toggle("active", activeCall.videoFill);
+        fitBtn.textContent = activeCall.videoFill ? "Fill" : "Fit";
+      };
+    }
 
     attachMediaStreams();
   }
