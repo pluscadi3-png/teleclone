@@ -256,7 +256,8 @@
       submitBtn.disabled = true;
       submitBtn.textContent = "Creating account...";
       try {
-        const res = await fetch("/api/auth/google/complete", {
+        const completeUrl = pendingSetup.mode === "email" ? "/api/auth/email/complete" : "/api/auth/google/complete";
+        const res = await fetch(completeUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -307,7 +308,7 @@
     `;
   }
 
-  function bindEmailForm(root, prefix, onBack) {
+  function bindEmailForm(root, prefix, onBack, isAddModal) {
     let mode = "login";
     const tabs = root.querySelectorAll(`#${prefix}Tabs .tc-ea-tab`);
     const emailInp = root.querySelector(`#${prefix}Email`);
@@ -321,7 +322,7 @@
         mode = btn.dataset.mode === "register" ? "register" : "login";
         tabs.forEach((b) => b.classList.toggle("active", b === btn));
         passInp.autocomplete = mode === "register" ? "new-password" : "current-password";
-        submitBtn.textContent = mode === "register" ? "Create Account" : "Sign In";
+        submitBtn.textContent = mode === "register" ? "Continue" : "Sign In";
         errEl.textContent = "";
       };
     });
@@ -349,10 +350,31 @@
       }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = mode === "register" ? "Creating account..." : "Signing in...";
+      submitBtn.textContent = mode === "register" ? "Checking email..." : "Signing in...";
       try {
-        const endpoint = mode === "register" ? "/api/auth/email/register" : "/api/auth/email/login";
-        const res = await fetch(endpoint, {
+        if (mode === "register") {
+          const res = await fetch("/api/auth/email/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Could not continue with email");
+
+          pendingSetup = {
+            mode: "email",
+            setupToken: data.setupToken,
+            email: data.email || email,
+            name: data.name || "",
+            picture: "",
+            action: isAddModal ? "add" : "login"
+          };
+          if (isAddModal) openAddGoogleModal("setup");
+          else renderOledAuthScreen("setup");
+          return;
+        }
+
+        const res = await fetch("/api/auth/email/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password })
@@ -365,7 +387,7 @@
       } catch (err) {
         errEl.textContent = err.message;
         submitBtn.disabled = false;
-        submitBtn.textContent = mode === "register" ? "Create Account" : "Sign In";
+        submitBtn.textContent = mode === "register" ? "Continue" : "Sign In";
       }
     };
 
@@ -393,17 +415,25 @@
     screen.classList.add("tc-ga-screen");
 
     if (view === "setup") {
+      const isEmailSetup = Boolean(pendingSetup && pendingSetup.mode === "email");
       screen.innerHTML = `
         <div class="tc-ga-card">
           <h2 class="tc-ga-title">Complete Your Profile</h2>
-          <p class="tc-ga-sub">Set your phone number and username — you can always sign back in with Google.</p>
+          <p class="tc-ga-sub">${
+            isEmailSetup
+              ? "Set your phone number and username \u2014 you can always sign back in with your email and password."
+              : "Set your phone number and username \u2014 you can always sign back in with Google."
+          }</p>
           ${buildProfileFormHtml("tcGAuth")}
-          <button type="button" id="tcGAuthBack" class="tc-ga-ghost">Use another Google account</button>
+          <button type="button" id="tcGAuthBack" class="tc-ga-ghost">${
+            isEmailSetup ? "Use another email" : "Use another Google account"
+          }</button>
         </div>
       `;
       bindProfileForm(screen, "tcGAuth", () => {
+        const backView = pendingSetup && pendingSetup.mode === "email" ? "email" : "welcome";
         pendingSetup = null;
-        renderOledAuthScreen("welcome");
+        renderOledAuthScreen(backView);
       });
       return;
     }
@@ -417,7 +447,7 @@
           <button type="button" id="tcEmailAuthBack" class="tc-ga-ghost">? Back to Sign-In options</button>
         </div>
       `;
-      bindEmailForm(screen, "tcEmailAuth", () => renderOledAuthScreen("welcome"));
+      bindEmailForm(screen, "tcEmailAuth", () => renderOledAuthScreen("welcome"), false);
       return;
     }
 
@@ -520,7 +550,7 @@
         </div>
       `;
       backdrop.querySelector("#tcAddGClose").onclick = closeAddModal;
-      bindEmailForm(backdrop, "tcAddEmail", () => openAddGoogleModal("start"));
+      bindEmailForm(backdrop, "tcAddEmail", () => openAddGoogleModal("start"), true);
     } else if (view === "waiting") {
       backdrop.innerHTML = `
         <div class="tc-st-modal-card" style="text-align:center;">

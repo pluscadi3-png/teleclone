@@ -302,6 +302,34 @@ class PrivacyUpdateRequest(BaseModel):
 @router.put("/profile")
 def update_profile(body: ProfileUpdateRequest, user: dict = Depends(get_current_user)):
     conn = get_conn()
+    try:
+        new_name = (body.name if body.name is not None else user.get("name") or "").strip()[:64]
+        if not new_name:
+            raise HTTPException(status_code=400, detail="Name cannot be empty")
+
+        if body.username is not None and body.username.strip():
+            new_username = clean_username(body.username)
+        else:
+            new_username = str(user.get("username") or "").lstrip("@")
+
+        taken = conn.execute(
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
+            (new_username, user["id"]),
+        ).fetchone()
+        if taken:
+            raise HTTPException(status_code=409, detail="This @username is already taken")
+
+        new_bio = (body.bio if body.bio is not None else user.get("bio") or "").strip()[:200]
+
+        conn.execute(
+            "UPDATE users SET name = ?, username = ?, bio = ? WHERE id = ?",
+            (new_name, new_username, new_bio, user["id"]),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        return {"ok": True, "user": serialize_user(updated)}
+    finally:
+        conn.close()
 
 
 def ensure_privacy_column(conn):
@@ -889,5 +917,118 @@ def email_login(body: EmailAuthRequest):
 
         token = create_jwt_token(row["id"])
         return {"ok": True, "token": token, "user": serialize_user(row)}
+    finally:
+        conn.close()
+
+
+class EmailCompleteRequest(BaseModel):
+    setupToken: str
+    name: str
+    phone: str
+    username: Optional[str] = None
+
+
+@router.post("/email/start")
+def email_register_start(body: EmailAuthRequest):
+    email = _normalize_email(body.email)
+    password = body.password or ""
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    if len(password) > 128:
+        raise HTTPException(status_code=400, detail="Password is too long")
+
+    conn = get_conn()
+    try:
+        ensure_google_auth_schema(conn)
+        existing = conn.execute(
+            "SELECT id, google_sub, password_hash FROM users WHERE email IS NOT NULL AND LOWER(email) = LOWER(?) LIMIT 1",
+            (email,),
+        ).fetchone()
+        if existing:
+            if existing["google_sub"] and not existing["password_hash"]:
+                raise HTTPException(status_code=409, detail="This email is linked to Google. Please continue with Google.")
+            raise HTTPException(status_code=409, detail="This email is already registered. Please sign in instead.")
+    finally:
+        conn.close()
+
+    now = int(time.time())
+    pw_hash = _hash_password(password)
+    setup_payload = {
+        "purpose": "email_setup",
+        "email": email,
+        "pw_hash": pw_hash,
+        "iat": now,
+        "exp": now + 900,
+    }
+    setup_token = jwt.encode(setup_payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return {
+        "ok": True,
+        "status": "needs_profile",
+        "setupToken": setup_token,
+        "email": email,
+        "name": _display_name_from_email(email),
+    }
+
+
+@router.post("/email/complete")
+def email_register_complete(body: EmailCompleteRequest):
+    try:
+        claims = jwt.decode(body.setupToken, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if claims.get("purpose") != "email_setup":
+            raise ValueError("Invalid token purpose")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Session expired ? please enter your email again")
+
+    email = _normalize_email(str(claims.get("email") or ""))
+    pw_hash = str(claims.get("pw_hash") or "").strip()
+    if not pw_hash:
+        raise HTTPException(status_code=400, detail="Invalid email session")
+
+    display_name = (body.name or "").strip()[:64]
+    if not display_name:
+        raise HTTPException(status_code=400, detail="Please enter your name")
+
+    phone = normalize_phone(body.phone)
+    now = int(time.time())
+
+    conn = get_conn()
+    try:
+        ensure_google_auth_schema(conn)
+        email_taken = conn.execute(
+            "SELECT id FROM users WHERE email IS NOT NULL AND LOWER(email) = LOWER(?) LIMIT 1",
+            (email,),
+        ).fetchone()
+        if email_taken:
+            raise HTTPException(status_code=409, detail="This email is already registered. Please sign in instead.")
+
+        phone_taken = conn.execute("SELECT id FROM users WHERE phone = ?", (phone,)).fetchone()
+        if phone_taken:
+            raise HTTPException(status_code=409, detail="This phone number is already registered to another account")
+
+        if body.username and body.username.strip():
+            uname = clean_username(body.username)
+        else:
+            uname = _make_unique_username_from_email(conn, email)
+
+        taken = conn.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (uname,)).fetchone()
+        if taken:
+            raise HTTPException(status_code=409, detail="This @username is already taken")
+
+        color = AVATAR_GRADIENTS[secrets.randbelow(len(AVATAR_GRADIENTS))]
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO users (phone, username, name, bio, avatar_color, avatar_url, email, password_hash, email_verified, is_bot, last_seen, created_at)
+            VALUES (?, ?, ?, '', ?, '', ?, ?, 0, 0, ?, ?)
+            """,
+            (phone, uname, display_name, color, email, pw_hash, now, now),
+        )
+        new_user_id = cur.lastrowid
+        setup_starter_chats(conn, new_user_id)
+        conn.commit()
+
+        new_row = conn.execute("SELECT * FROM users WHERE id = ?", (new_user_id,)).fetchone()
+        token = create_jwt_token(new_user_id)
+        return {"ok": True, "token": token, "user": serialize_user(new_row)}
     finally:
         conn.close()

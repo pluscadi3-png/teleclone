@@ -285,7 +285,7 @@
           method: "PUT",
           body: { name, username, bio }
         });
-        if (res.user) {
+        if (res && res.user) {
           profileUser = {
             ...profileUser,
             name: res.user.name || name,
