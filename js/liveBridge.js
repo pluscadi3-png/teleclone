@@ -826,7 +826,7 @@
         body: { name, username, bio }
       })
         .then((res) => {
-          if (res.user) applyLoggedInUser(res.user);
+          if (res && res.user) applyLoggedInUser(res.user);
         })
         .catch((e) => window.App && window.App.showToast(e.message));
       return Store.getActiveAccount();

@@ -311,7 +311,7 @@
             method: "PUT",
             body: { avatarUrl: up.attachment?.src || "" }
           });
-          if (res.user) {
+          if (res && res.user) {
             cachedProfile = res.user;
             syncAccountInStore(res.user);
             renderProfileView();
@@ -397,7 +397,7 @@
             bio: $("edit-info-bio").value.trim()
           }
         });
-        if (res.user) {
+        if (res && res.user) {
           cachedProfile = res.user;
           syncAccountInStore(res.user);
         }

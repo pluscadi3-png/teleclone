@@ -1038,7 +1038,7 @@
             method: "PUT",
             body: { name, username, bio }
           });
-          if (res.user) {
+          if (res && res.user) {
             currentUser = {
               ...currentUser,
               name: res.user.name || name,
