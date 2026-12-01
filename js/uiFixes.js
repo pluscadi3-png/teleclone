@@ -1083,15 +1083,28 @@
       }
 
       const blurSub = el.querySelector(".tc-blur-sub");
+      const blurOrb = el.querySelector(".tc-blur-orb");
+      const blurRing = el.querySelector(".tc-blur-ring-fg");
       if (hasExp) {
         const left = m.expiresAt - now;
         const txt = left > 0 ? `⏱️ ${formatCountdown(left)}` : "⏱️ 0s";
         badge.textContent = txt;
         if (blurSub) blurSub.textContent = left > 0 ? `${formatCountdown(left)} left` : "Expired";
+        if (blurOrb) blurOrb.classList.add("is-counting");
+        if (blurRing && hasTtl) {
+          const total = Math.max(1000, Number(m.ttlSeconds) * 1000);
+          const ratio = Math.max(0, Math.min(1, left / total));
+          blurRing.style.strokeDashoffset = (169.65 * (1 - ratio)).toFixed(2);
+        }
+        if (left <= 0 && !el.classList.contains("tc-msg-vanishing")) {
+          el.classList.add("tc-msg-vanishing");
+        }
       } else {
         const txt = `⏱️ ${formatCountdown(Number(m.ttlSeconds) * 1000)}`;
         badge.textContent = txt;
         if (blurSub) blurSub.textContent = formatCountdown(Number(m.ttlSeconds) * 1000);
+        if (blurOrb) blurOrb.classList.remove("is-counting");
+        if (blurRing) blurRing.style.strokeDashoffset = "0";
       }
     });
   }
