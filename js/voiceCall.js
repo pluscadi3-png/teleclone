@@ -250,6 +250,28 @@
     }
   }
 
+  async function acquireAudioOnly(audioCfg) {
+    const audioAttempts = [audioCfg, true];
+    let lastErr = null;
+    for (let i = 0; i < audioAttempts.length; i++) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: audioAttempts[i], video: false });
+      } catch (e) {
+        lastErr = e;
+        if (e && (e.name === "NotAllowedError" || e.name === "PermissionDeniedError")) {
+          throw e;
+        }
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    }
+    // Final single retry if Android mic was briefly busy
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    } catch (e) {
+      throw lastErr || e;
+    }
+  }
+
   async function acquireMediaStream(wantVideo, facingMode) {
     const audioCfg = {
       echoCancellation: true,
@@ -258,7 +280,7 @@
     };
     if (!wantVideo) {
       return {
-        stream: await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: false }),
+        stream: await acquireAudioOnly(audioCfg),
         hasVideo: false
       };
     }
@@ -272,28 +294,37 @@
     for (let i = 0; i < attempts.length; i++) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: audioCfg,
+          audio: i === 0 ? audioCfg : true,
           video: attempts[i]
         });
         if (stream.getVideoTracks().length > 0) {
           return { stream, hasVideo: true };
         }
         stream.getTracks().forEach((t) => t.stop());
-      } catch (_) {
+      } catch (e) {
+        if (e && (e.name === "NotAllowedError" || e.name === "PermissionDeniedError")) {
+          throw e;
+        }
         if (i < attempts.length - 1) {
-          await new Promise((r) => setTimeout(r, 300));
+          await new Promise((r) => setTimeout(r, 350));
         }
       }
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: false });
-    toast("Camera unavailable - receiving video with audio only");
+    const stream = await acquireAudioOnly(audioCfg);
+    toast("Camera unavailable - continuing with audio");
     return { stream, hasVideo: false };
   }
 
   // ===== WebRTC PeerConnection =====
   async function createPeerConnection(call) {
-    const iceServers = await loadIceServers();
+    let iceServers = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+    try {
+      const loaded = await loadIceServers();
+      if (Array.isArray(loaded) && loaded.length > 0) {
+        iceServers = loaded;
+      }
+    } catch (_) {}
     const pc = new RTCPeerConnection({ iceServers });
     call.pc = pc;
     call.remoteStream = new MediaStream();
@@ -493,10 +524,18 @@
         }
       }, 35000);
     } catch (err) {
-      const msg =
-        err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")
-          ? "Camera or microphone permission denied — allow access in Settings"
-          : "Could not start call";
+      const ename = (err && err.name) || "";
+      let msg = "Could not start call";
+      if (ename === "NotAllowedError" || ename === "PermissionDeniedError") {
+        msg = "Camera or microphone permission denied - allow access in Settings";
+      } else if (ename === "NotReadableError" || ename === "AbortError") {
+        msg = "Microphone or camera is busy in another app - close it and try again";
+      } else if (ename === "NotFoundError" || ename === "DevicesNotFoundError") {
+        msg = "No microphone found on this device";
+      } else if (ename) {
+        msg = "Could not start call (" + ename + ")";
+      }
+      console.error("[voiceCall] startCall error:", err);
       endActiveCall(false, msg);
     }
   }
