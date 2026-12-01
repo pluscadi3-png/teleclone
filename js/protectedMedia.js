@@ -143,8 +143,8 @@
       return;
     }
 
-    // Start countdown on backend ONLY when recipient opens it (or in Saved Messages)
-    if (!expiresAt && ttlSeconds > 0 && (sender === "them" || isSavedChat)) {
+    // Ask backend to start countdown if unopened (backend starts it for recipient or Saved Messages)
+    if (!expiresAt && ttlSeconds > 0) {
       const viewRes = await triggerServerViewTimer(chatId, msgId);
       if (viewRes.expired) {
         removeExpiredFromStore(chatId, msgId);
@@ -159,10 +159,6 @@
             window.ChatUI.renderActiveChat(true);
           }
         }
-      } else {
-        // Fallback local timer if network is slow
-        expiresAt = Date.now() + ttlSeconds * 1000;
-        if (msg) msg.expiresAt = expiresAt;
       }
     }
 
@@ -260,6 +256,10 @@
 
     function updateTimerUI() {
       if (!activeViewerState || activeViewerState !== state) return;
+      if (!expiresAt) {
+        const latest = findChatAndMsg(chatId, msgId).msg;
+        if (latest && latest.expiresAt) expiresAt = Number(latest.expiresAt);
+      }
       if (expiresAt > 0) {
         const msLeft = expiresAt - Date.now();
         if (msLeft <= 0) {

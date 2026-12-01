@@ -1087,11 +1087,11 @@
         const left = m.expiresAt - now;
         const txt = left > 0 ? `⏱️ ${formatCountdown(left)}` : "⏱️ 0s";
         badge.textContent = txt;
-        if (blurSub) blurSub.textContent = left > 0 ? `${txt} left` : "Expired";
+        if (blurSub) blurSub.textContent = left > 0 ? `${formatCountdown(left)} left` : "Expired";
       } else {
         const txt = `⏱️ ${formatCountdown(Number(m.ttlSeconds) * 1000)}`;
         badge.textContent = txt;
-        if (blurSub) blurSub.textContent = txt;
+        if (blurSub) blurSub.textContent = formatCountdown(Number(m.ttlSeconds) * 1000);
       }
     });
   }

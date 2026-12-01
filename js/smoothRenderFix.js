@@ -77,7 +77,9 @@
         silent: Boolean(m.silent),
         replyTo: m.replyTo || null,
         reactions: m.reactions || null,
-        attachment: att
+        attachment: att,
+        ttlSeconds: m.ttlSeconds || null,
+        expiresAt: m.expiresAt || null
       };
     });
 

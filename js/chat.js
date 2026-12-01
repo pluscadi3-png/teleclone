@@ -209,7 +209,7 @@ function renderAttachmentHtml(att, msg) {
             isUploading
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
               : isTimed
-              ? `<div class="tc-blur-shield"><div class="tc-blur-pill"><span class="tc-blur-ico">&#128274;</span><span class="tc-blur-txt">Tap to view</span><span class="tc-blur-sub">${timedLabel}</span></div></div>`
+              ? `<div class="tc-blur-shield"><div class="tc-blur-sparkles"></div><div class="tc-blur-center"><div class="tc-blur-orb"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/><path d="M12 2v3"/></svg></div><span class="tc-blur-sub">${timedLabel}</span></div></div>`
               : ""
           }
         </div>
@@ -223,7 +223,7 @@ function renderAttachmentHtml(att, msg) {
             isUploading
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
               : isTimed
-              ? `<div class="tc-blur-shield"><div class="tc-blur-pill"><span class="tc-blur-ico">&#128274;</span><span class="tc-blur-txt">Tap to view video</span><span class="tc-blur-sub">${timedLabel}</span></div></div>`
+              ? `<div class="tc-blur-shield"><div class="tc-blur-sparkles"></div><span class="tc-blur-kind">VIDEO</span><div class="tc-blur-center"><div class="tc-blur-orb"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><polygon points="9 7 19 12 9 17 9 7"/></svg></div><span class="tc-blur-sub">${timedLabel}</span></div></div>`
               : '<div class="msg-video-play-badge" aria-label="Play video">▶</div>'
           }
         </div>

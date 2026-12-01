@@ -1171,12 +1171,29 @@
         return;
       }
 
-      // D. Chat Photo / Video Click -> Fullscreen Viewer + Download
+      // D. Chat Photo / Video Click -> Protected Viewer (if timed) OR Normal Viewer
       const mediaWrap = e.target.closest(".msg-media-wrap");
       if (mediaWrap) {
+        if (mediaWrap.classList.contains("is-uploading")) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        if (mediaWrap.getAttribute("data-protected") === "1" && window.TCProtectedMedia) {
+          const msgRow = mediaWrap.closest("[data-msg-id]");
+          const msgId = mediaWrap.getAttribute("data-msg-id") || (msgRow ? msgRow.getAttribute("data-msg-id") : "");
+          const st = getStoreObj();
+          const chatId = mediaWrap.getAttribute("data-chat-id") || (st && st.getState ? st.getState().activeChatId : "");
+          window.TCProtectedMedia.open({
+            chatId,
+            msgId,
+            mediaType: mediaWrap.getAttribute("data-media-type") || "photo",
+            src: mediaWrap.getAttribute("data-media-src") || "",
+            ttlSeconds: Number(mediaWrap.getAttribute("data-ttl-sec") || 0),
+            expiresAt: Number(mediaWrap.getAttribute("data-expires-at") || 0),
+            sender: mediaWrap.getAttribute("data-sender") || "them"
+          });
+          return;
+        }
         openMediaViewer(
           mediaWrap.getAttribute("data-media-type") || "photo",
           mediaWrap.getAttribute("data-media-src") || "",

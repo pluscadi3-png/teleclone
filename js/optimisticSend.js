@@ -370,7 +370,9 @@
                   attachment: data.message.attachment || null,
                   time: data.message.time || formatNowTime(),
                   timestamp: data.message.timestamp || Date.now(),
-                  status: data.message.status || "sent"
+                  status: data.message.status || "sent",
+                  ttlSeconds: data.message.ttlSeconds || null,
+                  expiresAt: data.message.expiresAt || null
                 });
               } else {
                 markSent(cid, tempId, null);
