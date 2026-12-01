@@ -218,10 +218,20 @@
       audioEl.volume = call.speakerOn ? 1.0 : 0.65;
       audioEl.play().catch(() => {});
 
+      const hasRemVidTrack =
+        typeof call.remoteStream.getVideoTracks === "function" &&
+        call.remoteStream.getVideoTracks().some((t) => t.readyState !== "ended");
+      if (hasRemVidTrack && !call.hasRemoteVideo) {
+        call.hasRemoteVideo = true;
+      }
+
       const remoteVid = document.getElementById("tcRemoteCallVideo");
       if (remoteVid) {
         if (remoteVid.srcObject !== call.remoteStream) {
           remoteVid.srcObject = call.remoteStream;
+        }
+        if (call.callType === "video" && call.hasRemoteVideo && call.state === "connected") {
+          remoteVid.classList.add("visible");
         }
         remoteVid.muted = true; // Audio handled by persistent #tcRemoteCallAudio
         remoteVid.play().catch(() => {});
@@ -253,27 +263,32 @@
       };
     }
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioCfg,
-        video: {
-          facingMode: facingMode || "user",
-          width: { ideal: 720 },
-          height: { ideal: 1280 }
-        }
-      });
-      return { stream, hasVideo: true };
-    } catch (err) {
-      // Fallback to basic video constraints, then audio-only
+    const attempts = [
+      { facingMode: facingMode || "user", width: { ideal: 720 }, height: { ideal: 1280 } },
+      { facingMode: facingMode || "user" },
+      true
+    ];
+
+    for (let i = 0; i < attempts.length; i++) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: true });
-        return { stream, hasVideo: true };
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: audioCfg,
+          video: attempts[i]
+        });
+        if (stream.getVideoTracks().length > 0) {
+          return { stream, hasVideo: true };
+        }
+        stream.getTracks().forEach((t) => t.stop());
       } catch (_) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: false });
-        toast("Camera unavailable — continuing with audio");
-        return { stream, hasVideo: false };
+        if (i < attempts.length - 1) {
+          await new Promise((r) => setTimeout(r, 300));
+        }
       }
     }
+
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: false });
+    toast("Camera unavailable - receiving video with audio only");
+    return { stream, hasVideo: false };
   }
 
   // ===== WebRTC PeerConnection =====
@@ -296,18 +311,31 @@
     };
 
     pc.ontrack = (ev) => {
+      const incoming = [];
       if (ev.streams && ev.streams[0]) {
-        ev.streams[0].getTracks().forEach((tr) => {
-          if (!call.remoteStream.getTracks().some((t) => t.id === tr.id)) {
-            call.remoteStream.addTrack(tr);
-          }
-        });
-      } else if (ev.track) {
-        if (!call.remoteStream.getTracks().some((t) => t.id === ev.track.id)) {
-          call.remoteStream.addTrack(ev.track);
-        }
+        ev.streams[0].getTracks().forEach((tr) => incoming.push(tr));
       }
-      if (ev.track && ev.track.kind === "video") {
+      if (ev.track && !incoming.some((t) => t.id === ev.track.id)) {
+        incoming.push(ev.track);
+      }
+
+      let gotVideo = false;
+      incoming.forEach((tr) => {
+        if (!call.remoteStream.getTracks().some((t) => t.id === tr.id)) {
+          call.remoteStream.addTrack(tr);
+        }
+        if (tr.kind === "video") {
+          gotVideo = true;
+          tr.onunmute = () => {
+            if (!activeCall || activeCall.callId !== call.callId) return;
+            call.hasRemoteVideo = true;
+            renderCallUI();
+            attachMediaStreams();
+          };
+        }
+      });
+
+      if (gotVideo) {
         call.hasRemoteVideo = true;
         renderCallUI();
       }
@@ -428,10 +456,14 @@
 
       call.localStream = stream;
       call.cameraOff = !hasVideo;
-      if (isVideo && !hasVideo) call.callType = "voice";
 
       const pc = await createPeerConnection(call);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      if (isVideo && !hasVideo && typeof pc.addTransceiver === "function") {
+        try {
+          pc.addTransceiver("video", { direction: "recvonly" });
+        } catch (_) {}
+      }
 
       const offer = await pc.createOffer({
         offerToReceiveAudio: true,
@@ -492,9 +524,8 @@
       call.cameraOff = !hasVideo;
 
       const pc = await createPeerConnection(call);
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-
       await pc.setRemoteDescription(new RTCSessionDescription(call.pendingOffer));
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       await flushQueuedIce(call);
 
       const answer = await pc.createAnswer();
