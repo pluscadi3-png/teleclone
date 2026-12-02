@@ -2454,10 +2454,12 @@
   function updateActionButton() {
     const hasText = els.msgInput.value.trim().length > 0;
     if (isRecording || hasText || editingMsgId) {
-      els.actionBtn.textContent = editingMsgId ? "✓" : "➤";
+      els.actionBtn.innerHTML = editingMsgId
+        ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.993.993 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/></svg>';
       els.actionBtn.title = editingMsgId ? "Save edit" : "Send (Right-click for Silent/Schedule)";
     } else {
-      els.actionBtn.textContent = "🎤";
+      els.actionBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>';
       els.actionBtn.title = "Record Voice Note";
     }
   }

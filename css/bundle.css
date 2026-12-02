@@ -10761,3 +10761,108 @@ html body #composer-banner {
  background: rgba(31, 34, 36, 0.96) !important;
  border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
+html body #messages-container .msg-row {
+ display: flex !important;
+ flex-direction: column !important;
+ width: 100% !important;
+ max-width: 100% !important;
+ align-self: stretch !important;
+ margin-bottom: 4px !important;
+ box-sizing: border-box !important;
+}
+html body #messages-container .msg-row.outgoing {
+ align-items: flex-end !important;
+}
+html body #messages-container .msg-row.incoming,
+html body #messages-container .msg-row.channel-post {
+ align-items: flex-start !important;
+}
+html body #messages-container .msg-row .msg-bubble {
+ display: flex !important;
+ flex-direction: column !important;
+ flex-wrap: nowrap !important;
+ align-items: stretch !important;
+ justify-content: flex-start !important;
+ white-space: normal !important;
+ width: fit-content !important;
+ max-width: 82% !important;
+ min-width: 0 !important;
+ padding: 7px 12px 8px !important;
+ box-sizing: border-box !important;
+ gap: 3px !important;
+}
+html body #messages-container .msg-row .msg-bubble > *,
+html body #messages-container .msg-row .msg-bubble > .msg-sender-name,
+html body #messages-container .msg-row .msg-bubble > .ch-post-author,
+html body #messages-container .msg-row .msg-bubble > .tc-fwd-header,
+html body #messages-container .msg-row .msg-bubble > .msg-reply-box,
+html body #messages-container .msg-row .msg-bubble > .msg-media-wrap,
+html body #messages-container .msg-row .msg-bubble > .tc-album-grid,
+html body #messages-container .msg-row .msg-bubble > .msg-file-card,
+html body #messages-container .msg-row .msg-bubble > .msg-voice-card,
+html body #messages-container .msg-row .msg-bubble > .msg-poll,
+html body #messages-container .msg-row .msg-bubble > .msg-reactions {
+ flex: 0 0 auto !important;
+ max-width: 100% !important;
+ min-width: 0 !important;
+ box-sizing: border-box !important;
+}
+html body #messages-container .msg-row .msg-bubble > .msg-meta {
+ order: -10 !important;
+ position: static !important;
+ float: none !important;
+ display: flex !important;
+ align-items: center !important;
+ width: 100% !important;
+ gap: 4px !important;
+ margin: 0 0 1px 0 !important;
+ padding: 0 !important;
+ font-size: 11px !important;
+ line-height: 1.1 !important;
+ white-space: nowrap !important;
+ box-sizing: border-box !important;
+}
+html body #messages-container .msg-row.outgoing .msg-bubble > .msg-meta {
+ justify-content: flex-end !important;
+}
+html body #messages-container .msg-row.incoming .msg-bubble > .msg-meta {
+ justify-content: flex-start !important;
+}
+html body #messages-container .msg-row .msg-bubble > .msg-text {
+ order: 2 !important;
+ white-space: pre-wrap !important;
+ word-break: break-word !important;
+ text-align: left !important;
+ color: inherit !important;
+ margin: 0 !important;
+ padding: 0 !important;
+ font-size: 15.5px !important;
+ line-height: 1.35 !important;
+}
+html body #messages-container .msg-row .msg-bubble > .msg-reactions {
+ order: 10 !important;
+ margin-top: 2px !important;
+}
+html body #messages-container .msg-row .msg-bubble .msg-media-wrap {
+ width: 100% !important;
+ max-width: 100% !important;
+ overflow: hidden !important;
+ border-radius: 12px !important;
+ margin: 2px 0 0 0 !important;
+}
+html body #messages-container .msg-row .msg-bubble .msg-media-img,
+html body #messages-container .msg-row .msg-bubble .msg-media-video {
+ width: 100% !important;
+ max-width: 100% !important;
+ display: block !important;
+}
+html body #scroll-bottom-btn,
+html body .scroll-bottom-btn {
+ position: absolute !important;
+ right: 12px !important;
+ bottom: calc(var(--tc-safe-bottom, 0px) + 74px) !important;
+ width: 42px !important;
+ height: 42px !important;
+ border-radius: 50% !important;
+ z-index: 30 !important;
+}
