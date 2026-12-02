@@ -8534,15 +8534,15 @@ html body #composer-banner {
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-/* === Chat Bubbles Alignment & Scroll-Bottom Fix (v78) === */
-/* Full-width flex rows so outgoing/incoming bubbles align cleanly without clipping */
+/* === Pre-v76 Text + Media/Call Cards + Peer Profile Safe-Top (v78) === */
+/* Clean full-width rows (prevents right-edge clipping) */
 html body #messages-container .msg-row {
   display: flex !important;
   flex-direction: column !important;
   width: 100% !important;
   max-width: 100% !important;
   align-self: stretch !important;
-  margin-bottom: 4px !important;
+  margin-bottom: 6px !important;
   box-sizing: border-box !important;
 }
 
@@ -8555,8 +8555,10 @@ html body #messages-container .msg-row.channel-post {
   align-items: flex-start !important;
 }
 
-/* Clean vertical column bubble with white-space:normal (fixes phantom right-shift & media overflow) */
-html body #messages-container .msg-row .msg-bubble {
+/* Default text/voice/file messages -> clean pre-v76 borderless style */
+html body #messages-container .msg-row .msg-bubble,
+html body #messages-container .msg-row.incoming .msg-bubble,
+html body #messages-container .msg-row.outgoing .msg-bubble {
   display: flex !important;
   flex-direction: column !important;
   flex-wrap: nowrap !important;
@@ -8564,14 +8566,21 @@ html body #messages-container .msg-row .msg-bubble {
   justify-content: flex-start !important;
   white-space: normal !important;
   width: fit-content !important;
-  max-width: 82% !important;
+  max-width: 84% !important;
   min-width: 0 !important;
-  padding: 7px 12px 8px !important;
+  background: transparent !important;
+  background-image: none !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 2px 4px !important;
+  gap: 2px !important;
+  color: #f3f4f6 !important;
   box-sizing: border-box !important;
-  gap: 3px !important;
 }
 
-/* Override v76 flex: 1 0 100% so column children size naturally to content height */
+/* Reset v76 flex:1 0 100% so column items size naturally */
 html body #messages-container .msg-row .msg-bubble > *,
 html body #messages-container .msg-row .msg-bubble > .msg-sender-name,
 html body #messages-container .msg-row .msg-bubble > .ch-post-author,
@@ -8589,8 +8598,10 @@ html body #messages-container .msg-row .msg-bubble > .msg-reactions {
   box-sizing: border-box !important;
 }
 
-/* Keep timestamp at TOP (original style), neatly contained inside the bubble */
-html body #messages-container .msg-row .msg-bubble > .msg-meta {
+/* Timestamp stays at TOP (original style), neatly aligned inside */
+html body #messages-container .msg-row .msg-bubble > .msg-meta,
+html body #messages-container .msg-row.outgoing .msg-bubble > .msg-meta,
+html body #messages-container .msg-row.incoming .msg-bubble > .msg-meta {
   order: -10 !important;
   position: static !important;
   float: none !important;
@@ -8598,10 +8609,11 @@ html body #messages-container .msg-row .msg-bubble > .msg-meta {
   align-items: center !important;
   width: 100% !important;
   gap: 4px !important;
-  margin: 0 0 1px 0 !important;
+  margin: 0 0 2px 0 !important;
   padding: 0 !important;
   font-size: 11px !important;
-  line-height: 1.1 !important;
+  line-height: 1.15 !important;
+  color: rgba(255, 255, 255, 0.55) !important;
   white-space: nowrap !important;
   box-sizing: border-box !important;
 }
@@ -8614,31 +8626,104 @@ html body #messages-container .msg-row.incoming .msg-bubble > .msg-meta {
   justify-content: flex-start !important;
 }
 
-/* Message text below timestamp */
+/* Text alignment like before: outgoing right, incoming left */
 html body #messages-container .msg-row .msg-bubble > .msg-text {
   order: 2 !important;
   white-space: pre-wrap !important;
   word-break: break-word !important;
-  text-align: left !important;
-  color: inherit !important;
+  color: #f3f4f6 !important;
   margin: 0 !important;
   padding: 0 !important;
   font-size: 15.5px !important;
-  line-height: 1.35 !important;
+  line-height: 1.4 !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-bubble > .msg-text {
+  text-align: right !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-bubble > .msg-text {
+  text-align: left !important;
+}
+
+html body #messages-container .msg-row .msg-bubble > .msg-text a {
+  color: #8bc34a !important;
+  text-decoration: underline !important;
+}
+
+/* Clean subtle reply box on transparent messages */
+html body #messages-container .msg-row.outgoing .msg-reply-box,
+html body #messages-container .msg-row.incoming .msg-reply-box {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid #8bc34a !important;
+  border-radius: 8px !important;
+  padding: 5px 9px !important;
+  margin-bottom: 3px !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-reply-author,
+html body #messages-container .msg-row.incoming .msg-reply-author {
+  color: #9ccc65 !important;
+  font-weight: 700 !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-reply-snippet,
+html body #messages-container .msg-row.incoming .msg-reply-snippet {
+  color: rgba(255, 255, 255, 0.85) !important;
 }
 
 html body #messages-container .msg-row .msg-bubble > .msg-reactions {
   order: 10 !important;
-  margin-top: 2px !important;
+  margin-top: 3px !important;
 }
 
-/* Keep photos, videos & call cards strictly inside bubble bounds */
+/* Photo, Video, Album AND Call Cards keep the new rounded Telegram card */
+html body #messages-container .msg-row.incoming .msg-bubble:has(.msg-media-wrap, .tc-album-grid, .tc-chat-call-card) {
+  background: #1f2123 !important;
+  border-radius: 16px !important;
+  border-bottom-left-radius: 6px !important;
+  padding: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+  gap: 5px !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-bubble:has(.msg-media-wrap, .tc-album-grid, .tc-chat-call-card) {
+  background: linear-gradient(155deg, #c98642 0%, #b87231 58%, #a66228 100%) !important;
+  border-radius: 16px !important;
+  border-bottom-right-radius: 6px !important;
+  padding: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+  gap: 5px !important;
+}
+
+/* Extra breathing room & crisp left-alignment inside Call Card bubbles */
+html body #messages-container .msg-row .msg-bubble:has(.tc-chat-call-card) {
+  padding: 8px 12px 9px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.tc-chat-call-card) > .msg-text,
+html body #messages-container .msg-row .msg-bubble .tc-chat-call-card {
+  text-align: left !important;
+  white-space: normal !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.msg-media-wrap, .tc-album-grid, .tc-chat-call-card) > .msg-meta {
+  padding: 1px 4px 0 !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.msg-media-wrap, .tc-album-grid) > .msg-text {
+  padding: 2px 5px !important;
+  text-align: left !important;
+  color: #ffffff !important;
+}
+
 html body #messages-container .msg-row .msg-bubble .msg-media-wrap {
   width: 100% !important;
-  max-width: 100% !important;
+  max-width: min(290px, 74vw) !important;
   overflow: hidden !important;
   border-radius: 12px !important;
-  margin: 2px 0 0 0 !important;
+  margin: 0 !important;
 }
 
 html body #messages-container .msg-row .msg-bubble .msg-media-img,
@@ -8658,4 +8743,21 @@ html body .scroll-bottom-btn {
   height: 42px !important;
   border-radius: 50% !important;
   z-index: 30 !important;
+}
+
+/* Fix Contact / Peer Profile top bar (Back & 3-Dots) colliding with Android status bar */
+html body .tc-up-topbar {
+  padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+  margin-top: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html body .tc-up-topbar .tc-st-more-menu {
+  top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 56px) !important;
+}
+
+html body .tc-up-root,
+html body .tc-up-body {
+  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 28px) !important;
+  box-sizing: border-box !important;
 }
