@@ -17,6 +17,10 @@ def get_conn() -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.execute("PRAGMA temp_store=MEMORY;")
     conn.execute("PRAGMA cache_size=-16000;")
+    try:
+        conn.execute("PRAGMA mmap_size=134217728;")
+    except Exception:
+        pass
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
 

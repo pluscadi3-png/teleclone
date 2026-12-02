@@ -368,11 +368,17 @@ def _ensure_perf_indexes(conn):
     _PERF_INDEXES_READY = True
 
 
+_PERF_INDEXES_DONE = False
+
+
 @router.get("/chats")
 def list_chats(user: dict = Depends(get_current_user)):
+    global _PERF_INDEXES_DONE
     conn = get_conn()
     try:
-        _ensure_perf_indexes(conn)
+        if not _PERF_INDEXES_DONE:
+            _ensure_perf_indexes(conn)
+            _PERF_INDEXES_DONE = True
         rows = conn.execute(
             "SELECT chat_id FROM chat_members WHERE user_id = ? AND COALESCE(hidden, 0) = 0", (user["id"],)
         ).fetchall()

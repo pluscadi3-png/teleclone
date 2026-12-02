@@ -1,63 +1,68 @@
-const SHELL_CACHE = "teleclone-shell-v64";
+const SHELL_CACHE = "teleclone-shell-v65";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
+const MAX_MEDIA_CACHE_ITEMS = 180;
 const PRECACHE_URLS = [
   "/",
-  "/css/variables.css?v=64",
-  "/css/layout.css?v=64",
-  "/css/chat.css?v=64",
-  "/css/modals.css?v=64",
-  "/css/settings.css?v=64",
-  "/css/auth.css?v=64",
-  "/css/bottomNav.css?v=64",
-  "/css/uiFixes.css?v=64",
+  "/css/variables.css?v=65",
+  "/css/layout.css?v=65",
+  "/css/chat.css?v=65",
+  "/css/modals.css?v=65",
+  "/css/settings.css?v=65",
+  "/css/auth.css?v=65",
+  "/css/bottomNav.css?v=65",
+  "/css/uiFixes.css?v=65",
   "/logo.png",
-  "/js/store.js?v=64",
-  "/js/main.js?v=64",
-  "/js/botEngine.js?v=64",
-  "/js/chat.js?v=64",
-  "/js/social.js?v=64",
-  "/js/settings.js?v=64",
-  "/js/liveBridge.js?v=64",
-  "/js/bottomNav.js?v=64",
-  "/js/peerProfile.js?v=64",
-  "/js/uiFixes.js?v=64",
-  "/js/voiceAndProfile.js?v=64",
-  "/js/offlineMode.js?v=64",
-  "/js/cameraCapture.js?v=64",
-  "/js/chatEnhancements.js?v=64",
-  "/js/proSettings.js?v=64",
-  "/js/proProfile.js?v=64",
-  "/js/smoothRenderFix.js?v=64",
-  "/js/optimisticSend.js?v=64",
-  "/js/googleAuth.js?v=64",
-  "/js/voiceCall.js?v=64",
-  "/js/pushNotifications.js?v=64",
-  "/js/mobileUxFix.js?v=64",
-  "/js/perfSmooth.js?v=64",
-  "/js/translator.js?v=64",
-  "/js/accountSwitchSmooth.js?v=64",
-  "/js/voiceChanger.js?v=64",
-  "/js/chatActions.js?v=64",
-  "/js/channelPro.js?v=64",
-  "/js/photoCropper.js?v=64",
-  "/js/protectedMedia.js?v=64"
+  "/js/store.js?v=65",
+  "/js/main.js?v=65",
+  "/js/botEngine.js?v=65",
+  "/js/chat.js?v=65",
+  "/js/social.js?v=65",
+  "/js/settings.js?v=65",
+  "/js/liveBridge.js?v=65",
+  "/js/bottomNav.js?v=65",
+  "/js/peerProfile.js?v=65",
+  "/js/uiFixes.js?v=65",
+  "/js/voiceAndProfile.js?v=65",
+  "/js/offlineMode.js?v=65",
+  "/js/cameraCapture.js?v=65",
+  "/js/chatEnhancements.js?v=65",
+  "/js/proSettings.js?v=65",
+  "/js/proProfile.js?v=65",
+  "/js/smoothRenderFix.js?v=65",
+  "/js/optimisticSend.js?v=65",
+  "/js/googleAuth.js?v=65",
+  "/js/voiceCall.js?v=65",
+  "/js/pushNotifications.js?v=65",
+  "/js/mobileUxFix.js?v=65",
+  "/js/perfSmooth.js?v=65",
+  "/js/translator.js?v=65",
+  "/js/accountSwitchSmooth.js?v=65",
+  "/js/voiceChanger.js?v=65",
+  "/js/chatActions.js?v=65",
+  "/js/channelPro.js?v=65",
+  "/js/photoCropper.js?v=65",
+  "/js/protectedMedia.js?v=65"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
-      await Promise.all(
-        PRECACHE_URLS.map(async (u) => {
-          try {
-            const res = await fetch(u, { cache: "reload" });
-            if (res && res.status === 200) {
-              await cache.put(u, res);
-            }
-          } catch (_) {}
-        })
-      );
+      const batchSize = 6;
+      for (let i = 0; i < PRECACHE_URLS.length; i += batchSize) {
+        const batch = PRECACHE_URLS.slice(i, i + batchSize);
+        await Promise.all(
+          batch.map(async (u) => {
+            try {
+              const res = await fetch(u, u === "/" ? { cache: "reload" } : undefined);
+              if (res && res.status === 200) {
+                await cache.put(u, res);
+              }
+            } catch (_) {}
+          })
+        );
+      }
     })()
   );
   self.skipWaiting();
@@ -94,35 +99,22 @@ function fetchWithTimeout(req, ms) {
   });
 }
 
-async function buildRangeResponse(request, cachedResponse) {
-  const rangeHeader = request.headers.get("range");
-  if (!rangeHeader) return cachedResponse;
-
-  const buf = await cachedResponse.arrayBuffer();
-  const total = buf.byteLength;
-  const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
-  if (!match) return cachedResponse;
-
-  const start = parseInt(match[1], 10);
-  const end = match[2] ? Math.min(parseInt(match[2], 10), total - 1) : total - 1;
-  if (start >= total || start > end) {
-    return new Response(null, {
-      status: 416,
-      headers: { "Content-Range": `bytes */${total}` }
-    });
-  }
-
-  const chunk = buf.slice(start, end + 1);
-  return new Response(chunk, {
-    status: 206,
-    statusText: "Partial Content",
-    headers: {
-      "Content-Type": cachedResponse.headers.get("Content-Type") || "application/octet-stream",
-      "Content-Range": `bytes ${start}-${end}/${total}`,
-      "Content-Length": String(chunk.byteLength),
-      "Accept-Ranges": "bytes"
+let _trimmingMedia = false;
+async function trimMediaCache(cache) {
+  if (_trimmingMedia) return;
+  _trimmingMedia = true;
+  try {
+    const keys = await cache.keys();
+    if (keys.length > MAX_MEDIA_CACHE_ITEMS) {
+      const dropCount = keys.length - MAX_MEDIA_CACHE_ITEMS;
+      for (let i = 0; i < dropCount; i++) {
+        await cache.delete(keys[i]);
+      }
     }
-  });
+  } catch (_) {
+  } finally {
+    _trimmingMedia = false;
+  }
 }
 
 self.addEventListener("fetch", (event) => {
@@ -140,22 +132,24 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js" || url.pathname.startsWith("/ws")) return;
   if (url.pathname.startsWith("/api/auth/") || (req.mode === "navigate" && url.pathname.startsWith("/api/"))) return;
 
-  // 1. Uploaded Media (/uploads/*) -> Bypass SW for Video/Range streams (Android WebView compatibility)
+  // 1. Uploaded Media (/uploads/*) -> Bypass SW for Audio, Video & Range streams (fixes Android WebView playback)
   if (url.pathname.startsWith("/uploads/")) {
-    const isVideoOrRange =
+    const isMediaStream =
       req.headers.has("range") ||
       req.destination === "video" ||
-      /\.(mp4|mov|m4v|mkv|3gp|avi|ogv)$/i.test(url.pathname);
-    if (isVideoOrRange) return;
+      req.destination === "audio" ||
+      /\.(mp4|mov|m4v|mkv|3gp|avi|ogv|mp3|wav|ogg|webm|m4a|aac|opus)$/i.test(url.pathname);
+    if (isMediaStream) return;
+
     event.respondWith(
       (async () => {
         const cache = await caches.open(MEDIA_CACHE);
         const cached = await cache.match(url.pathname);
-        if (cached) return buildRangeResponse(req, cached.clone());
+        if (cached) return cached;
         try {
           const netRes = await fetch(req);
           if (netRes && netRes.status === 200) {
-            cache.put(url.pathname, netRes.clone()).catch(() => {});
+            cache.put(url.pathname, netRes.clone()).then(() => trimMediaCache(cache)).catch(() => {});
           }
           return netRes;
         } catch (_) {
@@ -198,14 +192,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. API GET -> Network-First (12s timeout) + Offline API Cache fallback
+  // 3. API GET -> Network-First (6.5s timeout) + Offline API Cache fallback
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(API_CACHE);
         const cacheKey = url.pathname + url.search;
         try {
-          const netRes = await fetchWithTimeout(req, 12000);
+          const netRes = await fetchWithTimeout(req, 6500);
           if (netRes && netRes.status === 200) {
             cache.put(cacheKey, netRes.clone()).catch(() => {});
           }
@@ -223,14 +217,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 4. App HTML Shell (/) -> Network-First (3.5s) with fast cache fallback
+  // 4. App HTML Shell (/) -> Fast Network-First (1.8s) with instant cache fallback
   event.respondWith(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
       const isNav = req.mode === "navigate" || url.pathname === "/";
       const key = isNav ? "/" : url.pathname + url.search;
       try {
-        const netRes = await fetchWithTimeout(req, 3500);
+        const netRes = await fetchWithTimeout(req, 1800);
         if (netRes && netRes.status === 200) {
           cache.put(key, netRes.clone()).catch(() => {});
         }
