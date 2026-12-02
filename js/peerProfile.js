@@ -477,8 +477,8 @@
                 <button type="button" class="tc-pf-tile" data-up-media-idx="${idx}">
                   ${
                     m.type === "video"
-                      ? `<video src="${esc(m.src)}#t=0.1" preload="metadata" muted playsinline></video><span class="tc-pf-vid-badge">${ICONS.play}</span>`
-                      : `<img src="${esc(m.src)}" alt="" loading="lazy" />`
+                      ? `<video src="${esc(m.src)}#t=0.1" preload="none" data-tc-lazy-vid="1" muted playsinline></video><span class="tc-pf-vid-badge">${ICONS.play}</span>`
+                      : `<img src="${esc(m.src)}" alt="" loading="lazy" decoding="async" />`
                   }
                 </button>
               `
@@ -497,8 +497,8 @@
               .map((p, idx) => {
                 if (p.mediaUrl) {
                   return isVideoUrl(p.mediaUrl)
-                    ? `<button type="button" class="tc-pf-tile" data-up-post-idx="${idx}"><video src="${esc(p.mediaUrl)}#t=0.1" preload="metadata" muted playsinline></video><span class="tc-pf-vid-badge">${ICONS.play}</span></button>`
-                    : `<button type="button" class="tc-pf-tile" data-up-post-idx="${idx}"><img src="${esc(p.mediaUrl)}" alt="" loading="lazy" /></button>`;
+                    ? `<button type="button" class="tc-pf-tile" data-up-post-idx="${idx}"><video src="${esc(p.mediaUrl)}#t=0.1" preload="none" data-tc-lazy-vid="1" muted playsinline></video><span class="tc-pf-vid-badge">${ICONS.play}</span></button>`
+                    : `<button type="button" class="tc-pf-tile" data-up-post-idx="${idx}"><img src="${esc(p.mediaUrl)}" alt="" loading="lazy" decoding="async" /></button>`;
                 }
                 return `<button type="button" class="tc-pf-tile tc-pf-tile-txt" data-up-post-idx="${idx}" style="background:${esc(p.bg)};"><span>${esc((p.caption || "").slice(0, 60))}</span></button>`;
               })

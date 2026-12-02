@@ -251,19 +251,38 @@
     }
   }
 
+  const _inFlightMsgLoad = new Set();
+
   async function loadChatMessages(chatId, retryAttempt = 0) {
     const cid = resolveChatId(chatId);
     if (!cid) return;
+    if (retryAttempt === 0 && _inFlightMsgLoad.has(cid)) return;
 
-    const mySeq = ++_msgReqSeq;
     const preChat = Store.getChatById(cid);
     const hadLocalMsgs = Boolean(preChat && Array.isArray(preChat.messages) && preChat.messages.length > 0);
+    const wsOpen = typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN;
+    if (
+      retryAttempt === 0 &&
+      hadLocalMsgs &&
+      preChat._messagesLoaded &&
+      wsOpen &&
+      Number(preChat.unreadCount || 0) === 0 &&
+      preChat._lastSyncedAt &&
+      Date.now() - preChat._lastSyncedAt < 8000
+    ) {
+      bindOlderHistoryScroll();
+      return;
+    }
+
+    const mySeq = ++_msgReqSeq;
+    _inFlightMsgLoad.add(cid);
     if (!hadLocalMsgs && String(Store.getState().activeChatId) === String(cid)) {
       setChatLoadingNotice(true);
     }
 
     try {
-      const res = await api(`/api/chats/${cid}/messages?limit=80`);
+      const res = await api(`/api/chats/${cid}/messages?limit=50`);
+      _inFlightMsgLoad.delete(cid);
       const chat = Store.getChatById(cid);
       if (!chat) return;
 
@@ -287,22 +306,28 @@
       const newSig = msgListSignature(merged);
       const prevSig = _renderedMsgSig.get(cid);
 
+      const prevUnread = Number(chat.unreadCount || 0);
       chat.messages = merged;
       chat.unreadCount = 0;
       chat._messagesLoaded = true;
-      chat._hasMore = res.hasMore !== undefined ? Boolean(res.hasMore) : serverMsgs.length >= 80;
+      chat._lastSyncedAt = Date.now();
+      chat._hasMore = res.hasMore !== undefined ? Boolean(res.hasMore) : serverMsgs.length >= 50;
 
       setChatLoadingNotice(false);
-      scheduleRenderAll();
+      const msgsChanged = !hadLocalMsgs || prevSig !== newSig;
+      if (msgsChanged || prevUnread > 0) {
+        scheduleRenderAll();
+      }
 
       if (window.ChatUI && String(Store.getState().activeChatId) === String(cid) && mySeq === _msgReqSeq) {
-        if (!hadLocalMsgs || prevSig !== newSig) {
+        if (msgsChanged) {
           _renderedMsgSig.set(cid, newSig);
           window.ChatUI.renderActiveChat(hadLocalMsgs);
         }
         bindOlderHistoryScroll();
       }
     } catch (err) {
+      _inFlightMsgLoad.delete(cid);
       if (retryAttempt < 1) {
         setTimeout(() => {
           if (String(Store.getState().activeChatId) === String(cid)) {

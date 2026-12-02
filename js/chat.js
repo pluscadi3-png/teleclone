@@ -204,7 +204,7 @@ function renderAttachmentHtml(att, msg) {
     if (att.type === "photo" && att.src) {
       return `
         <div class="msg-media-wrap ${isUploading ? "is-uploading" : ""} ${isTimed ? "is-timed-protected" : ""}" data-media-type="photo" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "photo.jpg")}" ${timedAttrs}>
-          <img src="${escapeHtml(att.src)}" alt="${escapeHtml(att.name || "Photo")}" class="msg-media-img" loading="lazy" draggable="false" />
+          <img src="${escapeHtml(att.src)}" alt="${escapeHtml(att.name || "Photo")}" class="msg-media-img" loading="lazy" decoding="async" draggable="false" />
           ${
             isUploading
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
@@ -218,7 +218,7 @@ function renderAttachmentHtml(att, msg) {
     if (isVideo && att.src) {
       return `
         <div class="msg-media-wrap msg-video-wrap ${isUploading ? "is-uploading" : ""} ${isTimed ? "is-timed-protected" : ""}" data-media-type="video" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "video.mp4")}" ${timedAttrs}>
-          <video src="${escapeHtml(att.src)}#t=0.1" class="msg-media-video" preload="metadata" playsinline webkit-playsinline muted controlsList="nodownload"></video>
+          <video src="${escapeHtml(att.src)}#t=0.1" class="msg-media-video" preload="none" data-tc-lazy-vid="1" playsinline webkit-playsinline muted controlsList="nodownload"></video>
           ${
             isUploading
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'

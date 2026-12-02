@@ -9,11 +9,52 @@
     clearTimeout(scrollIdleTimer);
     scrollIdleTimer = setTimeout(() => {
       window._tcIsScrolling = false;
+      drainVideoQueue();
     }, 140);
   }
 
-  function optimizeImages(root) {
+  // Viewport-only staggered video thumbnail loader (prevents chat/profile open network choke)
+  const vidQueue = [];
+  let vidDrainTimer = 0;
+
+  function drainVideoQueue() {
+    if (window._tcIsScrolling || vidDrainTimer || !vidQueue.length) return;
+    vidDrainTimer = setTimeout(() => {
+      vidDrainTimer = 0;
+      if (window._tcIsScrolling) return;
+      const v = vidQueue.shift();
+      if (v && v.isConnected && v.dataset.tcVidHydrated !== "1") {
+        v.dataset.tcVidHydrated = "1";
+        v.preload = "metadata";
+        try {
+          if (v.readyState === 0) v.load();
+        } catch (_) {}
+      }
+      if (vidQueue.length) drainVideoQueue();
+    }, 75);
+  }
+
+  let vidObserver = null;
+  if ("IntersectionObserver" in window) {
+    vidObserver = new IntersectionObserver(
+      (entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          const ent = entries[i];
+          if (!ent.isIntersecting) continue;
+          const v = ent.target;
+          vidObserver.unobserve(v);
+          if (v.dataset.tcVidHydrated === "1") continue;
+          vidQueue.push(v);
+        }
+        drainVideoQueue();
+      },
+      { rootMargin: "220px 0px" }
+    );
+  }
+
+  function optimizeMedia(root) {
     if (!root || !root.querySelectorAll) return;
+
     const imgs = root.querySelectorAll("img:not([data-tc-img-opt])");
     for (let i = 0; i < imgs.length; i++) {
       const img = imgs[i];
@@ -23,27 +64,51 @@
       }
       img.dataset.tcImgOpt = "1";
     }
+
+    const vids = root.querySelectorAll("video[data-tc-lazy-vid]:not([data-tc-vid-bound])");
+    for (let i = 0; i < vids.length; i++) {
+      const v = vids[i];
+      v.dataset.tcVidBound = "1";
+      if (vidObserver) {
+        vidObserver.observe(v);
+      } else {
+        v.preload = "metadata";
+      }
+    }
   }
 
   function bindSmoothScrollTrackers() {
-    const ids = ["messages-container", "chat-list"];
+    const ids = ["messages-container", "chat-list", "sidebar-tab-panel"];
     ids.forEach((id) => {
       const el = document.getElementById(id);
       if (!el || el._tcScrollOptBound) return;
       el._tcScrollOptBound = true;
       el.addEventListener("scroll", markScrolling, { passive: true });
-      optimizeImages(el);
+      optimizeMedia(el);
 
-      let imgRaf = 0;
+      let mediaRaf = 0;
       const obs = new MutationObserver(() => {
-        if (imgRaf) return;
-        imgRaf = requestAnimationFrame(() => {
-          imgRaf = 0;
-          optimizeImages(el);
+        if (mediaRaf) return;
+        mediaRaf = requestAnimationFrame(() => {
+          mediaRaf = 0;
+          optimizeMedia(el);
         });
       });
       obs.observe(el, { childList: true, subtree: true });
     });
+  }
+
+  // Catch dynamically opened profile/media modals without a permanent body MutationObserver
+  function bindModalMediaHook() {
+    if (window._tcModalMediaBound) return;
+    window._tcModalMediaBound = true;
+    document.addEventListener(
+      "click",
+      () => {
+        setTimeout(() => optimizeMedia(document.body), 160);
+      },
+      { passive: true }
+    );
   }
 
   function bindViewportKeyboardSmooth() {
@@ -73,6 +138,7 @@
 
   function boot() {
     bindSmoothScrollTrackers();
+    bindModalMediaHook();
     bindViewportKeyboardSmooth();
     setTimeout(bindSmoothScrollTrackers, 500);
   }

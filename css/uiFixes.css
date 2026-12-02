@@ -7139,3 +7139,22 @@ button, a, input, select, textarea, [role="button"], .chat-item, .tc-chat-item, 
     -webkit-backdrop-filter: none !important;
   }
 }
+
+
+/* === Settings, Profile & Media Smoothness (v64) === */
+#sidebar-tab-panel {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  contain: layout style;
+}
+
+.tc-st-card,
+.tc-pf-tile {
+  contain: layout style paint;
+}
+
+.msg-media-img,
+.msg-media-video {
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateZ(0);
+}
