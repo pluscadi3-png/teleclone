@@ -10451,9 +10451,15 @@ html body header.chat-header {
  box-sizing: border-box !important;
 }
 html body #active-chat-shell,
+html body .active-chat-shell {
+ position: relative !important;
+}
+html body .app-container.mobile-chat-open .chat-workspace {
+ z-index: 80 !important;
+}
+html body #active-chat-shell,
 html body .active-chat-shell,
 html body .chat-workspace {
- position: relative !important;
  background-color: #0b0c0e !important;
  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'260'%20height%3D'260'%20viewBox%3D'0%200%20260%20260'%3E%3Cg%20fill%3D'none'%20stroke%3D'%23ffffff'%20stroke-opacity%3D'0.095'%20stroke-width%3D'1.55'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'18'%20y%3D'20'%20width%3D'30'%20height%3D'24'%20rx%3D'5'%2F%3E%3Ccircle%20cx%3D'33'%20cy%3D'32'%20r%3D'6.5'%2F%3E%3Ccircle%20cx%3D'42'%20cy%3D'25'%20r%3D'1.3'%2F%3E%3Cpath%20d%3D'M92%2048h40v18c0%203-2%205-5%205H97c-3%200-5-2-5-5V48z'%2F%3E%3Cpath%20d%3D'M90%2048c0-5%205-8%2010-6%203-4%2010-4%2013%200%205-2%2010%201%2010%206'%2F%3E%3Cpath%20d%3D'M102%2036v-8M112%2034v-8M122%2036v-8'%2F%3E%3Cpath%20d%3D'M102%2024c0-2%202-3%200-5M112%2022c0-2%202-3%200-5M122%2024c0-2%202-3%200-5'%2F%3E%3Cpath%20d%3D'M186%2024c-4-6-13-4-13%203%200%206%208%2011%2013%2015%205-4%2013-9%2013-15%200-7-9-9-13-3z'%2F%3E%3Cpath%20d%3D'M224%2022l3%208%208%203-8%203-3%208-3-8-8-3%208-3z'%2F%3E%3Cpath%20d%3D'M26%20108c-6%200-10-4-10-10v-14h22v14c0%206-4%2010-12%2010z'%2F%3E%3Cpath%20d%3D'M38%2088h5c3%200%205%202%205%205s-2%205-5%205h-5'%2F%3E%3Cpath%20d%3D'M21%2077c0-3%203-3%203-6M29%2077c0-3%203-3%203-6'%2F%3E%3Crect%20x%3D'84'%20y%3D'102'%20width%3D'32'%20height%3D'28'%20rx%3D'4'%2F%3E%3Cpath%20d%3D'M84%20111h32M93%2097v8M107%2097v8'%2F%3E%3Cpath%20d%3D'M93%20122h5M103%20122h5'%2F%3E%3Cpath%20d%3D'M156%20126l14-32%2014%2032-14-5-14%205z'%2F%3E%3Ccircle%20cx%3D'170'%20cy%3D'108'%20r%3D'2.2'%2F%3E%3Ccircle%20cx%3D'165'%20cy%3D'116'%20r%3D'2'%2F%3E%3Crect%20x%3D'212'%20y%3D'88'%20width%3D'30'%20height%3D'24'%20rx%3D'4'%2F%3E%3Cpath%20d%3D'M212%2096h30M227%2088v24'%2F%3E%3Cpath%20d%3D'M227%2088c-3-6-10-6-10-2s6%204%2010%202c4%202%2010%202%2010-2s-7-4-10%202z'%2F%3E%3Cpath%20d%3D'M34%20156v24c0%204-4%206-8%205s-6-4-4-7%206-4%2010-2'%2F%3E%3Cpath%20d%3D'M34%20156l16-4v22c0%204-4%206-8%205s-6-4-4-7%206-4%2010-2'%2F%3E%3Ccircle%20cx%3D'106'%20cy%3D'174'%20r%3D'13'%2F%3E%3Cpath%20d%3D'M100%20171h.1M112%20171h.1M100%20179c2%203%2010%203%2012%200'%2F%3E%3Cpath%20d%3D'M162%20156h28c4%200%207%203%207%207v14c0%204-3%207-7%207h-14l-9%207v-7h-5c-4%200-7-3-7-7v-14c0-4%203-7%207-7z'%2F%3E%3Cpath%20d%3D'M226%20154c-8%202-12%2011-9%2019%203%208%2012%2012%2020%209-7%201-13-4-14-11-1-7%202-13%208-17h-5z'%2F%3E%3Cpath%20d%3D'M22%20224l12-10%2012%2010v16H22z'%2F%3E%3Cpath%20d%3D'M30%20240v-9h8v9'%2F%3E%3Ccircle%20cx%3D'96'%20cy%3D'228'%20r%3D'6'%2F%3E%3Ccircle%20cx%3D'88'%20cy%3D'218'%20r%3D'2.5'%2F%3E%3Ccircle%20cx%3D'96'%20cy%3D'215'%20r%3D'2.5'%2F%3E%3Ccircle%20cx%3D'104'%20cy%3D'218'%20r%3D'2.5'%2F%3E%3Cpath%20d%3D'M154%20222l18-10-6%2022-5-7z'%2F%3E%3Cpath%20d%3D'M214%20236c2-11%209-18%2020-20-2%2011-9%2018-20%2020z'%2F%3E%3Cpath%20d%3D'M214%20236l12-12'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") !important;
  background-repeat: repeat !important;
