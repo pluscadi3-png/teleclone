@@ -798,10 +798,23 @@
   let isSendingStagedFile = false;
   let plusHooksBound = false;
 
-  window.__tcHandleEditedVideo = function (file, caption, sendNow) {
+  window.__tcGetTimerOptions = function () {
+    return TIMER_OPTIONS.slice();
+  };
+
+  window.__tcSetStagedTtl = function (sec) {
+    selectedTtlSec = Number(sec) || 0;
+    updateTimerButtonUI();
+  };
+
+  window.__tcHandleEditedVideo = function (file, caption, sendNow, ttlSec) {
     const msgInp = $("msg-input");
     if (msgInp && typeof caption === "string") msgInp.value = caption;
     stageSelectedFile(file);
+    if (typeof ttlSec === "number" && ttlSec >= 0) {
+      selectedTtlSec = ttlSec;
+      updateTimerButtonUI();
+    }
     if (sendNow) sendStagedFileNow();
   };
 

@@ -9960,10 +9960,23 @@ function renderAttachmentHtml(att, msg) {
   let isSendingStagedFile = false;
   let plusHooksBound = false;
 
-  window.__tcHandleEditedVideo = function (file, caption, sendNow) {
+  window.__tcGetTimerOptions = function () {
+    return TIMER_OPTIONS.slice();
+  };
+
+  window.__tcSetStagedTtl = function (sec) {
+    selectedTtlSec = Number(sec) || 0;
+    updateTimerButtonUI();
+  };
+
+  window.__tcHandleEditedVideo = function (file, caption, sendNow, ttlSec) {
     const msgInp = $("msg-input");
     if (msgInp && typeof caption === "string") msgInp.value = caption;
     stageSelectedFile(file);
+    if (typeof ttlSec === "number" && ttlSec >= 0) {
+      selectedTtlSec = ttlSec;
+      updateTimerButtonUI();
+    }
     if (sendNow) sendStagedFileNow();
   };
 
@@ -22365,6 +22378,7 @@ function renderAttachmentHtml(att, msg) {
 
       const prevEdit = file._tcVideoEdit || null;
       let isMuted = Boolean(prevEdit && prevEdit.mute);
+      let chosenTtlSec = Number(opts.initialTtlSec || 0) || 0;
       let rotation = Number(prevEdit && prevEdit.rotate) || 0;
       let qualityIdx = Math.max(
         0,
@@ -22453,14 +22467,12 @@ function renderAttachmentHtml(att, msg) {
             </div>
           </div>
 
-          <div class="tc-tgve-caption-bar">
+          <div class="tc-tgve-caption-bar" style="position:relative;">
             <input type="text" id="tcVeCaption" class="tc-tgve-caption-input" placeholder="Add a caption..." autocomplete="off" />
-            <button type="button" class="tc-tgve-once-btn" id="tcVeAttachBtn" title="Attach with timer">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
-                <circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.4"/>
-                <text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="11" font-weight="700">1</text>
-              </svg>
+            <button type="button" class="tc-tgve-once-btn" id="tcVeAttachBtn" title="Self-destruct timer">
+              <span id="tcVeTimerBadge" class="tc-tgve-timer-badge">1</span>
             </button>
+            <div class="tc-tgve-timer-pop hidden" id="tcVeTimerMenu"></div>
           </div>
 
           <div class="tc-tgve-toolbar-row">
@@ -22496,6 +22508,38 @@ function renderAttachmentHtml(att, msg) {
       const muteBtn = overlay.querySelector("#tcVeMuteBtn");
       const metaLine = overlay.querySelector("#tcVeMetaLine");
       const capInput = overlay.querySelector("#tcVeCaption");
+      const timerBtn = overlay.querySelector("#tcVeAttachBtn");
+      const timerBadge = overlay.querySelector("#tcVeTimerBadge");
+      const timerMenu = overlay.querySelector("#tcVeTimerMenu");
+
+      const timerOpts =
+        typeof window.__tcGetTimerOptions === "function"
+          ? window.__tcGetTimerOptions()
+          : [
+              { label: "Off", short: "1", sec: 0 },
+              { label: "5 seconds", short: "5s", sec: 5 },
+              { label: "10 seconds", short: "10s", sec: 10 },
+              { label: "30 seconds", short: "30s", sec: 30 },
+              { label: "1 minute", short: "1m", sec: 60 },
+              { label: "5 minutes", short: "5m", sec: 300 },
+              { label: "1 hour", short: "1h", sec: 3600 }
+            ];
+
+      function syncTimerUI() {
+        const active = chosenTtlSec > 0;
+        timerBtn.classList.toggle("active-timer", active);
+        const found = timerOpts.find((o) => Number(o.sec) === Number(chosenTtlSec));
+        timerBadge.textContent = active ? (found ? found.short : chosenTtlSec + "s") : "1";
+        if (typeof window.__tcSetStagedTtl === "function") {
+          window.__tcSetStagedTtl(chosenTtlSec);
+        }
+        timerMenu.innerHTML = timerOpts
+          .map((o) => {
+            const sel = Number(o.sec) === Number(chosenTtlSec) ? " selected" : "";
+            return '<button type="button" class="tc-tgve-timer-opt' + sel + '" data-sec="' + Number(o.sec) + '"><span>' + o.label + '</span><span>' + (Number(o.sec) === 0 ? "Off" : o.short) + '</span></button>';
+          })
+          .join("");
+      }
       const trimTrack = overlay.querySelector("#tcVeTrimTrack");
       const trimRange = overlay.querySelector("#tcVeTrimRange");
       const dimLeft = overlay.querySelector("#tcVeDimLeft");
@@ -22829,7 +22873,7 @@ function renderAttachmentHtml(att, msg) {
         try { file._tcVideoEdit = editSpec; } catch (_) {}
         const caption = capInput ? capInput.value : "";
         cleanup();
-        resolve({ file, videoEdit: editSpec, sendNow: Boolean(sendNow), caption });
+        resolve({ file, videoEdit: editSpec, sendNow: Boolean(sendNow), caption, ttlSec: chosenTtlSec });
       }
 
       function togglePlay() {
@@ -22913,7 +22957,27 @@ function renderAttachmentHtml(att, msg) {
       overlay.querySelector("#tcVeSlidersBtn").addEventListener("click", resetAll);
       overlay.querySelector("#tcVeReset").addEventListener("click", resetAll);
       overlay.querySelector("#tcVeCancel").addEventListener("click", () => { cleanup(); resolve(null); });
-      overlay.querySelector("#tcVeAttachBtn").addEventListener("click", () => finish(false));
+      timerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        timerMenu.classList.toggle("hidden");
+      });
+
+      timerMenu.addEventListener("click", (e) => {
+        const item = e.target.closest("[data-sec]");
+        if (!item) return;
+        e.stopPropagation();
+        chosenTtlSec = Number(item.dataset.sec) || 0;
+        timerMenu.classList.add("hidden");
+        syncTimerUI();
+      });
+
+      overlay.addEventListener("click", (e) => {
+        if (!e.target.closest("#tcVeTimerMenu") && !e.target.closest("#tcVeAttachBtn")) {
+          timerMenu.classList.add("hidden");
+        }
+      });
+
+      syncTimerUI();
       overlay.querySelector("#tcVeSendBtn").addEventListener("click", () => finish(!opts.onlyApply));
 
       video.addEventListener("loadedmetadata", () => {
@@ -22961,7 +23025,7 @@ function renderAttachmentHtml(att, msg) {
       if (!res || !res.file) return;
 
       if (typeof window.__tcHandleEditedVideo === "function") {
-        window.__tcHandleEditedVideo(res.file, res.caption, res.sendNow);
+        window.__tcHandleEditedVideo(res.file, res.caption, res.sendNow, res.ttlSec);
         return;
       }
       try {

@@ -9834,3 +9834,58 @@ button, a, input, select, textarea, [role="button"], .chat-item, .tc-chat-item, 
  cursor: pointer;
  flex-shrink: 0;
 }
+.tc-tgve-timer-badge {
+ width: 24px;
+ height: 24px;
+ border-radius: 50%;
+ border: 1.8px dashed currentColor;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ font-size: 10px;
+ font-weight: 700;
+ line-height: 1;
+}
+.tc-tgve-once-btn.active-timer .tc-tgve-timer-badge {
+ border-style: solid;
+ background: #7cb342;
+ border-color: #7cb342;
+ color: #fff;
+}
+.tc-tgve-timer-pop {
+ position: absolute;
+ right: 4px;
+ bottom: 52px;
+ z-index: 30;
+ min-width: 170px;
+ background: #1e242b;
+ border: 1px solid rgba(255, 255, 255, 0.14);
+ border-radius: 12px;
+ padding: 6px;
+ box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+ display: flex;
+ flex-direction: column;
+ gap: 2px;
+}
+.tc-tgve-timer-opt {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ padding: 8px 10px;
+ border: none;
+ border-radius: 8px;
+ background: transparent;
+ color: #e2e8f0;
+ font-size: 13px;
+ cursor: pointer;
+ text-align: left;
+}
+.tc-tgve-timer-opt:hover {
+ background: rgba(255, 255, 255, 0.08);
+}
+.tc-tgve-timer-opt.selected {
+ background: rgba(124, 179, 66, 0.22);
+ color: #a3e635;
+ font-weight: 600;
+}
