@@ -136,7 +136,38 @@
     });
   }
 
+  function fixChatHeaderSafeArea() {
+    const headers = document.querySelectorAll("header.chat-header, .chat-header");
+    for (let i = 0; i < headers.length; i++) {
+      const hdr = headers[i];
+      hdr.style.setProperty("padding-top", "calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px)", "important");
+      hdr.style.setProperty("padding-bottom", "8px", "important");
+      hdr.style.setProperty("height", "auto", "important");
+      hdr.style.setProperty("min-height", "calc(56px + var(--tc-safe-top, env(safe-area-inset-top, 0px)))", "important");
+      hdr.style.setProperty("max-height", "none", "important");
+      hdr.style.setProperty("flex", "0 0 auto", "important");
+      hdr.style.setProperty("box-sizing", "border-box", "important");
+    }
+  }
+
+  function bindChatHeaderSafeTop() {
+    fixChatHeaderSafeArea();
+    if (window._tcChatHdrSafeBound) return;
+    window._tcChatHdrSafeBound = true;
+    document.addEventListener(
+      "click",
+      () => {
+        requestAnimationFrame(fixChatHeaderSafeArea);
+      },
+      { passive: true }
+    );
+    window.addEventListener("resize", fixChatHeaderSafeArea, { passive: true });
+    setTimeout(fixChatHeaderSafeArea, 400);
+    setTimeout(fixChatHeaderSafeArea, 1400);
+  }
+
   function boot() {
+    bindChatHeaderSafeTop();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();

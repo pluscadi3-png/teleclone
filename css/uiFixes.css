@@ -8145,3 +8145,18 @@ html body .tc-pf-root {
   padding-bottom: calc(var(--tc-safe-bottom) + 132px) !important;
   box-sizing: border-box !important;
 }
+
+
+/* === Chat Header Status Bar Safe-Top Lock (v75) === */
+html body #app header.chat-header,
+html body .app-container header.chat-header,
+html body .chat-workspace header.chat-header,
+html body header.chat-header {
+  padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+  padding-bottom: 8px !important;
+  height: auto !important;
+  min-height: calc(56px + var(--tc-safe-top, env(safe-area-inset-top, 0px))) !important;
+  max-height: none !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
+}
