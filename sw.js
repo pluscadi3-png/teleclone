@@ -1,11 +1,11 @@
-const SHELL_CACHE = "teleclone-shell-v71";
+const SHELL_CACHE = "teleclone-shell-v72";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
 const MAX_MEDIA_CACHE_ITEMS = 180;
 const PRECACHE_URLS = [
   "/",
-  "/css/bundle.css?v=71",
-  "/js/bundle.js?v=71",
+  "/css/bundle.css?v=72",
+  "/js/bundle.js?v=72",
   "/logo.png"
 ];
 
@@ -188,7 +188,7 @@ self.addEventListener("fetch", (event) => {
       const isNav = req.mode === "navigate" || url.pathname === "/";
       const key = isNav ? "/" : url.pathname + url.search;
       try {
-        const netRes = await fetchWithTimeout(req, 1800);
+        const netRes = await fetchWithTimeout(new Request(req.url, { cache: "no-cache", credentials: "same-origin" }), 4500);
         if (netRes && netRes.status === 200) {
           cache.put(key, netRes.clone()).catch(() => {});
         }

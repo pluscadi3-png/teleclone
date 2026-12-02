@@ -15134,6 +15134,14 @@ function renderAttachmentHtml(att, msg) {
     if (activeSubPage) renderSubPage(panel);
     else renderSettingsHome(panel);
 
+    const stRoot = panel.querySelector(".tc-st-root") || panel;
+    if (stRoot && !stRoot.querySelector(".tc-st-bottom-spacer")) {
+      const sp = document.createElement("div");
+      sp.className = "tc-st-bottom-spacer";
+      sp.setAttribute("aria-hidden", "true");
+      stRoot.appendChild(sp);
+    }
+
     isRenderingSettings = false;
   }
 

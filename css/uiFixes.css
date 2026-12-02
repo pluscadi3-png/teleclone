@@ -7983,21 +7983,29 @@ button, a, input, select, textarea, [role="button"], .chat-item, .tc-chat-item, 
   font-size: 9px !important;
 }
 
-/* === Full-Screen Edge-to-Edge & Settings Bottom Clearance (v71) === */
+/* === Full-Screen Edge-to-Edge & Settings Bottom Clearance (v72) === */
+:root {
+  --tc-safe-top: env(safe-area-inset-top, 0px);
+  --tc-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 html,
 body {
+  width: 100% !important;
   height: 100% !important;
   height: 100dvh !important;
   min-height: 100dvh !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
+  background: #000000 !important;
 }
 
 #app,
 .app-container,
 .app-shell,
-.sidebar {
+.sidebar,
+.chat-workspace {
   height: 100% !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
@@ -8009,21 +8017,61 @@ body {
   padding-bottom: 0 !important;
 }
 
-/* Solid Telegram-style floating pill sitting snug at the bottom edge (zero text bleed-through) */
+/* Native Edge-to-Edge top bar safe-area clearance (clock & battery icons never clash) */
+.sidebar-header,
+.chat-header {
+  padding-top: calc(var(--tc-safe-top) + 6px) !important;
+  height: auto !important;
+  min-height: calc(56px + var(--tc-safe-top)) !important;
+  box-sizing: border-box !important;
+}
+
+/* Chat composer sits cleanly above Android 3-button nav bar when keyboard is closed */
+#chat-composer,
+.chat-composer,
+.composer-bar {
+  padding-bottom: calc(var(--tc-safe-bottom) + 8px) !important;
+  box-sizing: border-box !important;
+}
+
+/* Video editor edge-to-edge safe areas */
+.tc-tgve-topbar {
+  padding-top: calc(var(--tc-safe-top) + 12px) !important;
+}
+.tc-tgve-bottom-stack {
+  padding-bottom: calc(var(--tc-safe-bottom) + 12px) !important;
+}
+
+/* Soft bottom fade behind floating pill & Android nav buttons (Telegram style) */
+.sidebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--tc-safe-bottom) + 92px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 40%, rgba(0, 0, 0, 0));
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* Solid Telegram-style floating pill sitting snug right above Android nav bar */
 html body .sidebar > nav#bottom-nav.bottom-nav,
 html body #bottom-nav.bottom-nav {
   position: absolute !important;
   left: 10px !important;
   right: 10px !important;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important;
+  bottom: calc(var(--tc-safe-bottom) + 8px) !important;
   height: 62px !important;
   padding: 4px 6px !important;
   border-radius: 32px !important;
-  background: #1b201d !important;
-  background-color: #1b201d !important;
+  background: #1a1f1c !important;
+  background-color: #1a1f1c !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   opacity: 1 !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65) !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72) !important;
   z-index: 60 !important;
 }
 
@@ -8037,50 +8085,60 @@ html body #bottom-nav .bottom-nav-item.active {
   color: #8bc34a !important;
 }
 
-/* FAB sits cleanly above the pill like Telegram */
 html body .sidebar .fab-btn {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 82px) !important;
+  bottom: calc(var(--tc-safe-bottom) + 84px) !important;
   right: 16px !important;
   z-index: 55 !important;
 }
 
 html body .sidebar .fab-menu {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 148px) !important;
+  bottom: calc(var(--tc-safe-bottom) + 150px) !important;
   z-index: 56 !important;
 }
 
-/* Full-height scrolling lists + generous bottom padding so the last Chat/Setting/Profile item NEVER gets cut behind the pill */
+/* Full-height chat list scrolling behind pill & nav bar with full bottom clearance */
 html body .sidebar #chat-list,
 html body .sidebar .chat-list {
   flex: 1 1 auto !important;
   min-height: 0 !important;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px) !important;
+  padding-bottom: calc(var(--tc-safe-bottom) + 112px) !important;
   box-sizing: border-box !important;
 }
 
+/* Settings & Profile panels: block scroll container + real bottom spacer so Power Saving never cuts off */
 html body .sidebar #sidebar-tab-panel,
-html body .sidebar .sidebar-tab-panel {
+html body .sidebar #sidebar-tab-panel.tc-pro-settings-panel,
+html body .sidebar #sidebar-tab-panel.tc-pro-profile-panel {
+  display: block !important;
   flex: 1 1 auto !important;
   min-height: 0 !important;
   height: auto !important;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
   box-sizing: border-box !important;
 }
 
-html body #sidebar-tab-panel .tc-st-root,
-html body #sidebar-tab-panel .tc-pf-root,
-html body .tc-st-root,
-html body .tc-pf-root {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
+html body .tc-st-root {
+  min-height: auto !important;
+  padding: calc(var(--tc-safe-top) + 10px) 14px 16px !important;
   box-sizing: border-box !important;
 }
 
-/* Guaranteed bottom scroll spacer even if a tab uses nested flex/scroll containers */
-html body #sidebar-tab-panel::after,
-html body .tc-st-root::after,
-html body .tc-pf-root::after {
-  content: "" !important;
+html body .tc-st-row {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+html body .tc-st-bottom-spacer {
   display: block !important;
-  height: 24px !important;
-  flex-shrink: 0 !important;
+  width: 100% !important;
+  height: calc(var(--tc-safe-bottom) + 132px) !important;
+  min-height: 132px !important;
+  pointer-events: none !important;
+}
+
+html body .tc-pf-root {
+  padding-top: calc(var(--tc-safe-top) + 8px) !important;
+  padding-bottom: calc(var(--tc-safe-bottom) + 132px) !important;
+  box-sizing: border-box !important;
 }
