@@ -623,9 +623,19 @@
       };
     }
 
-    const observer = new MutationObserver(() => {
-      if (!isHydratingAvatars) scheduleHydrate();
-    });
+    let _avObsTimer = 0;
+    const triggerAvatarHydrate = () => {
+      if (isHydratingAvatars || _avObsTimer) return;
+      _avObsTimer = setTimeout(() => {
+        _avObsTimer = 0;
+        if (window._tcIsScrolling) {
+          triggerAvatarHydrate();
+          return;
+        }
+        if (!isHydratingAvatars) scheduleHydrate();
+      }, 160);
+    };
+    const observer = new MutationObserver(triggerAvatarHydrate);
     observer.observe(document.body, { childList: true, subtree: true });
 
     window.addEventListener("focus", refreshAvatarMap);
@@ -1262,11 +1272,16 @@
       true
     );
 
+    let _uiBtnTimer = 0;
     const obs = new MutationObserver((muts) => {
       const mc = document.getElementById("messages-container");
       if (mc && muts.every((m) => mc.contains(m.target))) return;
-      ensurePlusUploadButton();
-      markCopyableUsernames();
+      if (_uiBtnTimer) return;
+      _uiBtnTimer = setTimeout(() => {
+        _uiBtnTimer = 0;
+        ensurePlusUploadButton();
+        markCopyableUsernames();
+      }, 120);
     });
     obs.observe(document.body, { childList: true, subtree: true });
 
@@ -1409,11 +1424,16 @@
   function initStoriesPullReveal() {
     tagStoriesTray();
     findArchivedRow();
+    let _uiTrayTimer = 0;
     const obs = new MutationObserver((muts) => {
       const mc = document.getElementById("messages-container");
       if (mc && muts.every((m) => mc.contains(m.target))) return;
-      tagStoriesTray();
-      findArchivedRow();
+      if (_uiTrayTimer) return;
+      _uiTrayTimer = setTimeout(() => {
+        _uiTrayTimer = 0;
+        tagStoriesTray();
+        findArchivedRow();
+      }, 180);
     });
     obs.observe(document.body, { childList: true, subtree: true });
   }

@@ -185,9 +185,19 @@
     else checkConnectivity();
 
     scanVisibleMedia();
-    const obs = new MutationObserver(() => {
-      if (navigator.onLine) scanVisibleMedia();
-    });
+    let _offScanTimer = 0;
+    const scheduleScanMedia = () => {
+      if (!navigator.onLine || _offScanTimer) return;
+      _offScanTimer = setTimeout(() => {
+        _offScanTimer = 0;
+        if (window._tcIsScrolling) {
+          scheduleScanMedia();
+          return;
+        }
+        if (navigator.onLine) scanVisibleMedia();
+      }, 450);
+    };
+    const obs = new MutationObserver(scheduleScanMedia);
     obs.observe(document.body, { childList: true, subtree: true });
 
     // Har 12 second mein check karein agar offline ho to net wapas aaya ya nahi

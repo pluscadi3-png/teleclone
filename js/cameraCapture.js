@@ -495,7 +495,17 @@
 // ===== Init =====
   function initCameraPlugin() {
     injectCameraOption();
-    const obs = new MutationObserver(injectCameraOption);
+    let _camObsTimer = 0;
+    const obs = new MutationObserver((muts) => {
+      if (window._tcIsScrolling) return;
+      const mc = document.getElementById("messages-container");
+      if (mc && muts.every((m) => mc.contains(m.target))) return;
+      if (_camObsTimer) return;
+      _camObsTimer = setTimeout(() => {
+        _camObsTimer = 0;
+        injectCameraOption();
+      }, 60);
+    });
     obs.observe(document.body, { childList: true, subtree: true });
 
     document.addEventListener(
