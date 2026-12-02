@@ -69,7 +69,15 @@ def _run_ffmpeg_sync(content: bytes, orig_ext: str, spec: dict) -> Optional[Tupl
         except Exception:
             has_trim = False
 
-    if not (mute or has_crop or has_trim or rotate):
+    quality = 0
+    try:
+        q_val = int(spec.get("quality") or 0)
+        if q_val in (360, 480, 720, 1080):
+            quality = q_val
+    except Exception:
+        quality = 0
+
+    if not (mute or has_crop or has_trim or rotate or quality):
         return None
 
     safe_ext = orig_ext if (orig_ext and orig_ext.startswith(".") and len(orig_ext) <= 6) else ".mp4"
@@ -79,8 +87,8 @@ def _run_ffmpeg_sync(content: bytes, orig_ext: str, spec: dict) -> Optional[Tupl
         out_path = Path(tmpdir) / "out.mp4"
         in_path.write_bytes(content)
 
-        # Ultra-fast lossless path when ONLY muting (no crop, no rotate, no trim)
-        if mute and not has_crop and not has_trim and rotate == 0:
+        # Ultra-fast lossless path when ONLY muting (no crop, no rotate, no trim, no quality downscale)
+        if mute and not has_crop and not has_trim and rotate == 0 and quality == 0:
             fast_cmd = [
                 ffmpeg_exe,
                 "-y",
@@ -111,9 +119,9 @@ def _run_ffmpeg_sync(content: bytes, orig_ext: str, spec: dict) -> Optional[Tupl
                 f"crop='max(2,trunc(iw*{cw:.6f}/2)*2)':'max(2,trunc(ih*{ch:.6f}/2)*2)':'trunc(iw*{cx:.6f}/2)*2':'trunc(ih*{cy:.6f}/2)*2'"
             )
 
-        # Cap max dimension at 1280px with guaranteed even width/height for universal H.264 playback
+        max_dim = quality if quality > 0 else 1280
         vf_filters.append(
-            "scale='if(gt(max(iw,ih),1280),trunc(iw*1280/max(iw,ih)/2)*2,trunc(iw/2)*2)':'if(gt(max(iw,ih),1280),trunc(ih*1280/max(iw,ih)/2)*2,trunc(ih/2)*2)'"
+            f"scale='if(gt(max(iw,ih),{max_dim}),trunc(iw*{max_dim}/max(iw,ih)/2)*2,trunc(iw/2)*2)':'if(gt(max(iw,ih),{max_dim}),trunc(ih*{max_dim}/max(iw,ih)/2)*2,trunc(ih/2)*2)'"
         )
 
         cmd = [ffmpeg_exe, "-y"]

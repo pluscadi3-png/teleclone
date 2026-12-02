@@ -22296,12 +22296,18 @@ function renderAttachmentHtml(att, msg) {
 
 ;
 /* === js/videoEditor.js === */
-/* TeleClone Telegram-Style Video Editor (Crop, Mute, Trim, Rotate 90deg) */
+/* TeleClone Telegram-Style Video Editor (Filmstrip Trim, Crop, Mute, Rotate, Quality) */
 (function () {
   "use strict";
 
   const MIN_CROP_PX = 48;
   const MIN_TRIM_SEC = 0.5;
+  const QUALITY_STEPS = [
+    { val: 0, badge: "HD", sub: "ORG" },
+    { val: 720, badge: "HD", sub: "720" },
+    { val: 480, badge: "SD", sub: "480" },
+    { val: 360, badge: "SD", sub: "360" }
+  ];
 
   function isEditableVideo(file) {
     if (!file) return false;
@@ -22310,22 +22316,33 @@ function renderAttachmentHtml(att, msg) {
     return type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|3gp|avi|ogv)$/i.test(name);
   }
 
-  function fmtTime(sec) {
-    const s = Math.max(0, Number(sec) || 0);
-    const mins = Math.floor(s / 60);
-    const rem = s - mins * 60;
-    const whole = Math.floor(rem);
-    const tenth = Math.floor((rem - whole) * 10);
-    return mins + ":" + String(whole).padStart(2, "0") + "." + tenth;
+  function fmtSecShort(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ":" + String(r).padStart(2, "0");
   }
 
   function hasActiveEdit(edit) {
     if (!edit || typeof edit !== "object") return false;
     if (edit.mute) return true;
     if (Number(edit.rotate || 0) % 360 !== 0) return true;
+    if (Number(edit.quality || 0) > 0) return true;
     if (edit.crop) return true;
     if (edit.trim) return true;
     return false;
+  }
+
+  function getActiveChatName() {
+    try {
+      const st = window.Store && window.Store.getState && window.Store.getState();
+      if (st && st.activeChatId && window.Store.getChatById) {
+        const ch = window.Store.getChatById(st.activeChatId);
+        if (ch && ch.name) return ch.name;
+      }
+    } catch (_) {}
+    const h = document.getElementById("preview-chat-name") || document.querySelector(".chat-header-name");
+    return (h && h.textContent && h.textContent.trim()) || "Video";
   }
 
   function open(file, opts) {
@@ -22349,42 +22366,49 @@ function renderAttachmentHtml(att, msg) {
       const prevEdit = file._tcVideoEdit || null;
       let isMuted = Boolean(prevEdit && prevEdit.mute);
       let rotation = Number(prevEdit && prevEdit.rotate) || 0;
-      let aspectRatio = null; // null = free
-      let vidW = 1280;
-      let vidH = 720;
+      let qualityIdx = Math.max(
+        0,
+        QUALITY_STEPS.findIndex((q) => q.val === Number((prevEdit && prevEdit.quality) || 0))
+      );
+      let cropMode = false;
+      let aspectRatio = null;
+      let vidW = 720;
+      let vidH = 1280;
       let duration = 0;
       let trimStart = 0;
       let trimEnd = 0;
       let dispW = 0;
       let dispH = 0;
-      let crop = { x: 0, y: 0, w: 100, h: 100 };
+      let crop = { x: 0, y: 0, w: 0, h: 0 };
       let dragState = null;
       let trimDrag = null;
       let rafPlay = 0;
       let closed = false;
 
-      const showStageBtn = Boolean(opts.allowStage);
-      const primaryLabel = opts.onlyApply ? "Apply" : "Send \u27A4";
+      const chatTitle = getActiveChatName();
 
       const overlay = document.createElement("div");
       overlay.id = "tcVidEditOverlay";
-      overlay.className = "tc-crop-overlay tc-ve-overlay";
+      overlay.className = "tc-tgve-overlay";
       overlay.innerHTML = `
-        <div class="tc-crop-topbar">
-          <button type="button" class="tc-crop-topbtn" id="tcVeCancel">Cancel</button>
-          <div class="tc-crop-title">
-            <span>Edit Video</span>
-            <small id="tcVeMetaBadge" class="tc-ve-meta-badge">Loading...</small>
+        <div class="tc-tgve-topbar">
+          <button type="button" class="tc-tgve-icon-btn" id="tcVeCancel" aria-label="Back">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </button>
+          <div class="tc-tgve-head-info">
+            <div class="tc-tgve-chat-name" id="tcVeChatName"></div>
+            <div class="tc-tgve-meta-line" id="tcVeMetaLine">Loading...</div>
           </div>
-          <button type="button" class="tc-crop-topbtn" id="tcVeReset">Reset</button>
+          <button type="button" class="tc-tgve-circle-check" id="tcVeReset" title="Reset edits" aria-label="Reset edits"></button>
         </div>
 
-        <div class="tc-crop-stage tc-ve-stage" id="tcVeStage">
-          <div class="tc-crop-board tc-ve-board" id="tcVeBoard">
-            <video id="tcVeVideo" class="tc-ve-video" playsinline webkit-playsinline preload="auto" loop></video>
-            <div class="tc-ve-muted-pill hidden" id="tcVeMutedPill">\u{1F507} Muted</div>
-            <button type="button" class="tc-ve-play-badge hidden" id="tcVePlayBadge" aria-label="Play">&#9654;</button>
-            <div class="tc-crop-box" id="tcVeCropBox">
+        <div class="tc-tgve-stage" id="tcVeStage">
+          <div class="tc-tgve-board" id="tcVeBoard">
+            <video id="tcVeVideo" class="tc-tgve-video" playsinline webkit-playsinline preload="auto" loop></video>
+            <button type="button" class="tc-tgve-center-play" id="tcVePlayBadge" aria-label="Play / Pause">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><polygon points="7,4 20,12 7,20"/></svg>
+            </button>
+            <div class="tc-crop-box tc-tgve-crop-box hidden" id="tcVeCropBox">
               <div class="tc-crop-grid">
                 <span></span><span></span><span></span>
                 <span></span><span></span><span></span>
@@ -22402,37 +22426,63 @@ function renderAttachmentHtml(att, msg) {
           </div>
         </div>
 
-        <div class="tc-ve-trim-wrap" id="tcVeTrimWrap">
-          <button type="button" class="tc-ve-play-mini" id="tcVePlayToggle" title="Play / Pause">&#10074;&#10074;</button>
-          <div class="tc-ve-trim-body">
-            <div class="tc-ve-trim-track" id="tcVeTrimTrack">
-              <div class="tc-ve-trim-range" id="tcVeTrimRange"></div>
-              <div class="tc-ve-trim-playhead" id="tcVeTrimPlayhead"></div>
-              <div class="tc-ve-trim-handle start" id="tcVeTrimStart" data-trim="start"></div>
-              <div class="tc-ve-trim-handle end" id="tcVeTrimEnd" data-trim="end"></div>
-            </div>
-            <div class="tc-ve-trim-labels">
-              <span id="tcVeStartLbl">0:00.0</span>
-              <span id="tcVeDurLbl" class="tc-ve-dur-lbl">0:00.0</span>
-              <span id="tcVeEndLbl">0:00.0</span>
+        <div class="tc-tgve-bottom-stack">
+          <div class="tc-tgve-crop-bar hidden" id="tcVeCropBar">
+            <button type="button" class="tc-crop-pill active" data-ratio="free">Free</button>
+            <button type="button" class="tc-crop-pill" data-ratio="1">1:1</button>
+            <button type="button" class="tc-crop-pill" data-ratio="1.333333">4:3</button>
+            <button type="button" class="tc-crop-pill" data-ratio="1.777778">16:9</button>
+            <button type="button" class="tc-crop-pill" data-ratio="0.5625">9:16</button>
+            <button type="button" class="tc-crop-pill tc-tgve-crop-done" id="tcVeCropDone">Done</button>
+          </div>
+
+          <div class="tc-tgve-float-row">
+            <button type="button" class="tc-tgve-mute-fab" id="tcVeMuteBtn" aria-label="Toggle Mute"></button>
+          </div>
+
+          <div class="tc-tgve-strip-wrap">
+            <div class="tc-tgve-strip-track" id="tcVeTrimTrack">
+              <canvas id="tcVeFilmstrip" class="tc-tgve-filmstrip"></canvas>
+              <div class="tc-tgve-dim-left" id="tcVeDimLeft"></div>
+              <div class="tc-tgve-dim-right" id="tcVeDimRight"></div>
+              <div class="tc-tgve-trim-frame" id="tcVeTrimRange">
+                <div class="tc-tgve-trim-grip start" id="tcVeTrimStart"><span></span></div>
+                <div class="tc-tgve-trim-grip end" id="tcVeTrimEnd"><span></span></div>
+              </div>
+              <div class="tc-tgve-playhead" id="tcVeTrimPlayhead"></div>
             </div>
           </div>
-        </div>
 
-        <div class="tc-crop-tools tc-ve-tools">
-          <button type="button" class="tc-crop-pill tc-ve-mute-btn" id="tcVeMuteBtn">\u{1F50A} Sound</button>
-          <button type="button" class="tc-crop-pill active" data-ratio="free">Free</button>
-          <button type="button" class="tc-crop-pill" data-ratio="1">1:1</button>
-          <button type="button" class="tc-crop-pill" data-ratio="1.333333">4:3</button>
-          <button type="button" class="tc-crop-pill" data-ratio="1.777778">16:9</button>
-          <button type="button" class="tc-crop-pill" data-ratio="0.5625">9:16</button>
-          <button type="button" class="tc-crop-pill tc-crop-rot" id="tcVeRotate">\u21BB 90\u00B0</button>
-        </div>
+          <div class="tc-tgve-caption-bar">
+            <input type="text" id="tcVeCaption" class="tc-tgve-caption-input" placeholder="Add a caption..." autocomplete="off" />
+            <button type="button" class="tc-tgve-once-btn" id="tcVeAttachBtn" title="Attach with timer">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.4"/>
+                <text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="11" font-weight="700">1</text>
+              </svg>
+            </button>
+          </div>
 
-        <div class="tc-crop-bottom">
-          <input type="text" id="tcVeCaption" class="tc-crop-caption" placeholder="Add a caption..." autocomplete="off" />
-          ${showStageBtn ? '<button type="button" class="tc-crop-stage-btn" id="tcVeAttachBtn">Attach</button>' : ""}
-          <button type="button" class="tc-crop-send-btn" id="tcVeSendBtn">${primaryLabel}</button>
+          <div class="tc-tgve-toolbar-row">
+            <div class="tc-tgve-tool-pill">
+              <button type="button" class="tc-tgve-tool-btn" id="tcVeCropToggle" title="Crop">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.13 1 6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13 16 6a2 2 0 0 1 2 2v15"/></svg>
+              </button>
+              <button type="button" class="tc-tgve-tool-btn" id="tcVeRotateBtn" title="Rotate 90\u00B0">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+              </button>
+              <button type="button" class="tc-tgve-tool-btn tc-tgve-q-btn" id="tcVeQualityBtn" title="Video Quality">
+                <span class="tc-tgve-q-top" id="tcVeQTop">ORG</span>
+                <span class="tc-tgve-q-box" id="tcVeQBox">HD</span>
+              </button>
+              <button type="button" class="tc-tgve-tool-btn" id="tcVeSlidersBtn" title="Reset All Edits">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              </button>
+            </div>
+            <button type="button" class="tc-tgve-send-fab" id="tcVeSendBtn" aria-label="Send Video">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+          </div>
         </div>
       `;
       document.body.appendChild(overlay);
@@ -22441,45 +22491,72 @@ function renderAttachmentHtml(att, msg) {
       const board = overlay.querySelector("#tcVeBoard");
       const video = overlay.querySelector("#tcVeVideo");
       const cropBox = overlay.querySelector("#tcVeCropBox");
-      const mutedPill = overlay.querySelector("#tcVeMutedPill");
+      const cropBar = overlay.querySelector("#tcVeCropBar");
       const playBadge = overlay.querySelector("#tcVePlayBadge");
-      const playToggle = overlay.querySelector("#tcVePlayToggle");
       const muteBtn = overlay.querySelector("#tcVeMuteBtn");
-      const metaBadge = overlay.querySelector("#tcVeMetaBadge");
+      const metaLine = overlay.querySelector("#tcVeMetaLine");
       const capInput = overlay.querySelector("#tcVeCaption");
       const trimTrack = overlay.querySelector("#tcVeTrimTrack");
       const trimRange = overlay.querySelector("#tcVeTrimRange");
+      const dimLeft = overlay.querySelector("#tcVeDimLeft");
+      const dimRight = overlay.querySelector("#tcVeDimRight");
       const trimPlayhead = overlay.querySelector("#tcVeTrimPlayhead");
       const trimStartEl = overlay.querySelector("#tcVeTrimStart");
       const trimEndEl = overlay.querySelector("#tcVeTrimEnd");
-      const startLbl = overlay.querySelector("#tcVeStartLbl");
-      const durLbl = overlay.querySelector("#tcVeDurLbl");
-      const endLbl = overlay.querySelector("#tcVeEndLbl");
+      const filmCanvas = overlay.querySelector("#tcVeFilmstrip");
+      const cropToggleBtn = overlay.querySelector("#tcVeCropToggle");
+      const qTopEl = overlay.querySelector("#tcVeQTop");
+      const qBoxEl = overlay.querySelector("#tcVeQBox");
 
+      overlay.querySelector("#tcVeChatName").textContent = chatTitle;
       if (capInput && opts.initialCaption) capInput.value = opts.initialCaption;
+
+      const ICON_VOL_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
+      const ICON_VOL_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg>';
 
       function syncMuteUI() {
         video.muted = isMuted;
-        mutedPill.classList.toggle("hidden", !isMuted);
-        muteBtn.classList.toggle("tc-ve-muted-active", isMuted);
-        muteBtn.textContent = isMuted ? "\u{1F507} Muted" : "\u{1F50A} Sound";
+        muteBtn.innerHTML = isMuted ? ICON_VOL_OFF : ICON_VOL_ON;
+        muteBtn.classList.toggle("muted", isMuted);
+      }
+
+      function syncQualityUI() {
+        const q = QUALITY_STEPS[qualityIdx] || QUALITY_STEPS[0];
+        qTopEl.textContent = q.sub;
+        qBoxEl.textContent = q.badge;
+        updateMetaLine();
       }
 
       function syncPlayUI() {
-        const paused = video.paused;
-        playBadge.classList.toggle("hidden", !paused);
-        playToggle.innerHTML = paused ? "&#9654;" : "&#10074;&#10074;";
+        playBadge.classList.toggle("hidden", !video.paused);
       }
 
-      function updateMetaBadge() {
-        const mb = file.size >= 1024 * 1024
-          ? (file.size / (1024 * 1024)).toFixed(1) + " MB"
-          : Math.max(1, Math.round(file.size / 1024)) + " KB";
-        const selDur = duration > 0 ? Math.max(0, trimEnd - trimStart) : 0;
-        const tags = [mb];
-        if (selDur > 0) tags.push(fmtTime(selDur));
-        if (isMuted) tags.push("Muted");
-        metaBadge.textContent = tags.join(" \u2022 ");
+      function updateMetaLine() {
+        const swapped = rotation % 180 !== 0;
+        let effW = swapped ? vidH : vidW;
+        let effH = swapped ? vidW : vidH;
+        if (dispW > 0 && dispH > 0 && crop.w > 0) {
+          effW = Math.max(2, Math.round(effW * (crop.w / dispW)));
+          effH = Math.max(2, Math.round(effH * (crop.h / dispH)));
+        }
+        const qVal = (QUALITY_STEPS[qualityIdx] || QUALITY_STEPS[0]).val;
+        const maxD = qVal > 0 ? qVal : 1280;
+        if (Math.max(effW, effH) > maxD) {
+          const s = maxD / Math.max(effW, effH);
+          effW = Math.max(2, Math.round((effW * s) / 2) * 2);
+          effH = Math.max(2, Math.round((effH * s) / 2) * 2);
+        }
+        const selDur = duration > 0 ? Math.max(0.5, trimEnd - trimStart) : 0;
+        const ratioDur = duration > 0 ? selDur / duration : 1;
+        const qFactor = qVal === 360 ? 0.35 : qVal === 480 ? 0.55 : qVal === 720 ? 0.78 : 1;
+        const estBytes = Math.max(1024, file.size * ratioDur * qFactor * (isMuted ? 0.9 : 1));
+        const sizeStr =
+          estBytes >= 1024 * 1024
+            ? "~" + (estBytes / (1024 * 1024)).toFixed(1) + " MB"
+            : "~" + Math.round(estBytes / 1024) + " KB";
+        const parts = [effW + "x" + effH, fmtSecShort(selDur), sizeStr];
+        if (isMuted) parts.push("Muted");
+        metaLine.textContent = parts.join(", ");
       }
 
       function renderCropBox() {
@@ -22487,6 +22564,7 @@ function renderAttachmentHtml(att, msg) {
         cropBox.style.top = crop.y + "px";
         cropBox.style.width = crop.w + "px";
         cropBox.style.height = crop.h + "px";
+        updateMetaLine();
       }
 
       function fitBoxToRatio(ratio) {
@@ -22513,8 +22591,8 @@ function renderAttachmentHtml(att, msg) {
 
       function layoutVideo(resetCrop, restoreNormCrop) {
         const rect = stage.getBoundingClientRect();
-        const maxW = Math.max(200, rect.width - 28);
-        const maxH = Math.max(180, rect.height - 24);
+        const maxW = Math.max(200, rect.width);
+        const maxH = Math.max(200, rect.height);
         const swapped = rotation % 180 !== 0;
         const effW = swapped ? vidH : vidW;
         const effH = swapped ? vidW : vidH;
@@ -22568,13 +22646,52 @@ function renderAttachmentHtml(att, msg) {
         const pStart = (trimStart / duration) * 100;
         const pEnd = (trimEnd / duration) * 100;
         trimRange.style.left = pStart + "%";
-        trimRange.style.width = Math.max(0.5, pEnd - pStart) + "%";
-        trimStartEl.style.left = pStart + "%";
-        trimEndEl.style.left = pEnd + "%";
-        startLbl.textContent = fmtTime(trimStart);
-        endLbl.textContent = fmtTime(trimEnd);
-        durLbl.textContent = "Clip: " + fmtTime(Math.max(0, trimEnd - trimStart));
-        updateMetaBadge();
+        trimRange.style.width = Math.max(2, pEnd - pStart) + "%";
+        dimLeft.style.width = pStart + "%";
+        dimRight.style.width = Math.max(0, 100 - pEnd) + "%";
+        updateMetaLine();
+      }
+
+      // Generate real video frame thumbnails on the filmstrip canvas
+      async function generateFilmstrip() {
+        if (!duration || closed) return;
+        const count = 10;
+        const cw = Math.max(300, Math.round(trimTrack.clientWidth || 340));
+        const ch = 44;
+        filmCanvas.width = cw;
+        filmCanvas.height = ch;
+        const ctx = filmCanvas.getContext("2d");
+        if (!ctx) return;
+
+        const thumbVid = document.createElement("video");
+        thumbVid.muted = true;
+        thumbVid.playsInline = true;
+        thumbVid.preload = "auto";
+        thumbVid.src = objUrl;
+
+        const waitEvent = (el, ev) =>
+          new Promise((res) => {
+            const fn = () => { el.removeEventListener(ev, fn); res(); };
+            el.addEventListener(ev, fn, { once: true });
+            setTimeout(res, 700);
+          });
+
+        await waitEvent(thumbVid, "loadeddata");
+        const tileW = cw / count;
+
+        for (let i = 0; i < count; i++) {
+          if (closed) break;
+          const t = Math.min(Math.max(0.05, (duration * (i + 0.5)) / count), Math.max(0.05, duration - 0.05));
+          try {
+            thumbVid.currentTime = t;
+            await waitEvent(thumbVid, "seeked");
+            ctx.drawImage(thumbVid, i * tileW, 0, tileW + 1, ch);
+          } catch (_) {}
+        }
+        try {
+          thumbVid.removeAttribute("src");
+          thumbVid.load();
+        } catch (_) {}
       }
 
       function tickPlayhead() {
@@ -22592,18 +22709,12 @@ function renderAttachmentHtml(att, msg) {
         rafPlay = requestAnimationFrame(tickPlayhead);
       }
 
-      // Pointer drag for Crop Box
       function onCropPointerDown(e) {
         const handleEl = e.target.closest(".tc-crop-handle");
         const mode = handleEl ? handleEl.dataset.handle : "move";
         e.preventDefault();
         e.stopPropagation();
-        dragState = {
-          mode,
-          startX: e.clientX,
-          startY: e.clientY,
-          orig: { ...crop }
-        };
+        dragState = { mode, startX: e.clientX, startY: e.clientY, orig: { ...crop } };
       }
 
       function onWindowPointerMove(e) {
@@ -22673,16 +22784,8 @@ function renderAttachmentHtml(att, msg) {
         }
       }
 
-      function onResize() {
-        layoutVideo(false);
-      }
-
-      function onKeyDown(e) {
-        if (e.key === "Escape") {
-          cleanup();
-          resolve(null);
-        }
-      }
+      function onResize() { layoutVideo(false); }
+      function onKeyDown(e) { if (e.key === "Escape") { cleanup(); resolve(null); } }
 
       function cleanup() {
         if (closed) return;
@@ -22693,11 +22796,7 @@ function renderAttachmentHtml(att, msg) {
         window.removeEventListener("pointercancel", onWindowPointerUp);
         window.removeEventListener("resize", onResize);
         document.removeEventListener("keydown", onKeyDown);
-        try {
-          video.pause();
-          video.removeAttribute("src");
-          video.load();
-        } catch (_) {}
+        try { video.pause(); video.removeAttribute("src"); video.load(); } catch (_) {}
         try { URL.revokeObjectURL(objUrl); } catch (_) {}
         overlay.remove();
       }
@@ -22708,25 +22807,18 @@ function renderAttachmentHtml(att, msg) {
         const nw = dispW > 0 ? Math.max(0.05, Math.min(1 - nx, crop.w / dispW)) : 1;
         const nh = dispH > 0 ? Math.max(0.05, Math.min(1 - ny, crop.h / dispH)) : 1;
         const isCropped = nx > 0.01 || ny > 0.01 || nw < 0.99 || nh < 0.99;
-
         const isTrimmed = duration > 0 && (trimStart > 0.1 || trimEnd < duration - 0.1);
+        const qVal = (QUALITY_STEPS[qualityIdx] || QUALITY_STEPS[0]).val;
 
         const edit = {
           mute: Boolean(isMuted),
           rotate: rotation % 360,
+          quality: qVal,
           crop: isCropped
-            ? {
-                x: Number(nx.toFixed(4)),
-                y: Number(ny.toFixed(4)),
-                w: Number(nw.toFixed(4)),
-                h: Number(nh.toFixed(4))
-              }
+            ? { x: Number(nx.toFixed(4)), y: Number(ny.toFixed(4)), w: Number(nw.toFixed(4)), h: Number(nh.toFixed(4)) }
             : null,
           trim: isTrimmed
-            ? {
-                start: Number(trimStart.toFixed(2)),
-                end: Number(trimEnd.toFixed(2))
-              }
+            ? { start: Number(trimStart.toFixed(2)), end: Number(trimEnd.toFixed(2)) }
             : null
         };
         return hasActiveEdit(edit) ? edit : null;
@@ -22734,24 +22826,11 @@ function renderAttachmentHtml(att, msg) {
 
       function finish(sendNow) {
         const editSpec = buildEditSpec();
-        try {
-          file._tcVideoEdit = editSpec;
-        } catch (_) {}
+        try { file._tcVideoEdit = editSpec; } catch (_) {}
         const caption = capInput ? capInput.value : "";
         cleanup();
         resolve({ file, videoEdit: editSpec, sendNow: Boolean(sendNow), caption });
       }
-
-      // Wire events
-      cropBox.addEventListener("pointerdown", onCropPointerDown);
-      trimStartEl.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trimDrag = "start"; });
-      trimEndEl.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trimDrag = "end"; });
-
-      window.addEventListener("pointermove", onWindowPointerMove, { passive: false });
-      window.addEventListener("pointerup", onWindowPointerUp);
-      window.addEventListener("pointercancel", onWindowPointerUp);
-      window.addEventListener("resize", onResize);
-      document.addEventListener("keydown", onKeyDown);
 
       function togglePlay() {
         if (video.paused) {
@@ -22764,20 +22843,56 @@ function renderAttachmentHtml(att, msg) {
         }
       }
 
-      playToggle.addEventListener("click", togglePlay);
-      playBadge.addEventListener("click", togglePlay);
+      function setCropMode(on) {
+        cropMode = Boolean(on);
+        cropBox.classList.toggle("hidden", !cropMode);
+        cropBar.classList.toggle("hidden", !cropMode);
+        cropToggleBtn.classList.toggle("active", cropMode);
+      }
+
+      function resetAll() {
+        isMuted = false;
+        rotation = 0;
+        qualityIdx = 0;
+        aspectRatio = null;
+        trimStart = 0;
+        trimEnd = duration;
+        setCropMode(false);
+        overlay.querySelectorAll("#tcVeCropBar [data-ratio]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.ratio === "free");
+        });
+        syncMuteUI();
+        syncQualityUI();
+        layoutVideo(true);
+        renderTrimUI();
+        try { video.currentTime = 0; } catch (_) {}
+      }
+
+      // Wire controls
+      cropBox.addEventListener("pointerdown", onCropPointerDown);
+      trimStartEl.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trimDrag = "start"; });
+      trimEndEl.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trimDrag = "end"; });
+      window.addEventListener("pointermove", onWindowPointerMove, { passive: false });
+      window.addEventListener("pointerup", onWindowPointerUp);
+      window.addEventListener("pointercancel", onWindowPointerUp);
+      window.addEventListener("resize", onResize);
+      document.addEventListener("keydown", onKeyDown);
+
+      stage.addEventListener("click", (e) => {
+        if (cropMode || e.target.closest(".tc-crop-box")) return;
+        togglePlay();
+      });
+      playBadge.addEventListener("click", (e) => { e.stopPropagation(); togglePlay(); });
       video.addEventListener("play", syncPlayUI);
       video.addEventListener("pause", syncPlayUI);
 
-      muteBtn.addEventListener("click", () => {
-        isMuted = !isMuted;
-        syncMuteUI();
-        updateMetaBadge();
-      });
+      muteBtn.addEventListener("click", () => { isMuted = !isMuted; syncMuteUI(); updateMetaLine(); });
+      cropToggleBtn.addEventListener("click", () => setCropMode(!cropMode));
+      overlay.querySelector("#tcVeCropDone").addEventListener("click", () => setCropMode(false));
 
-      overlay.querySelectorAll(".tc-ve-tools [data-ratio]").forEach((btn) => {
+      overlay.querySelectorAll("#tcVeCropBar [data-ratio]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          overlay.querySelectorAll(".tc-ve-tools [data-ratio]").forEach((b) => b.classList.remove("active"));
+          overlay.querySelectorAll("#tcVeCropBar [data-ratio]").forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
           const val = btn.dataset.ratio;
           aspectRatio = val === "free" ? null : Number(val);
@@ -22785,79 +22900,54 @@ function renderAttachmentHtml(att, msg) {
         });
       });
 
-      overlay.querySelector("#tcVeRotate").addEventListener("click", () => {
+      overlay.querySelector("#tcVeRotateBtn").addEventListener("click", () => {
         rotation = (rotation + 90) % 360;
         layoutVideo(true);
       });
 
-      overlay.querySelector("#tcVeReset").addEventListener("click", () => {
-        isMuted = false;
-        rotation = 0;
-        aspectRatio = null;
-        trimStart = 0;
-        trimEnd = duration;
-        overlay.querySelectorAll(".tc-ve-tools [data-ratio]").forEach((b) => {
-          b.classList.toggle("active", b.dataset.ratio === "free");
-        });
-        syncMuteUI();
-        layoutVideo(true);
-        renderTrimUI();
-        try { video.currentTime = 0; } catch (_) {}
+      overlay.querySelector("#tcVeQualityBtn").addEventListener("click", () => {
+        qualityIdx = (qualityIdx + 1) % QUALITY_STEPS.length;
+        syncQualityUI();
       });
 
-      overlay.querySelector("#tcVeCancel").addEventListener("click", () => {
-        cleanup();
-        resolve(null);
-      });
-
-      const attachBtn = overlay.querySelector("#tcVeAttachBtn");
-      if (attachBtn) {
-        attachBtn.addEventListener("click", () => finish(false));
-      }
+      overlay.querySelector("#tcVeSlidersBtn").addEventListener("click", resetAll);
+      overlay.querySelector("#tcVeReset").addEventListener("click", resetAll);
+      overlay.querySelector("#tcVeCancel").addEventListener("click", () => { cleanup(); resolve(null); });
+      overlay.querySelector("#tcVeAttachBtn").addEventListener("click", () => finish(false));
       overlay.querySelector("#tcVeSendBtn").addEventListener("click", () => finish(!opts.onlyApply));
 
-      // Load video metadata and start preview
       video.addEventListener("loadedmetadata", () => {
         if (closed) return;
-        vidW = video.videoWidth || 1280;
-        vidH = video.videoHeight || 720;
+        vidW = video.videoWidth || 720;
+        vidH = video.videoHeight || 1280;
         duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
         trimStart = prevEdit && prevEdit.trim ? Math.max(0, Math.min(prevEdit.trim.start, duration)) : 0;
         trimEnd = prevEdit && prevEdit.trim ? Math.max(trimStart + 0.2, Math.min(prevEdit.trim.end, duration)) : duration;
 
         syncMuteUI();
+        syncQualityUI();
         layoutVideo(true, prevEdit && prevEdit.crop ? prevEdit.crop : null);
         renderTrimUI();
-        if (trimStart > 0) {
-          try { video.currentTime = trimStart; } catch (_) {}
-        }
-        video.play().catch(() => {
-          syncPlayUI();
-        });
+        if (trimStart > 0) { try { video.currentTime = trimStart; } catch (_) {} }
+        syncPlayUI();
         tickPlayhead();
-      });
-
-      video.addEventListener("error", () => {
-        metaBadge.textContent = "Preview unavailable (you can still send or mute)";
-        syncMuteUI();
+        generateFilmstrip();
       });
 
       syncMuteUI();
+      syncQualityUI();
       video.src = objUrl;
       video.load();
     });
   }
 
-  // Capture-phase hook for #chat-file-input when user picks a video from quick attach
+  // Capture-phase hook for #chat-file-input
   document.addEventListener(
     "change",
     async (e) => {
       const inp = e.target;
       if (!inp || inp.id !== "chat-file-input") return;
-      if (inp.__tcVidBypass) {
-        inp.__tcVidBypass = false;
-        return;
-      }
+      if (inp.__tcVidBypass) { inp.__tcVidBypass = false; return; }
       const file = inp.files && inp.files[0];
       if (!isEditableVideo(file)) return;
 
@@ -22867,18 +22957,13 @@ function renderAttachmentHtml(att, msg) {
       inp.value = "";
 
       const msgInp = document.getElementById("msg-input");
-      const res = await open(file, {
-        allowStage: true,
-        initialCaption: msgInp ? msgInp.value : ""
-      });
+      const res = await open(file, { allowStage: true, initialCaption: msgInp ? msgInp.value : "" });
       if (!res || !res.file) return;
 
       if (typeof window.__tcHandleEditedVideo === "function") {
         window.__tcHandleEditedVideo(res.file, res.caption, res.sendNow);
         return;
       }
-
-      // Fallback if bridge not ready
       try {
         const dt = new DataTransfer();
         dt.items.add(res.file);
