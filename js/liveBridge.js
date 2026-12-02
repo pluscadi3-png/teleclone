@@ -469,13 +469,13 @@
           if (window.App && typeof window.App.renderChatList === "function") {
             window.App.renderChatList();
           } else if (window.App) {
-            window.App.renderAll();
+            scheduleRenderAll();
           }
         } else {
           if (msg.sender !== "me") {
             chat.unreadCount = (chat.unreadCount || 0) + 1;
           }
-          if (window.App) window.App.renderAll();
+          scheduleRenderAll();
         }
       } else if (data.type === "message_edited") {
         const chat = Store.getChatById(String(data.chatId));
@@ -501,7 +501,7 @@
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;
         chat.messages = (chat.messages || []).filter((x) => String(x.id) !== String(data.msgId));
-        if (window.App) window.App.renderAll();
+        scheduleRenderAll();
         if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
       } else if (data.type === "messages_read") {
         const chat = Store.getChatById(String(data.chatId));
@@ -989,7 +989,7 @@
     state.stories = [
       { id: "st_1", name: "My Story", initials: acc.initials, color: "#54a9eb", isMine: true, seen: false }
     ];
-    if (window.App) window.App.renderAll();
+    scheduleRenderAll();
   }
 
   function showAuthScreen(errorMsg = "") {
@@ -1162,7 +1162,7 @@
       };
 
       Store.getState().stories = [mySlot, ...others];
-      if (window.App) window.App.renderAll();
+      scheduleRenderAll();
     } catch (err) {
       console.warn("Stories load error:", err);
     }
@@ -1840,9 +1840,7 @@
       } catch (_) {}
       connectWebSocket();
 
-      if (window.App && typeof window.App.renderAll === "function") {
-        window.App.renderAll();
-      }
+      scheduleRenderAll();
       window.dispatchEvent(
         new CustomEvent("tc-account-switched", { detail: { user: userObj, token: newToken } })
       );

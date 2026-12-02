@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect,  Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -61,13 +62,28 @@ async def lifespan(app: FastAPI):
             print(f"[tg_storage] shutdown backup skipped: {_tg_err}")
 app = FastAPI(title="TeleClone Live Server", version="1.0.0", lifespan=lifespan)
 
+class SmartGZipMiddleware(GZipMiddleware):
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http":
+            path = (scope.get("path") or "").lower()
+            if path.startswith(("/uploads/", "/media/", "/api/media")):
+                await self.app(scope, receive, send)
+                return
+        await super().__call__(scope, receive, send)
+
+
 @app.middleware("http")
 async def no_cache_frontend_assets(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path.lower()
-    if path == "/" or path.endswith((".html", ".js", ".css")):
+    if path.endswith((".js", ".css")) and path != "/sw.js" and request.query_params.get("v"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path == "/" or path.endswith((".html", ".js", ".css")):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
+
+
+app.add_middleware(SmartGZipMiddleware, minimum_size=500)
 
 app.add_middleware(
     CORSMiddleware,

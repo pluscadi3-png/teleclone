@@ -11,9 +11,12 @@ DB_PATH = DATA_DIR / "teleclone.db"
 
 
 def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=10000;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA temp_store=MEMORY;")
+    conn.execute("PRAGMA cache_size=-16000;")
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
 
@@ -191,8 +194,19 @@ def init_db():
     );
     """)
 
-    # Performance Indexes
+    # Enable WAL once persistently + Performance Indexes
+    cur.execute("PRAGMA journal_mode=WAL;")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id, id);")
+    for _idx_sql in (
+        "CREATE INDEX IF NOT EXISTS idx_members_chat_user ON chat_members(chat_id, user_id);",
+        "CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);",
+        "CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(LOWER(username));",
+        "CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen);",
+    ):
+        try:
+            cur.execute(_idx_sql)
+        except Exception:
+            pass
     cur.execute("CREATE INDEX IF NOT EXISTS idx_members_user ON chat_members(user_id);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_bot_updates_bot ON bot_updates(bot_id, update_id);")
 
