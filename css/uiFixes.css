@@ -7158,3 +7158,138 @@ button, a, input, select, textarea, [role="button"], .chat-item, .tc-chat-item, 
   background: rgba(255, 255, 255, 0.06);
   transform: translateZ(0);
 }
+
+
+/* === TeleClone Video Editor (v67) === */
+.tc-ve-overlay .tc-crop-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+.tc-ve-meta-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 2px;
+}
+.tc-ve-board {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  border-radius: 6px;
+}
+.tc-ve-video {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.tc-ve-muted-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.tc-ve-play-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 7;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tc-ve-trim-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 4px;
+  background: rgba(15, 23, 42, 0.96);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.tc-ve-play-mini {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 13px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.tc-ve-trim-body {
+  flex: 1;
+  min-width: 0;
+}
+.tc-ve-trim-track {
+  position: relative;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+.tc-ve-trim-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(56, 189, 248, 0.34);
+  border-top: 2px solid #38bdf8;
+  border-bottom: 2px solid #38bdf8;
+  pointer-events: none;
+}
+.tc-ve-trim-playhead {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #fff;
+  pointer-events: none;
+}
+.tc-ve-trim-handle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 16px;
+  margin-left: -8px;
+  background: #38bdf8;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 3;
+}
+.tc-ve-trim-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 4px;
+}
+.tc-ve-dur-lbl {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+.tc-ve-mute-btn.tc-ve-muted-active {
+  background: #dc2626 !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+}

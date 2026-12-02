@@ -1312,6 +1312,7 @@ async def trigger_inline_callback(
 async def upload_media(request: Request, user: dict = Depends(get_current_user)):
     ctype_header = (request.headers.get("content-type") or "").lower()
 
+    video_edit_raw = request.headers.get("x-video-edit") or request.query_params.get("video_edit") or ""
     if "multipart/form-data" in ctype_header:
         form = await request.form()
         up_file = form.get("file")
@@ -1320,6 +1321,8 @@ async def upload_media(request: Request, user: dict = Depends(get_current_user))
         content = await up_file.read()
         raw_filename = getattr(up_file, "filename", None) or "upload.bin"
         file_ctype = getattr(up_file, "content_type", None) or "application/octet-stream"
+        if not video_edit_raw and form.get("video_edit"):
+            video_edit_raw = str(form.get("video_edit"))
     else:
         content = await request.body()
         raw_filename = unquote(request.headers.get("x-filename") or "upload.bin")
@@ -1334,6 +1337,18 @@ async def upload_media(request: Request, user: dict = Depends(get_current_user))
 
     orig_name = re.sub(r"[^a-zA-Z0-9._-]", "_", raw_filename)[:80] or "upload.bin"
     ext = Path(orig_name).suffix.lower()
+
+    is_video_up = file_ctype.lower().startswith("video/") or ext in (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".3gp", ".avi", ".ogv")
+    if video_edit_raw and is_video_up:
+        try:
+            from backend.video_editor import process_video_edit
+            edited = await process_video_edit(content, ext or ".mp4", video_edit_raw)
+            if edited:
+                content, ext, file_ctype = edited
+                orig_name = Path(orig_name).stem[:70] + ext
+        except Exception as _ve_err:
+            print(f"[video_editor] upload hook skipped: {_ve_err}")
+
     saved_name = f"{int(time.time())}_{secrets.token_hex(6)}{ext}"
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

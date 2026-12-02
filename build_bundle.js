@@ -44,6 +44,7 @@ const JS_FILES = [
   "js/chatActions.js",
   "js/channelPro.js",
   "js/photoCropper.js",
+  "js/videoEditor.js",
   "js/protectedMedia.js"
 ];
 

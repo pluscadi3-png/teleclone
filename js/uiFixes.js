@@ -798,6 +798,13 @@
   let isSendingStagedFile = false;
   let plusHooksBound = false;
 
+  window.__tcHandleEditedVideo = function (file, caption, sendNow) {
+    const msgInp = $("msg-input");
+    if (msgInp && typeof caption === "string") msgInp.value = caption;
+    stageSelectedFile(file);
+    if (sendNow) sendStagedFileNow();
+  };
+
   function getDedicatedFileInput() {
     let inp = $("plus-dedicated-file-input");
     if (!inp) {
@@ -814,6 +821,18 @@
         if (window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)) {
           const msgInp = $("msg-input");
           const res = await window.TCPhotoCropper.open(file, {
+            allowStage: true,
+            initialCaption: msgInp ? msgInp.value : ""
+          });
+          if (!res || !res.file) return;
+          if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
+          stageSelectedFile(res.file);
+          if (res.sendNow) sendStagedFileNow();
+          return;
+        }
+        if (window.TCVideoEditor && window.TCVideoEditor.isEditableVideo(file)) {
+          const msgInp = $("msg-input");
+          const res = await window.TCVideoEditor.open(file, {
             allowStage: true,
             initialCaption: msgInp ? msgInp.value : ""
           });
@@ -870,10 +889,19 @@
         stagedFile.size >= 1024 * 1024
           ? `${(stagedFile.size / (1024 * 1024)).toFixed(1)} MB`
           : `${Math.max(1, Math.round(stagedFile.size / 1024))} KB`;
+      const ve = stagedFile._tcVideoEdit;
+      const tags = [];
+      if (ve) {
+        if (ve.mute) tags.push("Muted");
+        if (ve.crop) tags.push("Cropped");
+        if (ve.trim) tags.push("Trimmed");
+        if (ve.rotate) tags.push(ve.rotate + "\u00B0");
+      }
+      const tagStr = tags.length ? " \u2022 " + tags.join(", ") : "";
       metaEl.textContent =
         selectedTtlSec > 0
-          ? `${sizeStr} • Auto-delete in ${opt.label}`
-          : `${sizeStr} • Permanent (No timer)`;
+          ? `${sizeStr}${tagStr} \u2022 Auto-delete in ${opt.label}`
+          : `${sizeStr}${tagStr} \u2022 Permanent (No timer)`;
     }
   }
 
@@ -899,13 +927,29 @@
     const nameEl = $("staged-file-name");
     if (bar && thumb && nameEl) {
       nameEl.textContent = file.name;
-      if ((file.type || "").startsWith("image/")) {
+      const cropBtnEl = $("staged-file-crop");
+      const isImg = (file.type || "").startsWith("image/");
+      const isVid = window.TCVideoEditor && window.TCVideoEditor.isEditableVideo(file);
+      if (isImg) {
         stagedPreviewUrl = URL.createObjectURL(file);
         thumb.innerHTML = `<img src="${stagedPreviewUrl}" alt="Preview" />`;
-        $("staged-file-crop")?.classList.toggle("hidden", !(window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)));
+        if (cropBtnEl) {
+          cropBtnEl.textContent = "\u2702\uFE0F Crop";
+          cropBtnEl.title = "Crop photo";
+          cropBtnEl.classList.toggle("hidden", !(window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)));
+        }
+      } else if (isVid) {
+        stagedPreviewUrl = URL.createObjectURL(file);
+        thumb.innerHTML = `<video src="${stagedPreviewUrl}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:6px;"></video>`;
+        if (cropBtnEl) {
+          cropBtnEl.textContent = "\u2702\uFE0F Edit";
+          cropBtnEl.title = "Crop / Mute / Trim video";
+          cropBtnEl.classList.remove("hidden");
+        }
       } else {
         stagedPreviewUrl = "";
-        thumb.textContent = (file.type || "").startsWith("video/") ? "🎬" : "📄";
+        thumb.textContent = "\u{1F4C4}";
+        if (cropBtnEl) cropBtnEl.classList.add("hidden");
       }
       bar.classList.remove("hidden");
     }
@@ -943,18 +987,30 @@
     const cropBtn = $("staged-file-crop");
     if (cropBtn) {
       cropBtn.onclick = async () => {
-        if (!stagedFile || !window.TCPhotoCropper || !window.TCPhotoCropper.isCroppableImage(stagedFile)) return;
+        if (!stagedFile) return;
         const keepTtl = selectedTtlSec;
         const msgInp = $("msg-input");
-        const res = await window.TCPhotoCropper.open(stagedFile, {
-          onlyApply: true,
-          initialCaption: msgInp ? msgInp.value : ""
-        });
-        if (!res || !res.file) return;
-        if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
-        stageSelectedFile(res.file);
-        selectedTtlSec = keepTtl;
-        updateTimerButtonUI();
+        if (window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(stagedFile)) {
+          const res = await window.TCPhotoCropper.open(stagedFile, {
+            onlyApply: true,
+            initialCaption: msgInp ? msgInp.value : ""
+          });
+          if (!res || !res.file) return;
+          if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
+          stageSelectedFile(res.file);
+          selectedTtlSec = keepTtl;
+          updateTimerButtonUI();
+        } else if (window.TCVideoEditor && window.TCVideoEditor.isEditableVideo(stagedFile)) {
+          const res = await window.TCVideoEditor.open(stagedFile, {
+            onlyApply: true,
+            initialCaption: msgInp ? msgInp.value : ""
+          });
+          if (!res || !res.file) return;
+          if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
+          stageSelectedFile(res.file);
+          selectedTtlSec = keepTtl;
+          updateTimerButtonUI();
+        }
       };
     }
     $("staged-file-send-now").onclick = () => sendStagedFileNow();
@@ -1011,8 +1067,10 @@
     const msgInput = $("msg-input");
     const caption = (msgInput?.value || "").trim();
 
+    const videoEdit = fileToUpload._tcVideoEdit || null;
+    const hasVe = Boolean(videoEdit && window.TCVideoEditor && window.TCVideoEditor.hasActiveEdit(videoEdit));
     isSendingStagedFile = true;
-    toast(`Uploading ${fileToUpload.name}...`);
+    toast(hasVe ? `Processing & uploading ${fileToUpload.name}...` : `Uploading ${fileToUpload.name}...`);
     try {
       const fileBytes = (stagedFileBytesPromise ? await stagedFileBytesPromise : null) || (await fileToUpload.arrayBuffer());
 
@@ -1022,6 +1080,7 @@
           "Content-Type": "application/octet-stream",
           "X-Filename": encodeURIComponent(fileToUpload.name || "upload.bin"),
           "X-File-Type": fileToUpload.type || "application/octet-stream",
+          ...(hasVe ? { "X-Video-Edit": JSON.stringify(videoEdit) } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
         body: fileBytes
