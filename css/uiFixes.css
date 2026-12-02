@@ -7983,7 +7983,7 @@ button, a, input, select, textarea, [role="button"], .chat-item, .tc-chat-item, 
   font-size: 9px !important;
 }
 
-/* === Full-Screen Edge-to-Edge & Settings Bottom Clearance (v73) === */
+/* === Full-Screen Edge-to-Edge & Settings Bottom Clearance (v74) === */
 :root {
   --tc-safe-top: env(safe-area-inset-top, 0px);
   --tc-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -7993,12 +7993,11 @@ html,
 body {
   width: 100% !important;
   height: 100% !important;
-  height: 100dvh !important;
-  min-height: 100dvh !important;
+  min-height: 100% !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
-  background: #000000 !important;
+  background: var(--bg-primary, #18191c) !important;
 }
 
 #app,
@@ -8007,17 +8006,23 @@ body {
 .sidebar,
 .chat-workspace {
   height: 100% !important;
-  height: 100dvh !important;
-  max-height: 100dvh !important;
+  max-height: none !important;
 }
 
 .sidebar {
   position: relative !important;
   overflow: hidden !important;
   padding-bottom: 0 !important;
+  background: var(--bg-primary, #18191c) !important;
 }
 
-/* Native Edge-to-Edge top bar safe-area clearance (beats all lower chat-header / mobileUx rules) */
+/* Remove black overlay so chats & background extend seamlessly behind pill and Android nav buttons */
+.sidebar::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Native Edge-to-Edge top bar safe-area clearance */
 html body .app-container .sidebar > header.sidebar-header,
 html body .app-container header.sidebar-header,
 html body .app-container .chat-workspace header.chat-header,
@@ -8029,7 +8034,7 @@ html body .app-container header.chat-header {
   box-sizing: border-box !important;
 }
 
-/* Media viewer, photo cropper & video editor top/bottom safe-area clearance */
+/* Media viewer, photo cropper & video editor safe-area clearance */
 html body .tc-tgve-topbar,
 html body .tc-mv-topbar,
 html body .tc-crop-topbar {
@@ -8048,26 +8053,13 @@ html body .app-container .composer-bar {
   box-sizing: border-box !important;
 }
 
-/* Soft bottom fade behind floating pill & Android nav buttons */
-.sidebar::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(var(--tc-safe-bottom) + 92px);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 40%, rgba(0, 0, 0, 0));
-  pointer-events: none;
-  z-index: 50;
-}
-
 /* Solid Telegram-style floating pill sitting snug right above Android nav bar */
 html body .sidebar > nav#bottom-nav.bottom-nav,
 html body #bottom-nav.bottom-nav {
   position: absolute !important;
   left: 10px !important;
   right: 10px !important;
-  bottom: calc(var(--tc-safe-bottom) + 8px) !important;
+  bottom: calc(var(--tc-safe-bottom) + 4px) !important;
   height: 62px !important;
   padding: 4px 6px !important;
   border-radius: 32px !important;
@@ -8077,7 +8069,7 @@ html body #bottom-nav.bottom-nav {
   -webkit-backdrop-filter: none !important;
   opacity: 1 !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
   z-index: 60 !important;
 }
 
@@ -8092,26 +8084,27 @@ html body #bottom-nav .bottom-nav-item.active {
 }
 
 html body .sidebar .fab-btn {
-  bottom: calc(var(--tc-safe-bottom) + 84px) !important;
+  bottom: calc(var(--tc-safe-bottom) + 80px) !important;
   right: 16px !important;
   z-index: 55 !important;
 }
 
 html body .sidebar .fab-menu {
-  bottom: calc(var(--tc-safe-bottom) + 150px) !important;
+  bottom: calc(var(--tc-safe-bottom) + 146px) !important;
   z-index: 56 !important;
 }
 
-/* Full-height chat list scrolling behind pill & nav bar */
+/* Full-height chat list scrolling seamlessly behind pill & nav buttons */
 html body .sidebar #chat-list,
 html body .sidebar .chat-list {
   flex: 1 1 auto !important;
   min-height: 0 !important;
-  padding-bottom: calc(var(--tc-safe-bottom) + 112px) !important;
+  background: var(--bg-primary, #18191c) !important;
+  padding-bottom: calc(var(--tc-safe-bottom) + 108px) !important;
   box-sizing: border-box !important;
 }
 
-/* Respect .hidden strictly so Settings/Profile NEVER leaks onto Chats tab */
+/* Respect .hidden strictly so Settings/Profile never leaks onto Chats tab */
 html body .sidebar #sidebar-tab-panel.hidden {
   display: none !important;
 }
