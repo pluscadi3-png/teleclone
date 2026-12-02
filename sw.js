@@ -1,48 +1,12 @@
-const SHELL_CACHE = "teleclone-shell-v65";
+const SHELL_CACHE = "teleclone-shell-v66";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
 const MAX_MEDIA_CACHE_ITEMS = 180;
 const PRECACHE_URLS = [
   "/",
-  "/css/variables.css?v=65",
-  "/css/layout.css?v=65",
-  "/css/chat.css?v=65",
-  "/css/modals.css?v=65",
-  "/css/settings.css?v=65",
-  "/css/auth.css?v=65",
-  "/css/bottomNav.css?v=65",
-  "/css/uiFixes.css?v=65",
-  "/logo.png",
-  "/js/store.js?v=65",
-  "/js/main.js?v=65",
-  "/js/botEngine.js?v=65",
-  "/js/chat.js?v=65",
-  "/js/social.js?v=65",
-  "/js/settings.js?v=65",
-  "/js/liveBridge.js?v=65",
-  "/js/bottomNav.js?v=65",
-  "/js/peerProfile.js?v=65",
-  "/js/uiFixes.js?v=65",
-  "/js/voiceAndProfile.js?v=65",
-  "/js/offlineMode.js?v=65",
-  "/js/cameraCapture.js?v=65",
-  "/js/chatEnhancements.js?v=65",
-  "/js/proSettings.js?v=65",
-  "/js/proProfile.js?v=65",
-  "/js/smoothRenderFix.js?v=65",
-  "/js/optimisticSend.js?v=65",
-  "/js/googleAuth.js?v=65",
-  "/js/voiceCall.js?v=65",
-  "/js/pushNotifications.js?v=65",
-  "/js/mobileUxFix.js?v=65",
-  "/js/perfSmooth.js?v=65",
-  "/js/translator.js?v=65",
-  "/js/accountSwitchSmooth.js?v=65",
-  "/js/voiceChanger.js?v=65",
-  "/js/chatActions.js?v=65",
-  "/js/channelPro.js?v=65",
-  "/js/photoCropper.js?v=65",
-  "/js/protectedMedia.js?v=65"
+  "/css/bundle.css?v=66",
+  "/js/bundle.js?v=66",
+  "/logo.png"
 ];
 
 self.addEventListener("install", (event) => {

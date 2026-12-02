@@ -368,26 +368,225 @@ def _ensure_perf_indexes(conn):
     _PERF_INDEXES_READY = True
 
 
-_PERF_INDEXES_DONE = False
+def serialize_chats_bulk(conn, user_id: int) -> list:
+    """Loads all visible chats for user_id in 4 constant SQL queries (eliminates N+1)."""
+    chat_rows = conn.execute(
+        """
+        SELECT c.*,
+               cm.role AS _my_role,
+               cm.pinned AS _my_pinned,
+               cm.muted AS _my_muted,
+               cm.archived AS _my_archived,
+               cm.unread_count AS _my_unread_count
+        FROM chat_members cm
+        JOIN chats c ON c.id = cm.chat_id
+        WHERE cm.user_id = ? AND COALESCE(cm.hidden, 0) = 0
+        """,
+        (user_id,),
+    ).fetchall()
+    if not chat_rows:
+        return []
+
+    chat_ids = [r["id"] for r in chat_rows]
+
+    # Query 2: All members for all chats (chunked for SQLite parameter limit)
+    members_by_chat = {}
+    for i in range(0, len(chat_ids), 400):
+        chunk = chat_ids[i : i + 400]
+        ph = ",".join("?" * len(chunk))
+        m_rows = conn.execute(
+            f"""
+            SELECT cm.chat_id AS _cm_chat_id, cm.role AS _cm_role, u.*
+            FROM chat_members cm
+            JOIN users u ON u.id = cm.user_id
+            WHERE cm.chat_id IN ({ph})
+            """,
+            chunk,
+        ).fetchall()
+        for mr in m_rows:
+            members_by_chat.setdefault(mr["_cm_chat_id"], []).append(mr)
+
+    # Query 3: All block relations involving current user
+    blocked_by_me_set = set()
+    blocked_me_set = set()
+    for br in conn.execute(
+        "SELECT blocker_id, blocked_id FROM blocked_users WHERE blocker_id = ? OR blocked_id = ?",
+        (user_id, user_id),
+    ).fetchall():
+        if br["blocker_id"] == user_id:
+            blocked_by_me_set.add(br["blocked_id"])
+        if br["blocked_id"] == user_id:
+            blocked_me_set.add(br["blocker_id"])
+
+    # Query 4: Latest visible message per chat
+    last_msg_by_chat = {}
+    for lm in conn.execute(
+        """
+        SELECT m.*, u.name AS sender_name
+        FROM messages m
+        JOIN users u ON u.id = m.sender_id
+        JOIN (
+            SELECT m2.chat_id, MAX(m2.id) AS max_id
+            FROM messages m2
+            JOIN chat_members cm2 ON cm2.chat_id = m2.chat_id AND cm2.user_id = ?
+            WHERE COALESCE(cm2.hidden, 0) = 0
+              AND m2.id > COALESCE(cm2.cleared_before_id, 0)
+            GROUP BY m2.chat_id
+        ) latest ON latest.max_id = m.id
+        """,
+        (user_id,),
+    ).fetchall():
+        last_msg_by_chat[lm["chat_id"]] = lm
+
+    chats = []
+    for chat in chat_rows:
+        cid = chat["id"]
+        chat_keys = chat.keys()
+        chat_type = chat["type"]
+        name = chat["title"] or "Chat"
+        username = ("@" + chat["username"].lstrip("@")) if chat["username"] else ""
+        avatar_color = chat["avatar_color"]
+        avatar_url = ""
+        description = chat["description"] or ""
+        is_bot = False
+        verified = False
+        online = False
+        status_text = ""
+        bot_commands = []
+        bot_token = None
+        peer_user_id = None
+        members_list = []
+        blocked_by_me = False
+        blocked_me = False
+
+        c_members = members_by_chat.get(cid, [])
+
+        if chat_type == "saved":
+            name = "Saved Messages"
+            username = "@saved"
+            status_text = "Personal cloud storage"
+        elif chat_type in ("personal", "bot", "secret"):
+            peer = next((m for m in c_members if m["id"] != user_id), None)
+            if peer:
+                p_keys = peer.keys()
+                peer_user_id = peer["id"]
+                name = f"\U0001F512 {peer['name']}" if chat_type == "secret" else peer["name"]
+                username = "@" + peer["username"].lstrip("@")
+                avatar_color = peer["avatar_color"]
+                avatar_url = peer["avatar_url"] if "avatar_url" in p_keys and peer["avatar_url"] else ""
+                description = peer["bio"] or ""
+                is_bot = bool(peer["is_bot"])
+                verified = bool(peer["verified"])
+                online = ws_manager.is_online(peer["id"])
+                if is_bot:
+                    status_text = "bot"
+                    bot_commands = safe_json(peer["bot_commands_json"], [])
+                    if peer["bot_owner_id"] == user_id:
+                        bot_token = peer["bot_token"]
+                else:
+                    blocked_by_me = peer["id"] in blocked_by_me_set
+                    blocked_me = peer["id"] in blocked_me_set
+                    if blocked_by_me:
+                        online = False
+                        status_text = "blocked"
+                    elif blocked_me:
+                        online = False
+                        status_text = "last seen a long time ago"
+                    else:
+                        status_text = "online" if online else "last seen recently"
+        else:
+            avatar_url = chat["avatar_url"] if "avatar_url" in chat_keys and chat["avatar_url"] else ""
+            online_count = sum(1 for r in c_members if ws_manager.is_online(r["id"]))
+            if chat_type == "group":
+                status_text = f"{len(c_members)} members, {online_count} online"
+            else:
+                status_text = f"{len(c_members)} subscriber{'s' if len(c_members) != 1 else ''}"
+
+            members_list = [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "username": "@" + r["username"].lstrip("@"),
+                    "initials": make_initials(r["name"]),
+                    "color": r["avatar_color"],
+                    "role": (r["_cm_role"] or "member").capitalize(),
+                    "isBot": bool(r["is_bot"]),
+                    "avatarUrl": (r["avatar_url"] if "avatar_url" in r.keys() and r["avatar_url"] else ""),
+                }
+                for r in c_members
+            ]
+
+        last_msg = last_msg_by_chat.get(cid)
+        if last_msg:
+            att = safe_json(last_msg["attachment_json"], None)
+            poll = safe_json(last_msg["poll_json"], None)
+            preview = (
+                last_msg["text"]
+                or (f"\U0001F4CE {att.get('label') or att.get('name', 'Media')}" if att else "")
+                or (f"\U0001F4CA Poll: {poll.get('question', '')}" if poll else "Message")
+            )
+            last_text = preview.replace("\n", " ")[:70]
+            last_sender = "You" if last_msg["sender_id"] == user_id else (last_msg["sender_name"] if chat_type == "group" else "")
+            last_time = fmt_time(last_msg["created_at"])
+            last_ts = last_msg["created_at"] * 1000
+        else:
+            last_text = "No messages yet"
+            last_sender = ""
+            last_time = fmt_time(chat["created_at"])
+            last_ts = chat["created_at"] * 1000
+
+        initials = (
+            "\U0001F516"
+            if chat_type == "saved"
+            else ("\U0001F916" if username.lower() == "@botfather" else make_initials(name.replace("\U0001F512 ", "")))
+        )
+
+        chats.append(
+            {
+                "id": cid,
+                "type": chat_type,
+                "isSecret": chat_type == "secret",
+                "name": name,
+                "username": username,
+                "initials": initials,
+                "avatarColor": avatar_color,
+                "avatarUrl": avatar_url,
+                "description": description,
+                "verified": verified,
+                "isBot": is_bot,
+                "peerUserId": peer_user_id,
+                "botToken": bot_token,
+                "botCommands": bot_commands,
+                "online": online,
+                "statusText": status_text,
+                "pinned": bool(chat["_my_pinned"]),
+                "muted": bool(chat["_my_muted"]),
+                "archived": bool(chat["_my_archived"]),
+                "unreadCount": chat["_my_unread_count"],
+                "pinnedMessageId": chat["pinned_message_id"],
+                "lastMessage": last_text,
+                "lastSender": last_sender,
+                "lastTime": last_time,
+                "lastTimestamp": last_ts,
+                "members": members_list,
+                "blockedByMe": blocked_by_me,
+                "blockedMe": blocked_me,
+                "myRole": chat["_my_role"] if chat["_my_role"] else "member",
+                "commentsEnabled": bool(chat["comments_enabled"]) if ("comments_enabled" in chat_keys and chat["comments_enabled"] is not None) else True,
+                "signMessages": bool(chat["sign_messages"]) if ("sign_messages" in chat_keys and chat["sign_messages"] is not None) else False,
+            }
+        )
+
+    chats.sort(key=lambda c: (not c["pinned"], -c["lastTimestamp"]))
+    return chats
 
 
 @router.get("/chats")
 def list_chats(user: dict = Depends(get_current_user)):
-    global _PERF_INDEXES_DONE
     conn = get_conn()
     try:
-        if not _PERF_INDEXES_DONE:
-            _ensure_perf_indexes(conn)
-            _PERF_INDEXES_DONE = True
-        rows = conn.execute(
-            "SELECT chat_id FROM chat_members WHERE user_id = ? AND COALESCE(hidden, 0) = 0", (user["id"],)
-        ).fetchall()
-        chats = []
-        for r in rows:
-            item = serialize_chat_for_user(conn, r["chat_id"], user["id"])
-            if item:
-                chats.append(item)
-        chats.sort(key=lambda c: (not c["pinned"], -c["lastTimestamp"]))
+        _ensure_perf_indexes(conn)
+        chats = serialize_chats_bulk(conn, user["id"])
         return {"ok": True, "chats": chats}
     finally:
         conn.close()
