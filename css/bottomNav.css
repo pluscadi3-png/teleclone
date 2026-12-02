@@ -382,3 +382,111 @@
   align-items: center;
   gap: 10px;
 }
+
+/* === Telegram Floating Pill Bottom Nav (v70) === */
+.sidebar {
+  position: relative;
+}
+.sidebar #chat-list,
+.sidebar .chat-list {
+  padding-bottom: 92px !important;
+}
+.sidebar-tab-panel {
+  padding-bottom: 92px !important;
+}
+.sidebar .fab-btn {
+  bottom: 94px !important;
+  right: 16px !important;
+}
+.sidebar .fab-menu {
+  bottom: 158px !important;
+}
+.bottom-nav {
+  position: absolute !important;
+  left: 14px;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  height: 64px !important;
+  padding: 5px 6px !important;
+  border-radius: 34px !important;
+  background: rgba(25, 29, 26, 0.96) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48) !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  z-index: 45;
+}
+.bottom-nav-item {
+  flex: 1;
+  height: 54px;
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 6px !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.bottom-nav-item.active {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #8bc34a !important;
+}
+.bottom-nav-item.active svg {
+  color: #8bc34a;
+}
+.bottom-nav-icon-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+}
+.bottom-nav-icon-wrap svg {
+  width: 24px;
+  height: 24px;
+}
+.bottom-nav-badge {
+  position: absolute;
+  top: -4px;
+  right: -10px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background-color: #7cb342 !important;
+  color: #ffffff !important;
+  font-size: 11px;
+  font-weight: 700;
+  border: 2px solid #191d1a;
+  box-shadow: none !important;
+}
+.bottom-nav-profile-av {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+}
+.bottom-nav-item.active .bottom-nav-profile-av {
+  border-color: #8bc34a;
+  box-shadow: 0 0 0 1.5px rgba(139, 195, 74, 0.35);
+}
+.bottom-nav-profile-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

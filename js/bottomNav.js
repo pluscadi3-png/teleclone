@@ -76,44 +76,78 @@
     nav.id = "bottom-nav";
     nav.className = "bottom-nav";
     nav.innerHTML = `
-      <button type="button" class="bottom-nav-item" data-btab="contacts">
-        <span class="bottom-nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-          </svg>
-        </span>
-        <span>Contacts</span>
-      </button>
-
-      <button type="button" class="bottom-nav-item" data-btab="profile">
-        <span class="bottom-nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 3.5a3.2 3.2 0 1 1-3.2 3.2A3.2 3.2 0 0 1 12 5.5zm0 14a7.3 7.3 0 0 1-5.6-2.6c.05-1.85 3.74-2.85 5.6-2.85s5.55 1 5.6 2.85A7.3 7.3 0 0 1 12 19.5z"/>
-          </svg>
-        </span>
-        <span>Profile</span>
-      </button>
-
       <button type="button" class="bottom-nav-item active" data-btab="chats">
         <span class="bottom-nav-icon-wrap">
           <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>
+            <path d="M20 2H4a2 2 0 0 0-2 2v17.2a.8.8 0 0 0 1.3.62L6.6 19H20a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>
           </svg>
           <span id="bottom-chats-badge" class="bottom-nav-badge hidden">0</span>
         </span>
         <span>Chats</span>
       </button>
 
+      <button type="button" class="bottom-nav-item" data-btab="contacts">
+        <span class="bottom-nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.2"/>
+            <circle cx="12" cy="9.2" r="3"/>
+            <path d="M6.8 18.2a6.4 6.4 0 0 1 10.4 0"/>
+          </svg>
+        </span>
+        <span>Contacts</span>
+      </button>
+
       <button type="button" class="bottom-nav-item" data-btab="settings">
         <span class="bottom-nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19.14 12.94a7.9 7.9 0 0 0 .06-.94 7.9 7.9 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7.28 7.28 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.9 7.9 0 0 0-.06.94 7.9 7.9 0 0 0 .06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96a7.28 7.28 0 0 0 1.62.94l.36 2.54a.48.48 0 0 0 .48.41h3.84a.48.48 0 0 0 .48-.41l.36-2.54a7.28 7.28 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
         </span>
         <span>Settings</span>
       </button>
+
+      <button type="button" class="bottom-nav-item" data-btab="profile">
+        <span class="bottom-nav-icon-wrap">
+          <span id="bottom-profile-av" class="bottom-nav-profile-av">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 3.5a3.2 3.2 0 1 1-3.2 3.2A3.2 3.2 0 0 1 12 5.5zm0 14a7.3 7.3 0 0 1-5.6-2.6c.05-1.85 3.74-2.85 5.6-2.85s5.55 1 5.6 2.85A7.3 7.3 0 0 1 12 19.5z"/>
+            </svg>
+          </span>
+        </span>
+        <span>Profile</span>
+      </button>
     `;
     sidebar.appendChild(nav);
+
+    function syncBottomProfileAv() {
+      const avEl = $("bottom-profile-av");
+      if (!avEl) return;
+      let u = cachedProfile;
+      if (!u && window.Store && typeof window.Store.getState === "function") {
+        const st = window.Store.getState();
+        u = (st.accounts || []).find((a) => a.id === st.activeAccountId) || null;
+      }
+      if (!u) return;
+      const url = u.avatarUrl || "";
+      const init = u.initials || (u.name ? u.name.trim()[0].toUpperCase() : "U");
+      const col = u.avatarColor || u.color || "var(--accent-color)";
+      if (url) {
+        if (avEl.dataset.avUrl !== url) {
+          avEl.dataset.avUrl = url;
+          avEl.style.background = "transparent";
+          avEl.innerHTML = `<img src="${esc(url)}" alt="Me" />`;
+        }
+      } else {
+        avEl.dataset.avUrl = "";
+        avEl.style.background = col;
+        avEl.textContent = init;
+      }
+    }
+    window.__tcSyncBottomProfileAv = syncBottomProfileAv;
+    syncBottomProfileAv();
+    setTimeout(syncBottomProfileAv, 800);
+    setTimeout(syncBottomProfileAv, 2400);
 
     nav.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-btab]");
@@ -204,6 +238,7 @@
     acc.initials = user.initials;
     acc.color = user.avatarColor || acc.color;
     acc.avatarUrl = user.avatarUrl || "";
+    if (typeof window.__tcSyncBottomProfileAv === "function") window.__tcSyncBottomProfileAv();
     if (window.App) window.App.renderAll();
   }
 

@@ -1430,14 +1430,22 @@ async def run_expiry_watcher():
 
                 # Local upload file bhi disk se saaf karein
                 att = safe_json(r["attachment_json"], None)
-                if att and isinstance(att.get("src"), str) and att["src"].startswith("/uploads/"):
-                    fname = Path(att["src"]).name
-                    fpath = UPLOAD_DIR / fname
-                    if fpath.exists():
-                        try:
-                            fpath.unlink()
-                        except Exception:
-                            pass
+                _srcs = []
+                if isinstance(att, dict):
+                    if isinstance(att.get("src"), str):
+                        _srcs.append(att["src"])
+                    if att.get("type") == "album" and isinstance(att.get("items"), list):
+                        for _it in att["items"]:
+                            if isinstance(_it, dict) and isinstance(_it.get("src"), str):
+                                _srcs.append(_it["src"])
+                for _s in _srcs:
+                    if _s.startswith("/uploads/"):
+                        fpath = UPLOAD_DIR / Path(_s).name
+                        if fpath.exists():
+                            try:
+                                fpath.unlink()
+                            except Exception:
+                                pass
 
                 await ws_manager.broadcast_to_chat(
                     cid, {"type": "message_deleted", "chatId": cid, "msgId": mid}

@@ -818,19 +818,83 @@
     if (sendNow) sendStagedFileNow();
   };
 
+  let stagedAlbumFiles = [];
+
+  function isMediaForAlbum(file) {
+    if (!file) return false;
+    const t = String(file.type || "").toLowerCase();
+    const n = String(file.name || "").toLowerCase();
+    return t.startsWith("image/") || t.startsWith("video/") || /\.(jpg|jpeg|png|webp|gif|mp4|mov|m4v|webm|mkv|3gp)$/i.test(n);
+  }
+
+  function stageSelectedAlbum(files) {
+    if (stagedPreviewUrl) {
+      try { URL.revokeObjectURL(stagedPreviewUrl); } catch (_) {}
+      stagedPreviewUrl = "";
+    }
+    stagedAlbumFiles = Array.from(files).slice(0, 10);
+    stagedFile = stagedAlbumFiles[0] || null;
+    stagedFileBytesPromise = null;
+    selectedTtlSec = 0;
+
+    const bar = ensureStagedPreviewBar();
+    const thumb = $("staged-file-thumb");
+    const nameEl = $("staged-file-name");
+    const cropBtnEl = $("staged-file-crop");
+    if (bar && thumb && nameEl) {
+      const vids = stagedAlbumFiles.filter((f) => (f.type || "").startsWith("video/")).length;
+      const imgs = stagedAlbumFiles.length - vids;
+      const parts = [];
+      if (vids) parts.push(vids + " video" + (vids > 1 ? "s" : ""));
+      if (imgs) parts.push(imgs + " photo" + (imgs > 1 ? "s" : ""));
+      nameEl.textContent = "Album: " + (parts.join(", ") || stagedAlbumFiles.length + " files");
+      const first = stagedAlbumFiles[0];
+      if (first && (first.type || "").startsWith("image/")) {
+        stagedPreviewUrl = URL.createObjectURL(first);
+        thumb.innerHTML = `<img src="${stagedPreviewUrl}" alt="Album" />`;
+      } else if (first && (first.type || "").startsWith("video/")) {
+        stagedPreviewUrl = URL.createObjectURL(first);
+        thumb.innerHTML = `<video src="${stagedPreviewUrl}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:6px;"></video>`;
+      } else {
+        thumb.textContent = "\u{1F4DA}";
+      }
+      if (cropBtnEl) cropBtnEl.classList.add("hidden");
+      bar.classList.remove("hidden");
+    }
+
+    ensureTimerControl();
+    $("file-timer-wrap")?.classList.remove("hidden");
+    const metaEl = $("staged-file-meta");
+    if (metaEl) {
+      const totalBytes = stagedAlbumFiles.reduce((s, f) => s + (f.size || 0), 0);
+      const mb = totalBytes >= 1024 * 1024 ? (totalBytes / (1024 * 1024)).toFixed(1) + " MB" : Math.max(1, Math.round(totalBytes / 1024)) + " KB";
+      metaEl.textContent = `${stagedAlbumFiles.length} items \u2022 ${mb} \u2022 Grouped grid`;
+    }
+    $("msg-input")?.focus();
+  }
+
   function getDedicatedFileInput() {
     let inp = $("plus-dedicated-file-input");
     if (!inp) {
       inp = document.createElement("input");
       inp.id = "plus-dedicated-file-input";
       inp.type = "file";
+      inp.multiple = true;
       inp.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;";
       document.body.appendChild(inp);
 
       inp.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0] || null;
+        const pickedList = Array.from(e.target.files || []);
         inp.value = "";
-        if (!file) return;
+        if (!pickedList.length) return;
+        if (pickedList.length > 1) {
+          const mediaOnly = pickedList.filter(isMediaForAlbum).slice(0, 10);
+          if (mediaOnly.length > 1) {
+            stageSelectedAlbum(mediaOnly);
+            return;
+          }
+        }
+        const file = pickedList[0];
         if (window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)) {
           const msgInp = $("msg-input");
           const res = await window.TCPhotoCropper.open(file, {
@@ -871,7 +935,7 @@
   }
 
   function clearStagedFile() {
-    stagedFile = null; stagedFileBytesPromise = null;
+    stagedFile = null; stagedAlbumFiles = []; stagedFileBytesPromise = null;
     selectedTtlSec = 0;
     if (stagedPreviewUrl) {
       URL.revokeObjectURL(stagedPreviewUrl);
@@ -920,6 +984,7 @@
 
   function stageSelectedFile(file) {
     if (stagedPreviewUrl) URL.revokeObjectURL(stagedPreviewUrl);
+    stagedAlbumFiles = [];
     stagedFile = file;
     stagedFileBytesPromise = file.arrayBuffer().then((buf) => {
       try {
@@ -1070,9 +1135,78 @@
 
  // ✅ YAHAN NAYA sendStagedFileNow() PASTE HOGA
   async function sendStagedFileNow() {
-    if (!stagedFile || isSendingStagedFile) return;
+    if ((!stagedFile && !stagedAlbumFiles.length) || isSendingStagedFile) return;
     const activeChatId = window.Store?.getState()?.activeChatId;
     if (!activeChatId) return toast("Please open a chat first");
+
+    // Multi-file Telegram Album Upload (2 to 10 photos/videos in one grouped bubble)
+    if (stagedAlbumFiles.length > 1) {
+      const token = localStorage.getItem(JWT_KEY) || "";
+      const filesToSend = stagedAlbumFiles.slice(0, 10);
+      const ttl = selectedTtlSec > 0 ? selectedTtlSec : null;
+      const msgInput = $("msg-input");
+      const caption = (msgInput?.value || "").trim();
+
+      isSendingStagedFile = true;
+      toast(`Uploading album (${filesToSend.length} items)...`);
+      try {
+        const uploadedItems = [];
+        for (let i = 0; i < filesToSend.length; i++) {
+          const f = filesToSend[i];
+          const bytes = await f.arrayBuffer();
+          const upRes = await fetch("/api/upload", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "X-Filename": encodeURIComponent(f.name || ("media_" + i + ".bin")),
+              "X-File-Type": f.type || "application/octet-stream",
+              ...(token ? { Authorization: `Bearer ${token}` } : {})
+            },
+            body: bytes
+          });
+          const upData = await upRes.json().catch(() => ({}));
+          if (!upRes.ok || !upData.attachment) throw new Error(upData.detail || "Album upload failed");
+          uploadedItems.push(upData.attachment);
+        }
+
+        const vidCount = uploadedItems.filter((a) => a.type === "video").length;
+        const label = vidCount === uploadedItems.length
+          ? `${uploadedItems.length} videos`
+          : vidCount === 0
+          ? `${uploadedItems.length} photos`
+          : `${uploadedItems.length} media`;
+
+        const msgRes = await fetch(`/api/chats/${activeChatId}/messages`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            text: caption,
+            attachment: {
+              type: "album",
+              label,
+              name: label,
+              items: uploadedItems
+            },
+            ttlSeconds: ttl
+          })
+        });
+        const msgData = await msgRes.json().catch(() => ({}));
+        if (!msgRes.ok) throw new Error(msgData.detail || "Album send failed");
+
+        if (msgInput) msgInput.value = "";
+        clearStagedFile();
+        if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
+        toast("Album sent!");
+      } catch (err) {
+        toast(err.message || "Album upload failed");
+      } finally {
+        isSendingStagedFile = false;
+      }
+      return;
+    }
 
     const token = localStorage.getItem(JWT_KEY) || "";
     const fileToUpload = stagedFile;

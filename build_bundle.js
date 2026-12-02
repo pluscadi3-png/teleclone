@@ -45,6 +45,7 @@ const JS_FILES = [
   "js/channelPro.js",
   "js/photoCropper.js",
   "js/videoEditor.js",
+  "js/downloadManager.js",
   "js/protectedMedia.js"
 ];
 

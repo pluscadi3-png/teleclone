@@ -2529,6 +2529,62 @@ function renderAttachmentHtml(att, msg) {
       /\.(mp4|mov|m4v|mkv|3gp|avi)(\?.*)?$/i.test(srcStr) ||
       /\.(mp4|mov|m4v|mkv|3gp|avi)$/i.test(nameStr);
 
+    if (att.type === "album" && Array.isArray(att.items) && att.items.length > 0) {
+      const items = att.items.slice(0, 10);
+      const count = items.length;
+      const rowLayouts = {
+        1: [1],
+        2: [2],
+        3: [1, 2],
+        4: [2, 2],
+        5: [2, 3],
+        6: [3, 3],
+        7: [2, 3, 2],
+        8: [2, 3, 3],
+        9: [3, 3, 3],
+        10: [3, 4, 3]
+      };
+      const pattern = rowLayouts[count] || [3, 3, 4];
+      let ptr = 0;
+      const rowsHtml = pattern
+        .map((cols) => {
+          const slice = items.slice(ptr, ptr + cols);
+          ptr += cols;
+          const tilesHtml = slice
+            .map((it, idxOffset) => {
+              const globalIdx = ptr - slice.length + idxOffset;
+              const itSrc = String(it.src || "");
+              const itName = String(it.name || (it.type === "video" ? "video.mp4" : "photo.jpg"));
+              const itIsVid =
+                it.type === "video" ||
+                /\.(mp4|mov|m4v|mkv|3gp|avi|webm)(\?.*)?$/i.test(itSrc) ||
+                /\.(mp4|mov|m4v|mkv|3gp|avi|webm)$/i.test(itName);
+              if (itIsVid) {
+                return `
+                  <div class="tc-album-tile msg-media-wrap msg-video-wrap" data-media-type="video" data-media-src="${escapeHtml(itSrc)}" data-media-name="${escapeHtml(itName)}" data-album-idx="${globalIdx}">
+                    <video src="${escapeHtml(itSrc)}#t=0.1" class="msg-media-video tc-album-vid" preload="none" data-tc-lazy-vid="1" playsinline webkit-playsinline muted controlsList="nodownload"></video>
+                    <div class="msg-video-play-badge tc-album-play" aria-label="Play video">&#9654;</div>
+                    <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download video" aria-label="Download video">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
+                    </button>
+                    <button type="button" class="tc-album-more-btn" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download" aria-label="More">&#8942;</button>
+                  </div>
+                `;
+              }
+              return `
+                <div class="tc-album-tile msg-media-wrap" data-media-type="photo" data-media-src="${escapeHtml(itSrc)}" data-media-name="${escapeHtml(itName)}" data-album-idx="${globalIdx}">
+                  <img src="${escapeHtml(itSrc)}" alt="${escapeHtml(itName)}" class="msg-media-img tc-album-img" loading="lazy" decoding="async" draggable="false" />
+                  <button type="button" class="tc-album-more-btn" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download" aria-label="More">&#8942;</button>
+                </div>
+              `;
+            })
+            .join("");
+          return `<div class="tc-album-row tc-album-cols-${cols}">${tilesHtml}</div>`;
+        })
+        .join("");
+      return `<div class="tc-album-grid ${isUploading ? "is-uploading" : ""}">${rowsHtml}</div>`;
+    }
+
     if (att.type === "photo" && att.src) {
       return `
         <div class="msg-media-wrap ${isUploading ? "is-uploading" : ""} ${isTimed ? "is-timed-protected" : ""}" data-media-type="photo" data-media-src="${escapeHtml(att.src)}" data-media-name="${escapeHtml(att.name || "photo.jpg")}" ${timedAttrs}>
@@ -2552,7 +2608,7 @@ function renderAttachmentHtml(att, msg) {
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
               : isTimed
               ? `<div class="tc-blur-shield"><div class="tc-blur-sparkles"></div><span class="tc-blur-kind">VIDEO</span><div class="tc-blur-center"><div class="tc-blur-orb"><svg class="tc-blur-ring" viewBox="0 0 60 60" aria-hidden="true"><circle class="tc-blur-ring-bg" cx="30" cy="30" r="27"/><circle class="tc-blur-ring-fg" cx="30" cy="30" r="27"/></svg><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><polygon points="9 7 19 12 9 17 9 7"/></svg></div><span class="tc-blur-sub">${timedLabel}</span></div></div>`
-              : '<div class="msg-video-play-badge" aria-label="Play video">▶</div>'
+              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" title="Download video" aria-label="Download video"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg></button>`
           }
         </div>
       `;
@@ -7455,44 +7511,78 @@ function renderAttachmentHtml(att, msg) {
     nav.id = "bottom-nav";
     nav.className = "bottom-nav";
     nav.innerHTML = `
-      <button type="button" class="bottom-nav-item" data-btab="contacts">
-        <span class="bottom-nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-          </svg>
-        </span>
-        <span>Contacts</span>
-      </button>
-
-      <button type="button" class="bottom-nav-item" data-btab="profile">
-        <span class="bottom-nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 3.5a3.2 3.2 0 1 1-3.2 3.2A3.2 3.2 0 0 1 12 5.5zm0 14a7.3 7.3 0 0 1-5.6-2.6c.05-1.85 3.74-2.85 5.6-2.85s5.55 1 5.6 2.85A7.3 7.3 0 0 1 12 19.5z"/>
-          </svg>
-        </span>
-        <span>Profile</span>
-      </button>
-
       <button type="button" class="bottom-nav-item active" data-btab="chats">
         <span class="bottom-nav-icon-wrap">
           <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>
+            <path d="M20 2H4a2 2 0 0 0-2 2v17.2a.8.8 0 0 0 1.3.62L6.6 19H20a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>
           </svg>
           <span id="bottom-chats-badge" class="bottom-nav-badge hidden">0</span>
         </span>
         <span>Chats</span>
       </button>
 
+      <button type="button" class="bottom-nav-item" data-btab="contacts">
+        <span class="bottom-nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.2"/>
+            <circle cx="12" cy="9.2" r="3"/>
+            <path d="M6.8 18.2a6.4 6.4 0 0 1 10.4 0"/>
+          </svg>
+        </span>
+        <span>Contacts</span>
+      </button>
+
       <button type="button" class="bottom-nav-item" data-btab="settings">
         <span class="bottom-nav-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19.14 12.94a7.9 7.9 0 0 0 .06-.94 7.9 7.9 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7.28 7.28 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.9 7.9 0 0 0-.06.94 7.9 7.9 0 0 0 .06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96a7.28 7.28 0 0 0 1.62.94l.36 2.54a.48.48 0 0 0 .48.41h3.84a.48.48 0 0 0 .48-.41l.36-2.54a7.28 7.28 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
         </span>
         <span>Settings</span>
       </button>
+
+      <button type="button" class="bottom-nav-item" data-btab="profile">
+        <span class="bottom-nav-icon-wrap">
+          <span id="bottom-profile-av" class="bottom-nav-profile-av">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 3.5a3.2 3.2 0 1 1-3.2 3.2A3.2 3.2 0 0 1 12 5.5zm0 14a7.3 7.3 0 0 1-5.6-2.6c.05-1.85 3.74-2.85 5.6-2.85s5.55 1 5.6 2.85A7.3 7.3 0 0 1 12 19.5z"/>
+            </svg>
+          </span>
+        </span>
+        <span>Profile</span>
+      </button>
     `;
     sidebar.appendChild(nav);
+
+    function syncBottomProfileAv() {
+      const avEl = $("bottom-profile-av");
+      if (!avEl) return;
+      let u = cachedProfile;
+      if (!u && window.Store && typeof window.Store.getState === "function") {
+        const st = window.Store.getState();
+        u = (st.accounts || []).find((a) => a.id === st.activeAccountId) || null;
+      }
+      if (!u) return;
+      const url = u.avatarUrl || "";
+      const init = u.initials || (u.name ? u.name.trim()[0].toUpperCase() : "U");
+      const col = u.avatarColor || u.color || "var(--accent-color)";
+      if (url) {
+        if (avEl.dataset.avUrl !== url) {
+          avEl.dataset.avUrl = url;
+          avEl.style.background = "transparent";
+          avEl.innerHTML = `<img src="${esc(url)}" alt="Me" />`;
+        }
+      } else {
+        avEl.dataset.avUrl = "";
+        avEl.style.background = col;
+        avEl.textContent = init;
+      }
+    }
+    window.__tcSyncBottomProfileAv = syncBottomProfileAv;
+    syncBottomProfileAv();
+    setTimeout(syncBottomProfileAv, 800);
+    setTimeout(syncBottomProfileAv, 2400);
 
     nav.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-btab]");
@@ -7583,6 +7673,7 @@ function renderAttachmentHtml(att, msg) {
     acc.initials = user.initials;
     acc.color = user.avatarColor || acc.color;
     acc.avatarUrl = user.avatarUrl || "";
+    if (typeof window.__tcSyncBottomProfileAv === "function") window.__tcSyncBottomProfileAv();
     if (window.App) window.App.renderAll();
   }
 
@@ -9980,19 +10071,83 @@ function renderAttachmentHtml(att, msg) {
     if (sendNow) sendStagedFileNow();
   };
 
+  let stagedAlbumFiles = [];
+
+  function isMediaForAlbum(file) {
+    if (!file) return false;
+    const t = String(file.type || "").toLowerCase();
+    const n = String(file.name || "").toLowerCase();
+    return t.startsWith("image/") || t.startsWith("video/") || /\.(jpg|jpeg|png|webp|gif|mp4|mov|m4v|webm|mkv|3gp)$/i.test(n);
+  }
+
+  function stageSelectedAlbum(files) {
+    if (stagedPreviewUrl) {
+      try { URL.revokeObjectURL(stagedPreviewUrl); } catch (_) {}
+      stagedPreviewUrl = "";
+    }
+    stagedAlbumFiles = Array.from(files).slice(0, 10);
+    stagedFile = stagedAlbumFiles[0] || null;
+    stagedFileBytesPromise = null;
+    selectedTtlSec = 0;
+
+    const bar = ensureStagedPreviewBar();
+    const thumb = $("staged-file-thumb");
+    const nameEl = $("staged-file-name");
+    const cropBtnEl = $("staged-file-crop");
+    if (bar && thumb && nameEl) {
+      const vids = stagedAlbumFiles.filter((f) => (f.type || "").startsWith("video/")).length;
+      const imgs = stagedAlbumFiles.length - vids;
+      const parts = [];
+      if (vids) parts.push(vids + " video" + (vids > 1 ? "s" : ""));
+      if (imgs) parts.push(imgs + " photo" + (imgs > 1 ? "s" : ""));
+      nameEl.textContent = "Album: " + (parts.join(", ") || stagedAlbumFiles.length + " files");
+      const first = stagedAlbumFiles[0];
+      if (first && (first.type || "").startsWith("image/")) {
+        stagedPreviewUrl = URL.createObjectURL(first);
+        thumb.innerHTML = `<img src="${stagedPreviewUrl}" alt="Album" />`;
+      } else if (first && (first.type || "").startsWith("video/")) {
+        stagedPreviewUrl = URL.createObjectURL(first);
+        thumb.innerHTML = `<video src="${stagedPreviewUrl}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:6px;"></video>`;
+      } else {
+        thumb.textContent = "\u{1F4DA}";
+      }
+      if (cropBtnEl) cropBtnEl.classList.add("hidden");
+      bar.classList.remove("hidden");
+    }
+
+    ensureTimerControl();
+    $("file-timer-wrap")?.classList.remove("hidden");
+    const metaEl = $("staged-file-meta");
+    if (metaEl) {
+      const totalBytes = stagedAlbumFiles.reduce((s, f) => s + (f.size || 0), 0);
+      const mb = totalBytes >= 1024 * 1024 ? (totalBytes / (1024 * 1024)).toFixed(1) + " MB" : Math.max(1, Math.round(totalBytes / 1024)) + " KB";
+      metaEl.textContent = `${stagedAlbumFiles.length} items \u2022 ${mb} \u2022 Grouped grid`;
+    }
+    $("msg-input")?.focus();
+  }
+
   function getDedicatedFileInput() {
     let inp = $("plus-dedicated-file-input");
     if (!inp) {
       inp = document.createElement("input");
       inp.id = "plus-dedicated-file-input";
       inp.type = "file";
+      inp.multiple = true;
       inp.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;";
       document.body.appendChild(inp);
 
       inp.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0] || null;
+        const pickedList = Array.from(e.target.files || []);
         inp.value = "";
-        if (!file) return;
+        if (!pickedList.length) return;
+        if (pickedList.length > 1) {
+          const mediaOnly = pickedList.filter(isMediaForAlbum).slice(0, 10);
+          if (mediaOnly.length > 1) {
+            stageSelectedAlbum(mediaOnly);
+            return;
+          }
+        }
+        const file = pickedList[0];
         if (window.TCPhotoCropper && window.TCPhotoCropper.isCroppableImage(file)) {
           const msgInp = $("msg-input");
           const res = await window.TCPhotoCropper.open(file, {
@@ -10033,7 +10188,7 @@ function renderAttachmentHtml(att, msg) {
   }
 
   function clearStagedFile() {
-    stagedFile = null; stagedFileBytesPromise = null;
+    stagedFile = null; stagedAlbumFiles = []; stagedFileBytesPromise = null;
     selectedTtlSec = 0;
     if (stagedPreviewUrl) {
       URL.revokeObjectURL(stagedPreviewUrl);
@@ -10082,6 +10237,7 @@ function renderAttachmentHtml(att, msg) {
 
   function stageSelectedFile(file) {
     if (stagedPreviewUrl) URL.revokeObjectURL(stagedPreviewUrl);
+    stagedAlbumFiles = [];
     stagedFile = file;
     stagedFileBytesPromise = file.arrayBuffer().then((buf) => {
       try {
@@ -10232,9 +10388,78 @@ function renderAttachmentHtml(att, msg) {
 
  // ✅ YAHAN NAYA sendStagedFileNow() PASTE HOGA
   async function sendStagedFileNow() {
-    if (!stagedFile || isSendingStagedFile) return;
+    if ((!stagedFile && !stagedAlbumFiles.length) || isSendingStagedFile) return;
     const activeChatId = window.Store?.getState()?.activeChatId;
     if (!activeChatId) return toast("Please open a chat first");
+
+    // Multi-file Telegram Album Upload (2 to 10 photos/videos in one grouped bubble)
+    if (stagedAlbumFiles.length > 1) {
+      const token = localStorage.getItem(JWT_KEY) || "";
+      const filesToSend = stagedAlbumFiles.slice(0, 10);
+      const ttl = selectedTtlSec > 0 ? selectedTtlSec : null;
+      const msgInput = $("msg-input");
+      const caption = (msgInput?.value || "").trim();
+
+      isSendingStagedFile = true;
+      toast(`Uploading album (${filesToSend.length} items)...`);
+      try {
+        const uploadedItems = [];
+        for (let i = 0; i < filesToSend.length; i++) {
+          const f = filesToSend[i];
+          const bytes = await f.arrayBuffer();
+          const upRes = await fetch("/api/upload", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "X-Filename": encodeURIComponent(f.name || ("media_" + i + ".bin")),
+              "X-File-Type": f.type || "application/octet-stream",
+              ...(token ? { Authorization: `Bearer ${token}` } : {})
+            },
+            body: bytes
+          });
+          const upData = await upRes.json().catch(() => ({}));
+          if (!upRes.ok || !upData.attachment) throw new Error(upData.detail || "Album upload failed");
+          uploadedItems.push(upData.attachment);
+        }
+
+        const vidCount = uploadedItems.filter((a) => a.type === "video").length;
+        const label = vidCount === uploadedItems.length
+          ? `${uploadedItems.length} videos`
+          : vidCount === 0
+          ? `${uploadedItems.length} photos`
+          : `${uploadedItems.length} media`;
+
+        const msgRes = await fetch(`/api/chats/${activeChatId}/messages`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            text: caption,
+            attachment: {
+              type: "album",
+              label,
+              name: label,
+              items: uploadedItems
+            },
+            ttlSeconds: ttl
+          })
+        });
+        const msgData = await msgRes.json().catch(() => ({}));
+        if (!msgRes.ok) throw new Error(msgData.detail || "Album send failed");
+
+        if (msgInput) msgInput.value = "";
+        clearStagedFile();
+        if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
+        toast("Album sent!");
+      } catch (err) {
+        toast(err.message || "Album upload failed");
+      } finally {
+        isSendingStagedFile = false;
+      }
+      return;
+    }
 
     const token = localStorage.getItem(JWT_KEY) || "";
     const fileToUpload = stagedFile;
@@ -23040,6 +23265,361 @@ function renderAttachmentHtml(att, msg) {
   );
 
   window.TCVideoEditor = { open, isEditableVideo, hasActiveEdit };
+})();
+
+;
+/* === js/downloadManager.js === */
+/* TeleClone Video Download Button & Global Top-Bar Download Manager */
+(function () {
+  "use strict";
+
+  const downloads = new Map();
+  let dlSeq = 0;
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function fmtBytes(b) {
+    const n = Number(b) || 0;
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " KB";
+    return n + " B";
+  }
+
+  function showToast(msg) {
+    if (typeof window.showToast === "function") return window.showToast(msg);
+    const el = document.getElementById("toast");
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+  }
+
+  function triggerBrowserSave(url, filename) {
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "video.mp4";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 250);
+    } catch (_) {}
+  }
+
+  function makeTopButton(id) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = id;
+    btn.className = "icon-btn tc-dl-top-btn hidden";
+    btn.title = "Downloads";
+    btn.setAttribute("aria-label", "Downloads");
+    btn.innerHTML = `
+      <svg class="tc-dl-ring-svg" viewBox="0 0 36 36" width="28" height="28">
+        <circle class="tc-dl-ring-bg" cx="18" cy="18" r="15" />
+        <circle class="tc-dl-ring-fg" cx="18" cy="18" r="15" />
+      </svg>
+      <span class="tc-dl-top-arrow">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><polyline points="7 11 12 16 17 11"/><line x1="6" y1="20" x2="18" y2="20"/></svg>
+      </span>
+      <span class="tc-dl-top-count hidden">0</span>
+    `;
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openDownloadsPanel();
+    });
+    return btn;
+  }
+
+  function ensureTopBarIcons() {
+    const sbHeader = document.querySelector(".sidebar-header");
+    if (sbHeader && !document.getElementById("tc-dl-top-sidebar")) {
+      const sbBtn = makeTopButton("tc-dl-top-sidebar");
+      sbHeader.appendChild(sbBtn);
+    }
+    const chActions = document.querySelector(".chat-header-actions");
+    if (chActions && !document.getElementById("tc-dl-top-chat")) {
+      const chBtn = makeTopButton("tc-dl-top-chat");
+      chActions.insertBefore(chBtn, chActions.firstChild);
+    }
+    updateTopBarUI();
+  }
+
+  function updateTopBarUI() {
+    const list = Array.from(downloads.values());
+    const active = list.filter((d) => d.status === "downloading");
+    const hasAny = list.length > 0;
+
+    let avgPct = 100;
+    if (active.length > 0) {
+      avgPct = Math.round(active.reduce((s, d) => s + (d.progress || 0), 0) / active.length);
+    }
+
+    const circ = 2 * Math.PI * 15;
+    const offset = circ - (Math.max(4, Math.min(100, avgPct)) / 100) * circ;
+
+    ["tc-dl-top-sidebar", "tc-dl-top-chat"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.classList.toggle("hidden", !hasAny);
+      btn.classList.toggle("is-active", active.length > 0);
+      btn.classList.toggle("is-done", hasAny && active.length === 0);
+
+      const fg = btn.querySelector(".tc-dl-ring-fg");
+      if (fg) {
+        fg.style.strokeDasharray = String(circ.toFixed(1));
+        fg.style.strokeDashoffset = String(offset.toFixed(1));
+      }
+      const badge = btn.querySelector(".tc-dl-top-count");
+      if (badge) {
+        badge.textContent = String(active.length > 0 ? active.length : list.length);
+        badge.classList.toggle("hidden", list.length === 0);
+      }
+    });
+
+    document.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((btn) => {
+      const src = btn.dataset.dlSrc;
+      let latest = null;
+      list.forEach((d) => {
+        if (d.src === src) latest = d;
+      });
+      if (!latest) return;
+      btn.classList.toggle("downloading", latest.status === "downloading");
+      btn.classList.toggle("done", latest.status === "done");
+      if (latest.status === "downloading") {
+        btn.innerHTML = `<span class="tc-vid-dl-pct">${latest.progress || 0}%</span>`;
+      } else if (latest.status === "done") {
+        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+      } else {
+        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>`;
+      }
+    });
+
+    renderDownloadsPanelBody();
+  }
+
+  function startDownload(src, name) {
+    if (!src) return;
+    ensureTopBarIcons();
+
+    for (const d of downloads.values()) {
+      if (d.src === src && d.status === "downloading") {
+        showToast("Already downloading (" + (d.progress || 0) + "%)");
+        return d;
+      }
+      if (d.src === src && d.status === "done" && d.blobUrl) {
+        triggerBrowserSave(d.blobUrl, d.name);
+        showToast("Saved " + d.name);
+        return d;
+      }
+    }
+
+    const id = "dl_" + (++dlSeq);
+    const cleanName = name || (src.split("/").pop() || "video.mp4").split("?")[0];
+    const item = {
+      id,
+      src,
+      name: cleanName,
+      progress: 1,
+      loaded: 0,
+      total: 0,
+      status: "downloading",
+      blobUrl: "",
+      xhr: null,
+      ts: Date.now()
+    };
+    downloads.set(id, item);
+    updateTopBarUI();
+    showToast("Downloading " + cleanName + "...");
+
+    const xhr = new XMLHttpRequest();
+    item.xhr = xhr;
+    xhr.open("GET", src, true);
+    xhr.responseType = "blob";
+
+    xhr.onprogress = (ev) => {
+      item.loaded = ev.loaded || 0;
+      item.total = ev.total || 0;
+      if (ev.lengthComputable && ev.total > 0) {
+        item.progress = Math.max(1, Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+      } else {
+        item.progress = Math.min(95, (item.progress || 5) + 4);
+      }
+      updateTopBarUI();
+    };
+
+    xhr.onload = () => {
+      item.xhr = null;
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
+        item.status = "done";
+        item.progress = 100;
+        item.loaded = xhr.response.size || item.loaded;
+        item.total = xhr.response.size || item.total;
+        try {
+          item.blobUrl = URL.createObjectURL(xhr.response);
+        } catch (_) {}
+        updateTopBarUI();
+        triggerBrowserSave(item.blobUrl || src, cleanName);
+        showToast("Downloaded " + cleanName);
+      } else {
+        item.status = "error";
+        updateTopBarUI();
+        showToast("Download failed");
+      }
+    };
+
+    xhr.onerror = () => {
+      item.xhr = null;
+      item.status = "error";
+      updateTopBarUI();
+      showToast("Download failed");
+    };
+
+    xhr.onabort = () => {
+      item.xhr = null;
+      item.status = "cancelled";
+      updateTopBarUI();
+    };
+
+    xhr.send();
+    return item;
+  }
+
+  function renderDownloadsPanelBody() {
+    const body = document.getElementById("tcDlPanelBody");
+    if (!body) return;
+    const list = Array.from(downloads.values()).sort((a, b) => b.ts - a.ts);
+    if (!list.length) {
+      body.innerHTML = '<div class="tc-dl-empty">No downloads yet.</div>';
+      return;
+    }
+    body.innerHTML = list
+      .map((d) => {
+        const sub =
+          d.status === "downloading"
+            ? (d.total ? fmtBytes(d.loaded) + " / " + fmtBytes(d.total) : fmtBytes(d.loaded)) + " (" + d.progress + "%)"
+            : d.status === "done"
+            ? "Completed \u2022 " + fmtBytes(d.total || d.loaded)
+            : d.status === "cancelled"
+            ? "Cancelled"
+            : "Failed";
+        const actionBtn =
+          d.status === "downloading"
+            ? `<button type="button" class="tc-dl-act-btn danger" data-dl-cancel="${d.id}">Cancel</button>`
+            : d.status === "done"
+            ? `<button type="button" class="tc-dl-act-btn" data-dl-save="${d.id}">Save</button>`
+            : `<button type="button" class="tc-dl-act-btn" data-dl-retry="${d.id}">Retry</button>`;
+        return `
+          <div class="tc-dl-row">
+            <div class="tc-dl-row-icon">${d.status === "done" ? "\u2705" : d.status === "downloading" ? "\u2B07\uFE0F" : "\u26A0\uFE0F"}</div>
+            <div class="tc-dl-row-info">
+              <div class="tc-dl-row-name">${esc(d.name)}</div>
+              <div class="tc-dl-row-sub">${esc(sub)}</div>
+              ${d.status === "downloading" ? `<div class="tc-dl-bar"><span style="width:${d.progress}%"></span></div>` : ""}
+            </div>
+            ${actionBtn}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function openDownloadsPanel() {
+    let modal = document.getElementById("tcDlPanelModal");
+    if (modal) {
+      renderDownloadsPanelBody();
+      return;
+    }
+    modal = document.createElement("div");
+    modal.id = "tcDlPanelModal";
+    modal.className = "tc-dl-modal-bg";
+    modal.innerHTML = `
+      <div class="tc-dl-modal-card">
+        <div class="tc-dl-modal-head">
+          <span>Downloads</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="tc-dl-clear-btn" id="tcDlClearBtn">Clear Done</button>
+            <button type="button" class="tc-dl-close-btn" id="tcDlCloseBtn">&times;</button>
+          </div>
+        </div>
+        <div class="tc-dl-modal-body" id="tcDlPanelBody"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal || e.target.closest("#tcDlCloseBtn")) {
+        modal.remove();
+        return;
+      }
+      if (e.target.closest("#tcDlClearBtn")) {
+        for (const [k, v] of downloads.entries()) {
+          if (v.status !== "downloading") {
+            if (v.blobUrl) { try { URL.revokeObjectURL(v.blobUrl); } catch (_) {} }
+            downloads.delete(k);
+          }
+        }
+        updateTopBarUI();
+        return;
+      }
+      const cancelEl = e.target.closest("[data-dl-cancel]");
+      if (cancelEl) {
+        const d = downloads.get(cancelEl.dataset.dlCancel);
+        if (d && d.xhr) d.xhr.abort();
+        return;
+      }
+      const saveEl = e.target.closest("[data-dl-save]");
+      if (saveEl) {
+        const d = downloads.get(saveEl.dataset.dlSave);
+        if (d) triggerBrowserSave(d.blobUrl || d.src, d.name);
+        return;
+      }
+      const retryEl = e.target.closest("[data-dl-retry]");
+      if (retryEl) {
+        const d = downloads.get(retryEl.dataset.dlRetry);
+        if (d) {
+          downloads.delete(d.id);
+          startDownload(d.src, d.name);
+        }
+      }
+    });
+
+    renderDownloadsPanelBody();
+  }
+
+  // Capture-phase click handler: clicking download/more ONLY downloads (never plays video)
+  document.addEventListener(
+    "click",
+    (e) => {
+      const dlBtn = e.target.closest(".tc-vid-dl-btn, .tc-album-more-btn");
+      if (!dlBtn) return;
+      const src = dlBtn.dataset.dlSrc;
+      const name = dlBtn.dataset.dlName || "video.mp4";
+      if (!src) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      startDownload(src, name);
+    },
+    true
+  );
+
+  function boot() {
+    ensureTopBarIcons();
+    setTimeout(ensureTopBarIcons, 700);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+
+  window.TCDownloadManager = { startDownload, openDownloadsPanel, ensureTopBarIcons };
 })();
 
 ;
