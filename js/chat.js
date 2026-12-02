@@ -537,7 +537,7 @@ function renderAttachmentHtml(att, msg) {
 
       const chAuthorHtml = isChannel
         ? `<div class="ch-post-author">${escapeHtml(chat.name)}</div>`
-        : (!isMe && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : "");
+        : (!isMe && chat.type === "group" && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : "");
 
       const chViewsHtml = isChannel
         ? `<span class="ch-post-views">&#128065; ${Number(msg.viewsCount || 1)}</span>`
