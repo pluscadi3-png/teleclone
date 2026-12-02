@@ -2529,6 +2529,16 @@ function renderAttachmentHtml(att, msg) {
       /\.(mp4|mov|m4v|mkv|3gp|avi)(\?.*)?$/i.test(srcStr) ||
       /\.(mp4|mov|m4v|mkv|3gp|avi)$/i.test(nameStr);
 
+    const fmtAttSize = (item) => {
+      if (!item) return "";
+      if (typeof item.size === "string" && item.size.trim()) return item.size.trim();
+      const b = Number(item.sizeBytes || item.size || 0);
+      if (!Number.isFinite(b) || b <= 0) return "";
+      if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " MB";
+      if (b >= 1024) return Math.round(b / 1024) + " KB";
+      return b + " B";
+    };
+
     if (att.type === "album" && Array.isArray(att.items) && att.items.length > 0) {
       const items = att.items.slice(0, 10);
       const count = items.length;
@@ -2564,8 +2574,9 @@ function renderAttachmentHtml(att, msg) {
                   <div class="tc-album-tile msg-media-wrap msg-video-wrap" data-media-type="video" data-media-src="${escapeHtml(itSrc)}" data-media-name="${escapeHtml(itName)}" data-album-idx="${globalIdx}">
                     <video src="${escapeHtml(itSrc)}#t=0.1" class="msg-media-video tc-album-vid" preload="none" data-tc-lazy-vid="1" playsinline webkit-playsinline muted controlsList="nodownload"></video>
                     <div class="msg-video-play-badge tc-album-play" aria-label="Play video">&#9654;</div>
-                    <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download video" aria-label="Download video">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
+                    <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" data-dl-size="${escapeHtml(fmtAttSize(it))}" title="Download video" aria-label="Download video">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
+                      <span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(it))}</span>
                     </button>
                     <button type="button" class="tc-album-more-btn" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download" aria-label="More">&#8942;</button>
                   </div>
@@ -2608,7 +2619,7 @@ function renderAttachmentHtml(att, msg) {
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
               : isTimed
               ? `<div class="tc-blur-shield"><div class="tc-blur-sparkles"></div><span class="tc-blur-kind">VIDEO</span><div class="tc-blur-center"><div class="tc-blur-orb"><svg class="tc-blur-ring" viewBox="0 0 60 60" aria-hidden="true"><circle class="tc-blur-ring-bg" cx="30" cy="30" r="27"/><circle class="tc-blur-ring-fg" cx="30" cy="30" r="27"/></svg><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><polygon points="9 7 19 12 9 17 9 7"/></svg></div><span class="tc-blur-sub">${timedLabel}</span></div></div>`
-              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" title="Download video" aria-label="Download video"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg></button>`
+              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" data-dl-size="${escapeHtml(fmtAttSize(att))}" title="Download video" aria-label="Download video"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg><span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(att))}</span></button>`
           }
         </div>
       `;
@@ -23269,12 +23280,18 @@ function renderAttachmentHtml(att, msg) {
 
 ;
 /* === js/downloadManager.js === */
-/* TeleClone Video Download Button & Global Top-Bar Download Manager */
+/* TeleClone Video Download Button (with Size) & Global Top-Bar Download Manager */
 (function () {
   "use strict";
 
   const downloads = new Map();
+  const sizeCache = new Map(); // src -> formatted size string
+  const sizeInFlight = new Set();
   let dlSeq = 0;
+
+  const SVG_DL_SM = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
+  const SVG_DL_MD = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
+  const SVG_CHECK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
   function esc(s) {
     return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -23282,6 +23299,7 @@ function renderAttachmentHtml(att, msg) {
 
   function fmtBytes(b) {
     const n = Number(b) || 0;
+    if (n <= 0) return "";
     if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
     if (n >= 1024) return Math.round(n / 1024) + " KB";
     return n + " B";
@@ -23308,6 +23326,73 @@ function renderAttachmentHtml(att, msg) {
       a.click();
       setTimeout(() => a.remove(), 250);
     } catch (_) {}
+  }
+
+  function applySizeToBtn(btn, sizeStr) {
+    if (!btn || !sizeStr) return;
+    btn.dataset.dlSize = sizeStr;
+    if (btn.classList.contains("downloading")) return;
+    const span = btn.querySelector(".tc-vid-dl-size");
+    if (span) span.textContent = sizeStr;
+  }
+
+  async function fetchHeadSize(src) {
+    if (!src || sizeCache.has(src) || sizeInFlight.has(src)) return;
+    sizeInFlight.add(src);
+    try {
+      const res = await fetch(src, { method: "HEAD" });
+      const cl = Number(res.headers.get("content-length") || 0);
+      if (cl > 0) {
+        const formatted = fmtBytes(cl);
+        sizeCache.set(src, formatted);
+        document.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((b) => {
+          if (b.dataset.dlSrc === src) applySizeToBtn(b, formatted);
+        });
+      } else {
+        sizeCache.set(src, "");
+      }
+    } catch (_) {
+      // Ignore network hiccup
+    } finally {
+      sizeInFlight.delete(src);
+    }
+  }
+
+  let sizeObs = null;
+  if ("IntersectionObserver" in window) {
+    sizeObs = new IntersectionObserver(
+      (entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          if (!entries[i].isIntersecting) continue;
+          const btn = entries[i].target;
+          sizeObs.unobserve(btn);
+          const src = btn.dataset.dlSrc;
+          if (!src || btn.dataset.dlSize) continue;
+          if (sizeCache.has(src)) {
+            applySizeToBtn(btn, sizeCache.get(src));
+          } else {
+            fetchHeadSize(src);
+          }
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+  }
+
+  function scanVideoButtons(root) {
+    const scope = root && root.querySelectorAll ? root : document;
+    scope.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((btn) => {
+      const src = btn.dataset.dlSrc;
+      const existingSize = (btn.dataset.dlSize || "").trim();
+      if (existingSize) {
+        if (!sizeCache.has(src)) sizeCache.set(src, existingSize);
+      } else if (sizeCache.has(src)) {
+        applySizeToBtn(btn, sizeCache.get(src));
+      } else if (sizeObs && !btn.dataset.dlSizeWatched) {
+        btn.dataset.dlSizeWatched = "1";
+        sizeObs.observe(btn);
+      }
+    });
   }
 
   function makeTopButton(id) {
@@ -23338,13 +23423,11 @@ function renderAttachmentHtml(att, msg) {
   function ensureTopBarIcons() {
     const sbHeader = document.querySelector(".sidebar-header");
     if (sbHeader && !document.getElementById("tc-dl-top-sidebar")) {
-      const sbBtn = makeTopButton("tc-dl-top-sidebar");
-      sbHeader.appendChild(sbBtn);
+      sbHeader.appendChild(makeTopButton("tc-dl-top-sidebar"));
     }
     const chActions = document.querySelector(".chat-header-actions");
     if (chActions && !document.getElementById("tc-dl-top-chat")) {
-      const chBtn = makeTopButton("tc-dl-top-chat");
-      chActions.insertBefore(chBtn, chActions.firstChild);
+      chActions.insertBefore(makeTopButton("tc-dl-top-chat"), chActions.firstChild);
     }
     updateTopBarUI();
   }
@@ -23383,19 +23466,33 @@ function renderAttachmentHtml(att, msg) {
 
     document.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((btn) => {
       const src = btn.dataset.dlSrc;
+      const isAlbum = btn.classList.contains("tc-album-dl");
       let latest = null;
       list.forEach((d) => {
         if (d.src === src) latest = d;
       });
       if (!latest) return;
+
+      const sizeText =
+        fmtBytes(latest.total || latest.loaded) ||
+        btn.dataset.dlSize ||
+        sizeCache.get(src) ||
+        "";
+      if (sizeText) {
+        btn.dataset.dlSize = sizeText;
+        sizeCache.set(src, sizeText);
+      }
+
       btn.classList.toggle("downloading", latest.status === "downloading");
       btn.classList.toggle("done", latest.status === "done");
+
       if (latest.status === "downloading") {
-        btn.innerHTML = `<span class="tc-vid-dl-pct">${latest.progress || 0}%</span>`;
+        const label = !isAlbum && sizeText ? `${latest.progress || 0}% \u2022 ${esc(sizeText)}` : `${latest.progress || 0}%`;
+        btn.innerHTML = `<span class="tc-vid-dl-pct">${label}</span>`;
       } else if (latest.status === "done") {
-        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+        btn.innerHTML = `${SVG_CHECK}<span class="tc-vid-dl-size">${esc(sizeText)}</span>`;
       } else {
-        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>`;
+        btn.innerHTML = `${isAlbum ? SVG_DL_SM : SVG_DL_MD}<span class="tc-vid-dl-size">${esc(sizeText)}</span>`;
       }
     });
 
@@ -23591,7 +23688,7 @@ function renderAttachmentHtml(att, msg) {
     renderDownloadsPanelBody();
   }
 
-  // Capture-phase click handler: clicking download/more ONLY downloads (never plays video)
+  // Capture-phase click handler: clicking download pill or ? ONLY downloads (never plays video)
   document.addEventListener(
     "click",
     (e) => {
@@ -23608,9 +23705,30 @@ function renderAttachmentHtml(att, msg) {
     true
   );
 
+  function bindMessageSizeObserver() {
+    const mc = document.getElementById("messages-container");
+    if (!mc || mc._tcDlSizeObs) return;
+    mc._tcDlSizeObs = true;
+    scanVideoButtons(mc);
+    let scanTimer = 0;
+    const obs = new MutationObserver(() => {
+      if (scanTimer) return;
+      scanTimer = setTimeout(() => {
+        scanTimer = 0;
+        scanVideoButtons(mc);
+        updateTopBarUI();
+      }, 120);
+    });
+    obs.observe(mc, { childList: true, subtree: true });
+  }
+
   function boot() {
     ensureTopBarIcons();
-    setTimeout(ensureTopBarIcons, 700);
+    bindMessageSizeObserver();
+    setTimeout(() => {
+      ensureTopBarIcons();
+      bindMessageSizeObserver();
+    }, 700);
   }
 
   if (document.readyState === "loading") {
@@ -23619,7 +23737,7 @@ function renderAttachmentHtml(att, msg) {
     boot();
   }
 
-  window.TCDownloadManager = { startDownload, openDownloadsPanel, ensureTopBarIcons };
+  window.TCDownloadManager = { startDownload, openDownloadsPanel, ensureTopBarIcons, scanVideoButtons };
 })();
 
 ;

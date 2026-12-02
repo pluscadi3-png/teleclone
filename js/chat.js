@@ -201,6 +201,16 @@ function renderAttachmentHtml(att, msg) {
       /\.(mp4|mov|m4v|mkv|3gp|avi)(\?.*)?$/i.test(srcStr) ||
       /\.(mp4|mov|m4v|mkv|3gp|avi)$/i.test(nameStr);
 
+    const fmtAttSize = (item) => {
+      if (!item) return "";
+      if (typeof item.size === "string" && item.size.trim()) return item.size.trim();
+      const b = Number(item.sizeBytes || item.size || 0);
+      if (!Number.isFinite(b) || b <= 0) return "";
+      if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " MB";
+      if (b >= 1024) return Math.round(b / 1024) + " KB";
+      return b + " B";
+    };
+
     if (att.type === "album" && Array.isArray(att.items) && att.items.length > 0) {
       const items = att.items.slice(0, 10);
       const count = items.length;
@@ -236,8 +246,9 @@ function renderAttachmentHtml(att, msg) {
                   <div class="tc-album-tile msg-media-wrap msg-video-wrap" data-media-type="video" data-media-src="${escapeHtml(itSrc)}" data-media-name="${escapeHtml(itName)}" data-album-idx="${globalIdx}">
                     <video src="${escapeHtml(itSrc)}#t=0.1" class="msg-media-video tc-album-vid" preload="none" data-tc-lazy-vid="1" playsinline webkit-playsinline muted controlsList="nodownload"></video>
                     <div class="msg-video-play-badge tc-album-play" aria-label="Play video">&#9654;</div>
-                    <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download video" aria-label="Download video">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
+                    <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" data-dl-size="${escapeHtml(fmtAttSize(it))}" title="Download video" aria-label="Download video">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
+                      <span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(it))}</span>
                     </button>
                     <button type="button" class="tc-album-more-btn" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download" aria-label="More">&#8942;</button>
                   </div>
@@ -280,7 +291,7 @@ function renderAttachmentHtml(att, msg) {
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
               : isTimed
               ? `<div class="tc-blur-shield"><div class="tc-blur-sparkles"></div><span class="tc-blur-kind">VIDEO</span><div class="tc-blur-center"><div class="tc-blur-orb"><svg class="tc-blur-ring" viewBox="0 0 60 60" aria-hidden="true"><circle class="tc-blur-ring-bg" cx="30" cy="30" r="27"/><circle class="tc-blur-ring-fg" cx="30" cy="30" r="27"/></svg><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><polygon points="9 7 19 12 9 17 9 7"/></svg></div><span class="tc-blur-sub">${timedLabel}</span></div></div>`
-              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" title="Download video" aria-label="Download video"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg></button>`
+              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" data-dl-size="${escapeHtml(fmtAttSize(att))}" title="Download video" aria-label="Download video"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg><span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(att))}</span></button>`
           }
         </div>
       `;
