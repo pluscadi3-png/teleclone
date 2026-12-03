@@ -9518,3 +9518,115 @@ html body #chat-composer #recording-bar:not(.hidden) {
   z-index: 45 !important;
   box-sizing: border-box !important;
 }
+
+
+/* === Voice Waveform Height & Recording Bar Alignment Fix (v85) === */
+/* 1. Fix collapsed 0px waveform height caused by chat.css flex:1 inside column flex */
+html body #messages-container .msg-voice-card .voice-wave {
+  flex: 0 0 26px !important;
+  width: 100% !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  overflow: visible !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-bars {
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  gap: 2.5px !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-bar {
+  display: block !important;
+  flex: 1 1 0 !important;
+  min-width: 2.5px !important;
+  max-width: 3.5px !important;
+  min-height: 4px !important;
+  border-radius: 99px !important;
+}
+
+/* 2. Keep #recording-bar inline in the exact Message-pill slot so green Send button stays visible on the right */
+html body #chat-composer #recording-bar.hidden {
+  display: none !important;
+}
+
+html body #chat-composer #recording-bar:not(.hidden) {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  margin: 0 !important;
+  padding: 0 12px 0 14px !important;
+  border-radius: 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: rgba(31, 34, 36, 0.96) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+  z-index: 36 !important;
+  box-sizing: border-box !important;
+}
+
+html body #chat-composer #recording-bar .rec-dot {
+  width: 9px !important;
+  height: 9px !important;
+  border-radius: 50% !important;
+  background: #ef4444 !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.7) !important;
+}
+
+html body #chat-composer #recording-bar .rec-timer {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #ffffff !important;
+  flex-shrink: 0 !important;
+}
+
+html body #chat-composer #recording-bar .rec-label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  font-size: 13.5px !important;
+  color: rgba(255, 255, 255, 0.68) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html body #chat-composer #recording-bar .rec-cancel-btn {
+  flex-shrink: 0 !important;
+  border: none !important;
+  background: rgba(239, 68, 68, 0.14) !important;
+  color: #f87171 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  padding: 5px 11px !important;
+  border-radius: 99px !important;
+  cursor: pointer !important;
+}
+
+/* Keep green Send/Mic button visible beside recording bar */
+html body #chat-composer #composer-action-btn {
+  position: relative !important;
+  z-index: 40 !important;
+  flex-shrink: 0 !important;
+}
+
+/* Extra breathing room at very bottom of chat so last voice card clears the floating composer */
+html body #active-chat-shell #messages-container {
+  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 88px) !important;
+}
