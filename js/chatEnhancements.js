@@ -1172,6 +1172,8 @@
       }
 
       // D. Chat Photo / Video Click -> Protected Viewer (if timed) OR Normal Viewer
+      // v94: skip download controls so video lightbox never opens on download tap
+      if (e.target.closest(".tc-vid-dl-btn, .tc-vid-more-btn, .tc-album-more-btn, #tc-header-dl-btn, #tc-dl-sheet-backdrop")) return;
       const mediaWrap = e.target.closest(".msg-media-wrap");
       if (mediaWrap) {
         if (mediaWrap.classList.contains("is-uploading")) return;

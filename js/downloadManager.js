@@ -589,7 +589,7 @@
   }
 
   // Capture-phase click handler so download pills/badges & header icon always work cleanly without opening lightbox
-  document.addEventListener(
+  window.addEventListener(
     "click",
     (e) => {
       const hdrBtn = e.target.closest("#tc-header-dl-btn");
@@ -601,16 +601,28 @@
         return;
       }
 
-      const dlBtn = e.target.closest(".tc-vid-dl-btn[data-dl-src]");
+      const dlBtn = e.target.closest(".tc-vid-dl-btn");
       if (dlBtn) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        const src = dlBtn.getAttribute("data-dl-src") || "";
-        const name = dlBtn.getAttribute("data-dl-name") || "video.mp4";
+        const wrap = dlBtn.closest(".msg-media-wrap");
+        const vid = wrap ? wrap.querySelector("video") : null;
+        const rawVidSrc = vid ? (vid.getAttribute("src") || "").split("#")[0] : "";
+        const src =
+          dlBtn.getAttribute("data-dl-src") ||
+          (wrap ? wrap.getAttribute("data-media-src") : "") ||
+          rawVidSrc;
+        const name =
+          dlBtn.getAttribute("data-dl-name") ||
+          (wrap ? wrap.getAttribute("data-media-name") : "") ||
+          "video.mp4";
         const sizeLabel = dlBtn.getAttribute("data-dl-size") || "";
         const duration = dlBtn.getAttribute("data-dl-dur") || "";
-        startOrToggle(src, name, { sizeLabel, duration });
+        if (src) {
+          dlBtn.setAttribute("data-dl-src", src);
+          startOrToggle(src, name, { sizeLabel, duration });
+        }
         return;
       }
 
@@ -664,6 +676,19 @@
   } else {
     startObs();
   }
+
+  // v94: stop touch/pointer bubble on dl buttons without preventing synthetic click
+  ["pointerdown", "pointerup", "touchstart", "touchend"].forEach((evName) => {
+    window.addEventListener(
+      evName,
+      (e) => {
+        if (e.target && e.target.closest && e.target.closest(".tc-vid-dl-btn, .tc-vid-more-btn, .tc-album-more-btn, #tc-header-dl-btn")) {
+          e.stopPropagation();
+        }
+      },
+      true
+    );
+  });
 
   window.TCDownloadManager = {
     startOrToggle,

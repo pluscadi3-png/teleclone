@@ -10984,3 +10984,48 @@ html[data-theme="light"] .tc-dl-thumb-btn {
   background: rgba(15, 23, 42, 0.08) !important;
   color: #0f172a !important;
 }
+
+
+/* === Video Download Tap Hitbox & Layer Priority Fix (v94) === */
+/* Play badge never steals clicks meant for download pill or album download circle */
+html body #messages-container .msg-video-wrap .msg-video-play-badge,
+html body #messages-container .tc-album-tile .tc-album-play {
+  pointer-events: none !important;
+  z-index: 4 !important;
+}
+
+/* Keep download pills & ? buttons strictly above video/overlays with reliable mobile hitboxes */
+html body #messages-container .msg-video-wrap .tc-vid-dl-btn,
+html body #messages-container .msg-video-wrap .tc-vid-more-btn,
+html body #messages-container .tc-album-tile .tc-album-dl,
+html body #messages-container .tc-album-tile .tc-album-more-btn {
+  pointer-events: auto !important;
+  touch-action: manipulation !important;
+  z-index: 25 !important;
+}
+
+html body #messages-container .msg-video-wrap .tc-vid-dl-btn *,
+html body #messages-container .tc-album-tile .tc-album-dl * {
+  pointer-events: none !important;
+}
+
+/* Slightly larger album download circle + expanded invisible touch area so thumb taps never miss */
+html body #messages-container .tc-album-tile .tc-album-center-ctrl {
+  pointer-events: none !important;
+  z-index: 20 !important;
+}
+
+html body #messages-container .tc-album-tile .tc-album-dl {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  right: -8px !important;
+  bottom: -8px !important;
+}
+
+html body #messages-container .tc-album-tile .tc-album-dl::after,
+html body #messages-container .msg-video-wrap .tc-vid-dl-pill::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -8px !important;
+}

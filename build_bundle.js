@@ -24,6 +24,7 @@ const JS_FILES = [
   "js/liveBridge.js",
   "js/bottomNav.js",
   "js/peerProfile.js",
+  "js/downloadManager.js",
   "js/uiFixes.js",
   "js/voiceAndProfile.js",
   "js/offlineMode.js",
@@ -45,7 +46,6 @@ const JS_FILES = [
   "js/channelPro.js",
   "js/photoCropper.js",
   "js/videoEditor.js",
-  "js/downloadManager.js",
   "js/protectedMedia.js"
 ];
 
