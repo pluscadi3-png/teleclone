@@ -10950,3 +10950,115 @@ html body .tc-up-body {
  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 28px) !important;
  box-sizing: border-box !important;
 }
+html body #nav-drawer .drawer-header,
+html body .nav-drawer .drawer-header {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 16px) !important;
+ height: auto !important;
+ box-sizing: border-box !important;
+}
+html body #nav-drawer,
+html body .nav-drawer {
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px) !important;
+ box-sizing: border-box !important;
+}
+html body .tc-offline-banner {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 6px) !important;
+ height: auto !important;
+ min-height: calc(32px + var(--tc-safe-top, env(safe-area-inset-top, 0px))) !important;
+ box-sizing: border-box !important;
+}
+html body .tc-vc-minibar {
+ top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+}
+html body header.chat-header #chat-more-menu {
+ top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 60px) !important;
+}
+html body #story-viewer,
+html body .story-viewer {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 10px) !important;
+ box-sizing: border-box !important;
+}
+html body .avatar-lightbox-topbar {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px) !important;
+ height: auto !important;
+ box-sizing: border-box !important;
+}
+html body .avatar-lightbox {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 52px) !important;
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 16px) !important;
+ box-sizing: border-box !important;
+}
+html body .tc-media-viewer,
+html body .tc-cam-modal {
+ padding-top: var(--tc-safe-top, env(safe-area-inset-top, 0px)) !important;
+ padding-bottom: var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) !important;
+ box-sizing: border-box !important;
+}
+html body #call-overlay,
+html body .call-overlay,
+html body .tc-vc-overlay {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px) !important;
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 16px) !important;
+ box-sizing: border-box !important;
+}
+html body .tc-cl-overlay {
+ padding-top: var(--tc-safe-top, env(safe-area-inset-top, 0px)) !important;
+ padding-bottom: var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) !important;
+ box-sizing: border-box !important;
+}
+html body #auth-screen,
+html body .auth-screen,
+html body #passcode-lock-screen,
+html body .passcode-lock-screen,
+html body .tc-lock-overlay,
+html body #settings-overlay,
+html body .settings-overlay,
+html body .info-panel {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 12px) !important;
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 14px) !important;
+ box-sizing: border-box !important;
+}
+html body #app-modal,
+html body .app-modal,
+html body #mini-app-modal,
+html body .mini-app-modal,
+html body .tc-st-modal-backdrop,
+html body .tc-trm-overlay,
+html body .tc-dl-modal-bg,
+html body .tc-fwd-backdrop,
+html body .tc-fp-backdrop,
+html body .tc-profile-backdrop,
+html body .tc-ca-overlay {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 12px) !important;
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px) !important;
+ box-sizing: border-box !important;
+}
+html body .tc-up-overlay {
+ padding-bottom: var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) !important;
+ box-sizing: border-box !important;
+}
+html body .sidebar #sidebar-tab-panel:not(.hidden):not(.tc-pro-settings-panel):not(.tc-pro-profile-panel) {
+ padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 112px) !important;
+}
+html body .tc-pf-add-wrap {
+ bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 82px) !important;
+}
+html body #tcQuickToast,
+html body .toast-container {
+ bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 84px) !important;
+}
+html body .tc-select-bar {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+ height: auto !important;
+ box-sizing: border-box !important;
+}
+html body .tc-vc-minibar {
+ top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+}
+html body .story-progress-track {
+ top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px) !important;
+}
+html body .story-viewer-header {
+ top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 20px) !important;
+}
