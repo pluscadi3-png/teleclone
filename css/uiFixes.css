@@ -9259,3 +9259,262 @@ html body .tc-pf-add-btn {
   border-width: 3px !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55) !important;
 }
+
+
+/* === Floating Top Translator Status Pill (v84) === */
+/* Keep hidden state strictly respected */
+html body #tc-translate-pill.hidden {
+  display: none !important;
+}
+
+/* Float Translator ON pill cleanly right below the top floating header pills (never hits Android nav bar or composer) */
+html body #tc-translate-pill:not(.hidden) {
+  position: absolute !important;
+  top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 64px) !important;
+  left: 10px !important;
+  right: 10px !important;
+  bottom: auto !important;
+  width: auto !important;
+  max-width: calc(100% - 20px) !important;
+  z-index: 32 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 6px 10px 6px 12px !important;
+  margin: 0 !important;
+  border-radius: 16px !important;
+  background: rgba(31, 34, 36, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+  box-sizing: border-box !important;
+}
+
+/* Give top messages extra clearance while Translator pill is visible */
+html body #active-chat-shell:has(#tc-translate-pill:not(.hidden)) #messages-container {
+  padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 114px) !important;
+}
+
+
+/* === Telegram Voice Message Bubbles & Recording Bar (v84) === */
+/* Give Voice Messages their own Telegram rounded card (outgoing warm brown, incoming charcoal) */
+html body #messages-container .msg-row.incoming .msg-bubble:has(.msg-voice-card) {
+  background: #1f2123 !important;
+  border-radius: 18px !important;
+  border-bottom-left-radius: 6px !important;
+  padding: 7px 12px 9px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+  gap: 4px !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-bubble:has(.msg-voice-card) {
+  background: linear-gradient(155deg, #c98642 0%, #b87231 58%, #a66228 100%) !important;
+  border-radius: 18px !important;
+  border-bottom-right-radius: 6px !important;
+  padding: 7px 12px 9px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+  gap: 4px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) > .msg-meta {
+  padding: 0 2px !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Telegram Voice Card Inner Layout */
+html body #messages-container .msg-voice-card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  width: min(258px, 72vw) !important;
+  min-width: 224px !important;
+  max-width: 100% !important;
+  padding: 3px 0 1px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+
+/* Large 44px Circular Telegram Play/Pause Button */
+html body #messages-container .msg-voice-card .voice-play-btn {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: transform 0.14s ease, opacity 0.14s ease !important;
+}
+
+html body #messages-container .msg-voice-card .voice-play-btn:active {
+  transform: scale(0.92) !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .voice-play-btn {
+  background: #ffffff !important;
+  color: #b56f2e !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .voice-play-btn {
+  background: #6db344 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Right Column: 28-Bar Interactive Waveform + Duration/Speed Row */
+html body #messages-container .msg-voice-card .tc-v-body {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  gap: 5px !important;
+}
+
+html body #messages-container .msg-voice-card .voice-wave {
+  position: relative !important;
+  width: 100% !important;
+  height: 26px !important;
+  background: none !important;
+  background-image: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  touch-action: manipulation !important;
+}
+
+html body #messages-container .msg-voice-card .voice-wave-progress {
+  display: none !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-bars {
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  height: 100% !important;
+  gap: 2.5px !important;
+  pointer-events: none !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-bar {
+  flex: 1 1 0 !important;
+  min-width: 2px !important;
+  max-width: 3.5px !important;
+  border-radius: 99px !important;
+  transition: background-color 0.1s linear, height 0.22s ease !important;
+}
+
+/* Outgoing Waveform Colors */
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-bar {
+  background: rgba(255, 255, 255, 0.42) !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-bar.is-played {
+  background: #ffffff !important;
+}
+
+/* Incoming Waveform Colors */
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-bar {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-bar.is-played {
+  background: #7bc65b !important;
+}
+
+/* Footer row: live timer + unlistened dot + 1x/1.5x/2x speed pill */
+html body #messages-container .msg-voice-card .tc-v-foot {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  line-height: 1 !important;
+}
+
+html body #messages-container .msg-voice-card .voice-duration {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+  opacity: 1 !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-dot {
+  width: 5px !important;
+  height: 5px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  opacity: 0.9 !important;
+  flex-shrink: 0 !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-dot {
+  background: #7bc65b !important;
+}
+
+html body #messages-container .msg-voice-card.is-listened .tc-v-dot {
+  display: none !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-speed {
+  margin-left: auto !important;
+  border: none !important;
+  border-radius: 99px !important;
+  padding: 2px 7px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  cursor: pointer !important;
+  background: rgba(0, 0, 0, 0.22) !important;
+  color: #ffffff !important;
+  transition: background-color 0.15s ease, transform 0.12s ease !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-speed {
+  background: rgba(123, 198, 91, 0.18) !important;
+  color: #8fd16f !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-speed.is-fast {
+  background: #ffffff !important;
+  color: #a66228 !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-speed.is-fast {
+  background: #6db344 !important;
+  color: #ffffff !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-speed:active {
+  transform: scale(0.92) !important;
+}
+
+/* Keep Recording Bar floating cleanly above Android nav bar matching the Message pill */
+html body #chat-composer .tc-rec-bar,
+html body #chat-composer #recording-bar:not(.hidden) {
+  position: absolute !important;
+  left: 10px !important;
+  right: 10px !important;
+  top: auto !important;
+  bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px) !important;
+  min-height: 50px !important;
+  border-radius: 26px !important;
+  background: rgba(31, 34, 36, 0.96) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55) !important;
+  padding: 6px 10px 6px 14px !important;
+  z-index: 45 !important;
+  box-sizing: border-box !important;
+}

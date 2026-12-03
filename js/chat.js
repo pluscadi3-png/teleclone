@@ -300,13 +300,40 @@ function renderAttachmentHtml(att, msg) {
     }
     if (att.type === "voice") {
       const safeSrc = escapeHtml(att.src || "");
+      const seedStr = String(att.src || "") + "|" + String(att.duration || "") + "|" + String((msg && msg.id) || "");
+      let h = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const barCount = 28;
+      let barsHtml = "";
+      for (let i = 0; i < barCount; i++) {
+        h ^= h << 13;
+        h ^= h >>> 17;
+        h ^= h << 5;
+        const n = (h >>> 0) % 100;
+        const env = Math.sin(((i + 1) / (barCount + 1)) * Math.PI);
+        const pct = Math.max(18, Math.min(96, Math.round(22 + env * 34 + (n / 100) * 44)));
+        barsHtml += `<span class="tc-v-bar" style="height:${pct}%"></span>`;
+      }
+      const playSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>';
       return `
-        <div class="msg-voice-card ${isUploading ? "is-uploading" : ""}" data-voice-src="${safeSrc}">
+        <div class="msg-voice-card tc-tg-voice ${isUploading ? "is-uploading" : ""}" data-voice-src="${safeSrc}">
           <button class="voice-play-btn" type="button" data-voice-src="${safeSrc}" aria-label="Play voice">
-            ${isUploading ? '<span class="msg-upload-mini-spin"></span>' : "▶"}
+            ${isUploading ? '<span class="msg-upload-mini-spin"></span>' : playSvg}
           </button>
-          <div class="voice-wave"><div class="voice-wave-progress"></div></div>
-          <span class="voice-duration" style="font-size:12px;opacity:0.85;">${escapeHtml(att.duration || "0:01")}</span>
+          <div class="tc-v-body">
+            <div class="voice-wave" role="slider" aria-label="Voice waveform" tabindex="0">
+              <div class="tc-v-bars">${barsHtml}</div>
+              <div class="voice-wave-progress"></div>
+            </div>
+            <div class="tc-v-foot">
+              <span class="voice-duration">${escapeHtml(att.duration || "0:01")}</span>
+              <span class="tc-v-dot"></span>
+              <button class="tc-v-speed" type="button" title="Playback speed">1x</button>
+            </div>
+          </div>
         </div>
       `;
     }

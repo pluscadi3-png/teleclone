@@ -2628,13 +2628,40 @@ function renderAttachmentHtml(att, msg) {
     }
     if (att.type === "voice") {
       const safeSrc = escapeHtml(att.src || "");
+      const seedStr = String(att.src || "") + "|" + String(att.duration || "") + "|" + String((msg && msg.id) || "");
+      let h = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const barCount = 28;
+      let barsHtml = "";
+      for (let i = 0; i < barCount; i++) {
+        h ^= h << 13;
+        h ^= h >>> 17;
+        h ^= h << 5;
+        const n = (h >>> 0) % 100;
+        const env = Math.sin(((i + 1) / (barCount + 1)) * Math.PI);
+        const pct = Math.max(18, Math.min(96, Math.round(22 + env * 34 + (n / 100) * 44)));
+        barsHtml += `<span class="tc-v-bar" style="height:${pct}%"></span>`;
+      }
+      const playSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>';
       return `
-        <div class="msg-voice-card ${isUploading ? "is-uploading" : ""}" data-voice-src="${safeSrc}">
+        <div class="msg-voice-card tc-tg-voice ${isUploading ? "is-uploading" : ""}" data-voice-src="${safeSrc}">
           <button class="voice-play-btn" type="button" data-voice-src="${safeSrc}" aria-label="Play voice">
-            ${isUploading ? '<span class="msg-upload-mini-spin"></span>' : "▶"}
+            ${isUploading ? '<span class="msg-upload-mini-spin"></span>' : playSvg}
           </button>
-          <div class="voice-wave"><div class="voice-wave-progress"></div></div>
-          <span class="voice-duration" style="font-size:12px;opacity:0.85;">${escapeHtml(att.duration || "0:01")}</span>
+          <div class="tc-v-body">
+            <div class="voice-wave" role="slider" aria-label="Voice waveform" tabindex="0">
+              <div class="tc-v-bars">${barsHtml}</div>
+              <div class="voice-wave-progress"></div>
+            </div>
+            <div class="tc-v-foot">
+              <span class="voice-duration">${escapeHtml(att.duration || "0:01")}</span>
+              <span class="tc-v-dot"></span>
+              <button class="tc-v-speed" type="button" title="Playback speed">1x</button>
+            </div>
+          </div>
         </div>
       `;
     }
@@ -11296,105 +11323,320 @@ function renderAttachmentHtml(att, msg) {
     return arr.slice(0);
   }
 
-  async function togglePlayVoiceCard(card, btn) {
+  const TC_VOICE_PLAY_SVG =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>';
+  const TC_VOICE_PAUSE_SVG =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/></svg>';
+  const TC_VOICE_SPIN_HTML = '<span class="msg-upload-mini-spin"></span>';
+
+  const tcDecodedCache = new Map();
+  const tcPeaksCache = new Map();
+  let tcVoiceState = null;
+
+  function tcRenderWaveProgress(card, pct) {
+    const safePct = Math.max(0, Math.min(100, pct));
+    const bars = card.querySelectorAll(".tc-v-bar");
+    if (bars.length) {
+      const lit = Math.round((safePct / 100) * bars.length);
+      for (let i = 0; i < bars.length; i++) {
+        bars[i].classList.toggle("is-played", i < lit);
+      }
+    }
+    const prog = card.querySelector(".voice-wave-progress");
+    if (prog) prog.style.width = safePct + "%";
+  }
+
+  function tcApplyRealPeaks(card, src, decoded) {
+    if (!card || !decoded) return;
+    const bars = card.querySelectorAll(".tc-v-bar");
+    if (!bars.length) return;
+    let heights = tcPeaksCache.get(src);
+    if (!heights) {
+      const data = decoded.getChannelData(0);
+      const step = Math.max(1, Math.floor(data.length / bars.length));
+      const raw = [];
+      let maxP = 0.01;
+      for (let i = 0; i < bars.length; i++) {
+        let peak = 0;
+        const s = i * step;
+        const e = Math.min(data.length, s + step);
+        const stride = Math.max(1, Math.floor((e - s) / 40));
+        for (let j = s; j < e; j += stride) {
+          const v = Math.abs(data[j]);
+          if (v > peak) peak = v;
+        }
+        raw.push(peak);
+        if (peak > maxP) maxP = peak;
+      }
+      heights = raw.map((p) => Math.max(18, Math.min(98, Math.round(20 + (p / maxP) * 78))));
+      tcPeaksCache.set(src, heights);
+    }
+    for (let i = 0; i < bars.length && i < heights.length; i++) {
+      bars[i].style.height = heights[i] + "%";
+    }
+  }
+
+  function tcGetCurrentElapsed(st) {
+    if (!st) return 0;
+    if (st.paused) return st.pauseOffset || 0;
+    if (st.audio) return st.audio.currentTime || 0;
+    if (st.webCtx) {
+      return Math.min(st.totalDur, st.startOffset + (st.webCtx.currentTime - st.startTime) * st.rate);
+    }
+    return 0;
+  }
+
+  function tcTeardownAudioNode(st) {
+    if (!st) return;
+    if (st.rafId) {
+      cancelAnimationFrame(st.rafId);
+      st.rafId = null;
+    }
+    if (st.webSource) {
+      try { st.webSource.onended = null; } catch (_) {}
+      try { st.webSource.stop(); } catch (_) {}
+      try { st.webSource.disconnect(); } catch (_) {}
+      st.webSource = null;
+    }
+    if (st.webCtx) {
+      try { st.webCtx.close(); } catch (_) {}
+      st.webCtx = null;
+    }
+    if (st.audio) {
+      try { st.audio.pause(); } catch (_) {}
+      if (st.blobUrl) {
+        try { URL.revokeObjectURL(st.blobUrl); } catch (_) {}
+        st.blobUrl = null;
+      }
+      st.audio = null;
+    }
+  }
+
+  function tcResetVoiceState(st) {
+    if (!st) return;
+    tcTeardownAudioNode(st);
+    if (st.btn) st.btn.innerHTML = TC_VOICE_PLAY_SVG;
+    if (st.card) {
+      st.card.classList.remove("is-playing", "is-paused");
+      tcRenderWaveProgress(st.card, 0);
+    }
+    if (st.durEl && st.origDuration) st.durEl.textContent = st.origDuration;
+    if (tcVoiceState === st) tcVoiceState = null;
+  }
+
+  async function tcStartFromOffset(st, offsetSec) {
+    tcTeardownAudioNode(st);
+    const seekSec = Math.max(0, Math.min(Math.max(0.01, st.totalDur - 0.05), offsetSec || 0));
+    st.paused = false;
+    st.pauseOffset = seekSec;
+    st.card.classList.add("is-playing", "is-listened");
+    st.card.classList.remove("is-paused");
+    st.btn.innerHTML = TC_VOICE_PAUSE_SVG;
+
+    const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextCls && st.decoded) {
+      const webCtx = new AudioContextCls();
+      if (webCtx.state === "suspended") await webCtx.resume();
+      const webSource = webCtx.createBufferSource();
+      webSource.buffer = st.decoded;
+      webSource.playbackRate.value = st.rate;
+      webSource.connect(webCtx.destination);
+
+      st.webCtx = webCtx;
+      st.webSource = webSource;
+      st.startOffset = seekSec;
+      st.startTime = webCtx.currentTime;
+
+      const tick = () => {
+        if (tcVoiceState !== st || st.paused) return;
+        const elapsed = tcGetCurrentElapsed(st);
+        const pct = st.totalDur > 0 ? (elapsed / st.totalDur) * 100 : 0;
+        tcRenderWaveProgress(st.card, pct);
+        if (st.durEl) st.durEl.textContent = formatTime(elapsed);
+        if (elapsed < st.totalDur) {
+          st.rafId = requestAnimationFrame(tick);
+        }
+      };
+      st.rafId = requestAnimationFrame(tick);
+
+      webSource.onended = () => {
+        if (tcVoiceState === st && !st.paused) {
+          tcResetVoiceState(st);
+        }
+      };
+
+      webSource.start(0, seekSec);
+      return;
+    }
+
+    // Fallback: HTMLAudioElement
+    const blobUrl = URL.createObjectURL(new Blob([st.rawBuf], { type: "audio/wav" }));
+    const audio = new Audio(blobUrl);
+    audio.muted = false;
+    audio.volume = 1.0;
+    audio.playbackRate = st.rate;
+    st.audio = audio;
+    st.blobUrl = blobUrl;
+
+    audio.addEventListener("timeupdate", () => {
+      if (tcVoiceState !== st || st.paused) return;
+      const d = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : st.totalDur || 1;
+      st.totalDur = d;
+      tcRenderWaveProgress(st.card, (audio.currentTime / d) * 100);
+      if (st.durEl) st.durEl.textContent = formatTime(audio.currentTime);
+    });
+
+    audio.addEventListener("ended", () => {
+      if (tcVoiceState === st && !st.paused) tcResetVoiceState(st);
+    });
+
+    await audio.play();
+    if (seekSec > 0 && isFinite(audio.duration) && seekSec < audio.duration) {
+      try { audio.currentTime = seekSec; } catch (_) {}
+    }
+  }
+
+  async function togglePlayVoiceCard(card, btn, seekRatio) {
     const src = (btn.getAttribute("data-voice-src") || card.getAttribute("data-voice-src") || "").trim();
     if (!src) {
-      showToast("This is an expired sample voice note — record a new voice message");
+      showToast("This is an expired sample voice note - record a new voice message");
       return;
     }
 
-    // Agar yahi button chal raha hai to stop/pause kar dein
-    if (activePlayback && activePlayback.btn === btn) {
-      stopActivePlayback();
-      return;
+    const isSeek = typeof seekRatio === "number" && isFinite(seekRatio);
+
+    // Same card interaction: Seek, Pause, or Resume
+    if (tcVoiceState && tcVoiceState.card === card) {
+      const st = tcVoiceState;
+      if (isSeek) {
+        await tcStartFromOffset(st, seekRatio * (st.totalDur || 1));
+        return;
+      }
+      if (!st.paused) {
+        st.pauseOffset = tcGetCurrentElapsed(st);
+        st.paused = true;
+        tcTeardownAudioNode(st);
+        st.btn.innerHTML = TC_VOICE_PLAY_SVG;
+        st.card.classList.remove("is-playing");
+        st.card.classList.add("is-paused");
+        return;
+      } else {
+        await tcStartFromOffset(st, st.pauseOffset || 0);
+        return;
+      }
     }
 
-    stopActivePlayback();
+    if (typeof stopActivePlayback === "function") {
+      try { stopActivePlayback(); } catch (_) {}
+    }
+    if (tcVoiceState) tcResetVoiceState(tcVoiceState);
 
-    const progressEl = card.querySelector(".voice-wave-progress");
     const durEl = card.querySelector(".voice-duration");
-    const origDuration = durEl ? durEl.textContent : "";
+    const origDuration = durEl ? durEl.textContent : "0:01";
+    const rate = parseFloat(card.dataset.tcRate || "1") || 1;
 
-    btn.textContent = "…";
+    btn.innerHTML = TC_VOICE_SPIN_HTML;
 
     try {
-      const arrayBuf = await fetchAudioBytes(src);
-
-      // Primary: Web Audio API (Android WebView par 100% reliable, speaker route lock nahi hota)
+      const rawBuf = await fetchAudioBytes(src);
+      let decoded = tcDecodedCache.get(src) || null;
       const AudioContextCls = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextCls) {
+
+      if (!decoded && AudioContextCls) {
         try {
-          const webCtx = new AudioContextCls();
-          if (webCtx.state === "suspended") await webCtx.resume();
-          const decoded = await webCtx.decodeAudioData(arrayBuf.slice(0));
-          const webSource = webCtx.createBufferSource();
-          webSource.buffer = decoded;
-          webSource.connect(webCtx.destination);
-
-          const startTime = webCtx.currentTime;
-          const totalDur = decoded.duration || 1;
-          btn.textContent = "⏸";
-
-          const state = { btn, progressEl, durEl, origDuration, webSource, webCtx, rafId: null };
-          activePlayback = state;
-
-          const tick = () => {
-            if (activePlayback !== state) return;
-            const elapsed = webCtx.currentTime - startTime;
-            const pct = Math.min(100, (elapsed / totalDur) * 100);
-            if (progressEl) progressEl.style.width = `${pct}%`;
-            if (durEl) durEl.textContent = formatTime(elapsed);
-            if (elapsed < totalDur) {
-              state.rafId = requestAnimationFrame(tick);
-            }
-          };
-          state.rafId = requestAnimationFrame(tick);
-
-          webSource.onended = () => {
-            if (activePlayback === state) stopActivePlayback();
-          };
-
-          webSource.start(0);
-          return;
+          const tmpCtx = new AudioContextCls();
+          decoded = await tmpCtx.decodeAudioData(rawBuf.slice(0));
+          try { tmpCtx.close(); } catch (_) {}
+          tcDecodedCache.set(src, decoded);
         } catch (webErr) {
-          console.warn("[Voice WebAudio fallback]", webErr);
+          console.warn("[Voice WebAudio decode fallback]", webErr);
         }
       }
 
-      // Secondary Fallback: Blob HTMLAudioElement
-      const blobUrl = URL.createObjectURL(new Blob([arrayBuf], { type: "audio/wav" }));
-      const audio = new Audio(blobUrl);
-      audio.muted = false;
-      audio.volume = 1.0;
+      if (decoded) tcApplyRealPeaks(card, src, decoded);
 
-      const state = { btn, progressEl, durEl, origDuration, audio };
-      activePlayback = state;
+      const totalDur = decoded ? decoded.duration || 1 : 1;
+      const st = {
+        card,
+        btn,
+        src,
+        durEl,
+        origDuration,
+        rawBuf,
+        decoded,
+        totalDur,
+        rate,
+        paused: false,
+        pauseOffset: 0,
+        startOffset: 0,
+        startTime: 0,
+        webCtx: null,
+        webSource: null,
+        audio: null,
+        blobUrl: null,
+        rafId: null
+      };
+      tcVoiceState = st;
 
-      audio.addEventListener("timeupdate", () => {
-        if (activePlayback !== state) return;
-        if (isFinite(audio.duration) && audio.duration > 0) {
-          if (progressEl) progressEl.style.width = `${Math.min(100, (audio.currentTime / audio.duration) * 100)}%`;
-        }
-        if (durEl) durEl.textContent = formatTime(audio.currentTime);
-      });
-
-      audio.addEventListener("ended", () => {
-        URL.revokeObjectURL(blobUrl);
-        if (activePlayback === state) stopActivePlayback();
-      });
-
-      await audio.play();
-      btn.textContent = "⏸";
+      const initialOffset = isSeek ? seekRatio * totalDur : 0;
+      await tcStartFromOffset(st, initialOffset);
     } catch (err) {
       console.error("[VoicePlay]", err);
-      btn.textContent = "▶";
-      showToast(`Audio play error: ${err.message}`);
+      btn.innerHTML = TC_VOICE_PLAY_SVG;
+      card.classList.remove("is-playing", "is-paused");
+      showToast("Audio play error: " + (err && err.message ? err.message : "Failed"));
     }
   }
 
   document.addEventListener(
     "click",
     (e) => {
+      // 1. Playback speed toggle (1x -> 1.5x -> 2x)
+      const speedBtn = e.target.closest(".tc-v-speed");
+      if (speedBtn) {
+        const card = speedBtn.closest(".msg-voice-card");
+        if (!card) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const rates = [1, 1.5, 2];
+        const cur = parseFloat(card.dataset.tcRate || "1") || 1;
+        const next = rates[(rates.indexOf(cur) + 1) % rates.length];
+        card.dataset.tcRate = String(next);
+        speedBtn.textContent = next + "x";
+        speedBtn.classList.toggle("is-fast", next > 1);
+
+        if (tcVoiceState && tcVoiceState.card === card) {
+          if (!tcVoiceState.paused && tcVoiceState.webCtx && tcVoiceState.webSource) {
+            const nowElapsed = tcGetCurrentElapsed(tcVoiceState);
+            tcVoiceState.startOffset = nowElapsed;
+            tcVoiceState.startTime = tcVoiceState.webCtx.currentTime;
+            tcVoiceState.rate = next;
+            try { tcVoiceState.webSource.playbackRate.value = next; } catch (_) {}
+          } else {
+            tcVoiceState.rate = next;
+            if (tcVoiceState.audio) tcVoiceState.audio.playbackRate = next;
+          }
+        }
+        return;
+      }
+
+      // 2. Tap anywhere on waveform to seek
+      const wave = e.target.closest(".msg-voice-card .voice-wave");
+      if (wave) {
+        const card = wave.closest(".msg-voice-card");
+        const btn = card && card.querySelector(".voice-play-btn");
+        if (!card || !btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const rect = wave.getBoundingClientRect();
+        const ratio = rect.width > 0 ? Math.max(0, Math.min(0.98, (e.clientX - rect.left) / rect.width)) : 0;
+        togglePlayVoiceCard(card, btn, ratio);
+        return;
+      }
+
+      // 3. Play / Pause circular button
       const btn = e.target.closest(".voice-play-btn");
       if (!btn) return;
       const card = btn.closest(".msg-voice-card");
