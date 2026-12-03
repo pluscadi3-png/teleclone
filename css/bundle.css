@@ -11657,3 +11657,21 @@ html body #chat-composer #composer-action-btn {
 html body #active-chat-shell #messages-container {
  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 88px) !important;
 }
+html body #tcQuickToast,
+html body #toast-container,
+html body .toast-container,
+html body .toast,
+html body .tc-toast,
+html body .tc-quick-toast,
+html body .app-toast,
+html body .tc-snackbar,
+html body .snackbar,
+html body .showToast,
+html body #toast,
+html body .toastContainer {
+ display: none !important;
+ opacity: 0 !important;
+ visibility: hidden !important;
+ pointer-events: none !important;
+ transform: scale(0) !important;
+}
