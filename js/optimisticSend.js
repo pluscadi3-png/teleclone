@@ -2,6 +2,34 @@
   "use strict";
 
   const resolvedTempIds = new Set();
+  const activeInFlightTempIds = new Set();
+
+  function extractTempCreatedAt(m) {
+    if (!m) return 0;
+    const direct = Number(m._createdAt || m.timestamp || 0);
+    if (Number.isFinite(direct) && direct > 1000000000000) return direct;
+    const match = String(m._tempId || m.id || "").match(/^temp_(\d{10,})_/);
+    return match ? Number(match[1]) : 0;
+  }
+
+  function sortMessagesClean(list) {
+    if (!Array.isArray(list) || list.length < 2) return list;
+    list.sort((a, b) => {
+      const aId = String(a && a.id || "");
+      const bId = String(b && b.id || "");
+      const aLivePend = Boolean(a && a._pending && activeInFlightTempIds.has(a._tempId || aId));
+      const bLivePend = Boolean(b && b._pending && activeInFlightTempIds.has(b._tempId || bId));
+      if (aLivePend && bLivePend) return extractTempCreatedAt(a) - extractTempCreatedAt(b);
+      if (aLivePend !== bLivePend) return aLivePend ? 1 : -1;
+      const aNum = Number(aId);
+      const bNum = Number(bId);
+      const aOk = Number.isFinite(aNum) && aNum > 0;
+      const bOk = Number.isFinite(bNum) && bNum > 0;
+      if (aOk && bOk && aNum !== bNum) return aNum - bNum;
+      return (extractTempCreatedAt(a) || Number(a && a.timestamp || 0)) - (extractTempCreatedAt(b) || Number(b && b.timestamp || 0));
+    });
+    return list;
+  }
   const pendingRawUploads = new Map(); // chatId -> tempId (for uiFixes + button)
 
   function getStoreObj() {
@@ -149,6 +177,7 @@
       status: "sending"
     };
 
+    activeInFlightTempIds.add(tempId);
     chat.messages.push(pendingMsg);
 
     const preview =
@@ -196,7 +225,7 @@
         if (!chat.messages.some((m) => String(m.id) === String(serverMsg.id))) {
           chat.messages.push({ ...serverMsg, status: serverMsg.status || "sent", _justConfirmedAt: nowMs });
         }
-        if (tempId) resolvedTempIds.add(tempId);
+        if (tempId) { resolvedTempIds.add(tempId); activeInFlightTempIds.delete(tempId); }
         refreshChatUI(cid, true);
       }
       return;
@@ -230,6 +259,7 @@
       if (old.attachment) delete old.attachment._uploading;
     }
 
+    sortMessagesClean(chat.messages);
     refreshChatUI(cid, false);
   }
 
@@ -242,6 +272,7 @@
     const m = chat.messages.find((x) => x._tempId === tempId || String(x.id) === String(tempId));
     if (!m) return;
 
+    activeInFlightTempIds.delete(tempId);
     m._pending = false;
     m.status = "failed";
     if (m.attachment) delete m.attachment._uploading;
@@ -291,13 +322,15 @@
     if (matchIdx === -1) return false;
 
     const old = chat.messages[matchIdx];
-    if (old._tempId) resolvedTempIds.add(old._tempId);
+    if (old._tempId) { resolvedTempIds.add(old._tempId); activeInFlightTempIds.delete(old._tempId); }
+    activeInFlightTempIds.delete(String(old.id || ""));
     chat.messages[matchIdx] = {
       ...serverMsg,
       status: serverMsg.status || "sent",
       _justConfirmedAt: Date.now()
     };
     releaseBlobLater(old._localUrl);
+    sortMessagesClean(chat.messages);
     return true;
   }
 
@@ -411,29 +444,33 @@
       const mid = String(m.id || "");
       if (serverIds.has(mid)) return false;
 
-      const isTemp = Boolean(m._pending || mid.startsWith("temp_") || (m._tempId && String(m._tempId).startsWith("temp_")));
+      const tid = String(m._tempId || (mid.startsWith("temp_") ? mid : ""));
+      const isTemp = Boolean(m._pending || mid.startsWith("temp_") || tid.startsWith("temp_") || m.status === "sending" || m.status === "failed");
       if (isTemp) {
-        if (m._tempId && resolvedTempIds.has(m._tempId)) return false;
-        if (resolvedTempIds.has(mid)) return false;
+        // Only keep temp messages actively in-flight in THIS session; purge all cached/failed/zombie temp_ entries!
+        if (!tid || !activeInFlightTempIds.has(tid) || !m._pending) return false;
+        if (resolvedTempIds.has(tid) || resolvedTempIds.has(mid)) {
+          activeInFlightTempIds.delete(tid);
+          return false;
+        }
 
-        // Drop stale/ghost temp bubbles older than 45s that are not actively sending
-        const age = now - Number(m._createdAt || m.timestamp || now);
-        if (!m._pending && age > 45000) return false;
-        if (age > 120000) return false;
+        const createdAt = extractTempCreatedAt(m);
+        if (!createdAt || now - createdAt > 60000) {
+          activeInFlightTempIds.delete(tid);
+          return false;
+        }
 
-        // Match against confirmed outgoing server messages around the same window (handles slow-network delivery)
         const mText = (m.text || "").trim();
         const mOrig = (m._origText || mText).trim();
         const mHasAtt = Boolean(m.attachment);
         const mType = mHasAtt ? (m.attachment.type || "") : "";
-        const mTs = Number(m._createdAt || m.timestamp || 0);
 
         const matchedSrv = srv.find((s) => {
           if (!s || s.sender !== "me") return false;
           const sid = String(s.id);
           if (usedServerIds.has(sid)) return false;
           const sTs = Number(s.timestamp || 0);
-          if (mTs && sTs && Math.abs(sTs - mTs) > 120000) return false;
+          if (createdAt && sTs && Math.abs(sTs - createdAt) > 180000) return false;
 
           const sHasAtt = Boolean(s.attachment);
           if (mHasAtt !== sHasAtt) return false;
@@ -447,8 +484,8 @@
 
         if (matchedSrv) {
           usedServerIds.add(String(matchedSrv.id));
-          if (m._tempId) resolvedTempIds.add(m._tempId);
-          if (mid.startsWith("temp_")) resolvedTempIds.add(mid);
+          resolvedTempIds.add(tid);
+          activeInFlightTempIds.delete(tid);
           releaseBlobLater(m._localUrl);
           return false;
         }
@@ -465,16 +502,7 @@
     });
 
     const combined = srv.concat(extraLocal);
-    combined.sort((a, b) => {
-      const aPend = Boolean(a._pending || String(a.id || "").startsWith("temp_"));
-      const bPend = Boolean(b._pending || String(b.id || "").startsWith("temp_"));
-      if (aPend && bPend) return Number(a._createdAt || a.timestamp || 0) - Number(b._createdAt || b.timestamp || 0);
-      if (aPend !== bPend) return aPend ? 1 : -1;
-      const aNum = Number(a.id);
-      const bNum = Number(b.id);
-      if (Number.isFinite(aNum) && Number.isFinite(bNum) && aNum !== bNum) return aNum - bNum;
-      return Number(a.timestamp || 0) - Number(b.timestamp || 0);
-    });
+    sortMessagesClean(combined);
     return combined;
   }
 
@@ -484,6 +512,7 @@
     markSent,
     markFailed,
     reconcileIncoming,
-    reconcileWithServerList
+    reconcileWithServerList,
+    sortMessagesClean
   };
 })();

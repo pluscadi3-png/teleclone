@@ -60,7 +60,15 @@
 
   // ===== 1. Instant Chat Snapshot (Eliminates Startup "No chats" Flash) =====
   function compactChatForCache(chat) {
-    const msgs = Array.isArray(chat.messages) ? chat.messages.slice(-25) : [];
+    const rawMsgs = Array.isArray(chat.messages) ? chat.messages : [];
+    const msgs = rawMsgs
+      .filter((m) => {
+        if (!m) return false;
+        const idStr = String(m.id || "");
+        if (m._pending || idStr.startsWith("temp_") || m.status === "sending" || m.status === "failed") return false;
+        return true;
+      })
+      .slice(-25);
     const cleanMsgs = msgs.map((m) => {
       let att = m.attachment || null;
       if (att && typeof att.src === "string" && att.src.startsWith("data:") && att.src.length > 2000) {
@@ -72,6 +80,7 @@
         senderName: m.senderName || "",
         text: m.text || "",
         time: m.time || "",
+        timestamp: Number(m.timestamp) || 0,
         status: m.status || "",
         edited: Boolean(m.edited),
         silent: Boolean(m.silent),
@@ -136,7 +145,26 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(key) || "null");
       if (parsed && Array.isArray(parsed.chats) && parsed.chats.length > 0) {
-        return parsed.chats;
+        let cleanedAny = false;
+        const sanitized = parsed.chats.map((c) => {
+          if (!c || !Array.isArray(c.messages)) return c;
+          const filtered = c.messages.filter((m) => {
+            if (!m) return false;
+            const idStr = String(m.id || "");
+            if (m._pending || idStr.startsWith("temp_") || m.status === "sending" || m.status === "failed") {
+              cleanedAny = true;
+              return false;
+            }
+            return true;
+          });
+          return { ...c, messages: filtered };
+        });
+        if (cleanedAny) {
+          try {
+            localStorage.setItem(key, JSON.stringify({ ts: parsed.ts || Date.now(), chats: sanitized }));
+          } catch (_) {}
+        }
+        return sanitized;
       }
     } catch (_) {}
     return null;

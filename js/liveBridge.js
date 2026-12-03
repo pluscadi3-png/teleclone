@@ -462,6 +462,9 @@
         if (!reconciled && !chat.messages.some((m) => String(m.id) === msg.id)) {
           msg._justConfirmedAt = Date.now();
           chat.messages.push(msg);
+          if (window.TCOptimistic && typeof window.TCOptimistic.sortMessagesClean === "function") {
+            window.TCOptimistic.sortMessagesClean(chat.messages);
+          }
         }
         _renderedMsgSig.set(cid, msgListSignature(chat.messages));
 
