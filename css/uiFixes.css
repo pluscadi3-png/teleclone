@@ -9984,3 +9984,197 @@ html[data-theme="light"] body #archive-view-header h2,
 html[data-theme="light"] body #archive-view-header .archive-title {
   color: #111827 !important;
 }
+
+
+/* === Telegram Archive Row Design, Smooth Pull-Down & Back Header (v90) === */
+/* Prevent Android WebView pull-to-refresh from swallowing chat-list pull-down */
+html body .sidebar,
+html body #chat-list {
+  overscroll-behavior-y: contain !important;
+}
+
+/* Collapsed Archive Row (default hidden above first chat) */
+html body #chat-list #archived-banner-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 13px !important;
+  max-height: 0 !important;
+  min-height: 0 !important;
+  opacity: 0 !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, padding 0.22s ease !important;
+}
+
+/* Smoothly Revealed Archive Row on Pull-Down */
+html body.tc-archive-revealed #chat-list #archived-banner-row,
+html body.tc-stories-open #chat-list #archived-banner-row,
+html body #chat-list #archived-banner-row.tc-archive-force-open {
+  max-height: 82px !important;
+  min-height: 70px !important;
+  opacity: 1 !important;
+  padding: 10px 14px !important;
+  margin: 0 !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+
+html body #chat-list #archived-banner-row:active {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Exact Telegram Green Circular Archive Box Icon */
+html body #archived-banner-row .archived-banner-icon {
+  width: 52px !important;
+  height: 52px !important;
+  min-width: 52px !important;
+  border-radius: 50% !important;
+  background: linear-gradient(180deg, #83c25b 0%, #6ba847 100%) !important;
+  color: #ffffff !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-shadow: none !important;
+}
+
+html body #archived-banner-row .archived-banner-icon svg {
+  width: 26px !important;
+  height: 26px !important;
+  display: block !important;
+}
+
+html body #archived-banner-row .archived-banner-meta {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 3px !important;
+}
+
+html body #archived-banner-row .archived-banner-title {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.1px !important;
+}
+
+html body #archived-banner-row .archived-banner-sub {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  color: #8c929c !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* Muted Grey Telegram Count Pill on Right */
+html body #archived-banner-row .archived-count-pill {
+  min-width: 23px !important;
+  height: 23px !important;
+  padding: 0 7px !important;
+  border-radius: 12px !important;
+  background: #484c52 !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* Inside Archived Chats View: replace TeleClone header with clean sticky "? Archived Chats" bar */
+html body .app-container .sidebar:has(#chat-list .archived-view-header) > header.sidebar-header,
+html body .app-container .sidebar:has(#chat-list .archived-view-header) > #folders-bar,
+html body .app-container .sidebar:has(#chat-list .archived-view-header) > #stories-bar {
+  display: none !important;
+}
+
+html body #chat-list .archived-view-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 32 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px) 14px 10px 12px !important;
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  min-height: 54px !important;
+  box-sizing: border-box !important;
+}
+
+html body #chat-list .archived-view-header #archived-back-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+}
+
+html body #chat-list .archived-view-header #archived-back-btn:active {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+html body #chat-list .archived-view-header #archived-back-btn svg {
+  display: block !important;
+  width: 22px !important;
+  height: 22px !important;
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+}
+
+html body #chat-list .archived-view-header span,
+html body #chat-list .archived-view-header strong,
+html body #chat-list .archived-view-header h2 {
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+/* Light theme support */
+html[data-theme="light"] body #archived-banner-row .archived-banner-title,
+html[data-theme="light"] body #chat-list .archived-view-header span,
+html[data-theme="light"] body #chat-list .archived-view-header strong,
+html[data-theme="light"] body #chat-list .archived-view-header h2 {
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body #chat-list .archived-view-header {
+  background: #ffffff !important;
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+html[data-theme="light"] body #chat-list .archived-view-header #archived-back-btn {
+  background: rgba(0, 0, 0, 0.07) !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body #chat-list .archived-view-header #archived-back-btn svg {
+  stroke: #111827 !important;
+}

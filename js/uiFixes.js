@@ -326,7 +326,7 @@
     if (viewingArchived) {
       chatList.innerHTML = `
         <div class="archived-view-header">
-          <button type="button" id="archived-back-btn" class="icon-btn" title="Back">←</button>
+          <button type="button" id="archived-back-btn" class="icon-btn tc-arch-back-btn" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
           <span>Archived Chats (${archivedChats.length})</span>
         </div>
         ${
@@ -382,7 +382,7 @@
       banner.id = "archived-banner-row";
       banner.className = "archived-banner-row";
       banner.innerHTML = `
-        <div class="archived-banner-icon">📦</div>
+        <div class="archived-banner-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="4" width="18" height="4" rx="1.6" fill="#ffffff"/><path d="M4.5 9.2H19.5V17.4C19.5 18.84 18.34 20 16.9 20H7.1C5.66 20 4.5 18.84 4.5 17.4V9.2Z" fill="#ffffff"/><path d="M12 11.4V16.6M12 16.6L9.6 14.2M12 16.6L14.4 14.2" stroke="#74b451" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div class="archived-banner-meta">
           <div class="archived-banner-title">Archived Chats</div>
           <div class="archived-banner-sub">${esc(archivedChats.map((c) => c.name).join(", "))}</div>
@@ -390,6 +390,7 @@
         <span class="archived-count-pill">${archivedChats.length}</span>
       `;
       banner.onclick = () => {
+        document.body.classList.remove("tc-archive-revealed", "tc-stories-open");
         viewingArchived = true;
         if (window.App) window.App.renderAll();
       };
@@ -1652,7 +1653,7 @@
   document.addEventListener(
     "click",
     (e) => {
-      if (e.target.closest("#archived-banner-row, .bottom-nav, [data-nav], [data-tab]")) {
+      if (e.target.closest(".bottom-nav, [data-nav], [data-tab]")) {
         setPullReveal(false);
       }
     },

@@ -342,12 +342,118 @@
     }
   }
 
+    function bindArchivePullReveal() {
+    if (window._tcArchPullV90) return;
+    window._tcArchPullV90 = true;
+
+    const sidebar = document.querySelector(".sidebar");
+    if (!sidebar) return;
+
+    const setReveal = (open) => {
+      const row = document.getElementById("archived-banner-row");
+      if (open && !row) return;
+      document.body.classList.toggle("tc-archive-revealed", open);
+      document.body.classList.toggle("tc-stories-open", open);
+      if (row) row.classList.toggle("tc-archive-force-open", open);
+    };
+
+    const isChatsHome = () => {
+      const app = document.querySelector(".app-container");
+      if (app && app.classList.contains("mobile-chat-open")) return false;
+      const tabPanel = document.getElementById("sidebar-tab-panel");
+      if (tabPanel && !tabPanel.classList.contains("hidden")) return false;
+      const archHdr = document.querySelector("#chat-list .archived-view-header");
+      if (archHdr) return false;
+      return true;
+    };
+
+    let sY = 0;
+    let sX = 0;
+    let ready = false;
+
+    sidebar.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!e.touches || e.touches.length !== 1 || !isChatsHome()) {
+          ready = false;
+          return;
+        }
+        if (e.target.closest(".modal, #bottom-nav, #folders-bar, #stories-bar")) {
+          ready = false;
+          return;
+        }
+        const list = document.getElementById("chat-list");
+        sY = e.touches[0].clientY;
+        sX = e.touches[0].clientX;
+        ready = !list || list.scrollTop <= 10;
+      },
+      { passive: true }
+    );
+
+    sidebar.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!e.touches || e.touches.length !== 1 || !isChatsHome()) return;
+        const dy = e.touches[0].clientY - sY;
+        const dx = e.touches[0].clientX - sX;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) return;
+
+        if (ready && dy > 22) {
+          setReveal(true);
+        } else if (document.body.classList.contains("tc-archive-revealed") && dy < -30) {
+          setReveal(false);
+        }
+      },
+      { passive: true }
+    );
+
+    // Desktop trackpad / mouse wheel reveal at top of chat list
+    sidebar.addEventListener(
+      "wheel",
+      (e) => {
+        if (!isChatsHome()) return;
+        const list = document.getElementById("chat-list");
+        if (e.deltaY < -10 && (!list || list.scrollTop <= 4)) {
+          setReveal(true);
+        } else if (e.deltaY > 18 && document.body.classList.contains("tc-archive-revealed")) {
+          setReveal(false);
+        }
+      },
+      { passive: true }
+    );
+
+    const chatList = document.getElementById("chat-list");
+    if (chatList) {
+      chatList.addEventListener(
+        "scroll",
+        () => {
+          if (chatList.scrollTop > 48 && document.body.classList.contains("tc-archive-revealed")) {
+            setReveal(false);
+          }
+        },
+        { passive: true }
+      );
+    }
+
+    // Tapping bottom "Chats" tab also exits uiFixes.js Archived Chats view cleanly
+    const bNav = document.getElementById("bottom-nav");
+    if (bNav) {
+      bNav.addEventListener("click", (e) => {
+        const chatsBtn = e.target.closest('[data-tab="chats"], [data-nav="chats"], .bottom-nav-item:first-child');
+        if (!chatsBtn) return;
+        const backBtn = document.getElementById("archived-back-btn");
+        if (backBtn) backBtn.click();
+      });
+    }
+  }
+
     function boot() {
     bindChatHeaderSafeTop();
     bindSidebarSearchToggle();
     bindProfileStickyHeader();
     bindComposerHeightSync();
     bindArchiveAndSearchGuard();
+    bindArchivePullReveal();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();

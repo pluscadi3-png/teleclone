@@ -9630,7 +9630,7 @@ function renderAttachmentHtml(att, msg) {
     if (viewingArchived) {
       chatList.innerHTML = `
         <div class="archived-view-header">
-          <button type="button" id="archived-back-btn" class="icon-btn" title="Back">←</button>
+          <button type="button" id="archived-back-btn" class="icon-btn tc-arch-back-btn" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
           <span>Archived Chats (${archivedChats.length})</span>
         </div>
         ${
@@ -9686,7 +9686,7 @@ function renderAttachmentHtml(att, msg) {
       banner.id = "archived-banner-row";
       banner.className = "archived-banner-row";
       banner.innerHTML = `
-        <div class="archived-banner-icon">📦</div>
+        <div class="archived-banner-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="4" width="18" height="4" rx="1.6" fill="#ffffff"/><path d="M4.5 9.2H19.5V17.4C19.5 18.84 18.34 20 16.9 20H7.1C5.66 20 4.5 18.84 4.5 17.4V9.2Z" fill="#ffffff"/><path d="M12 11.4V16.6M12 16.6L9.6 14.2M12 16.6L14.4 14.2" stroke="#74b451" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div class="archived-banner-meta">
           <div class="archived-banner-title">Archived Chats</div>
           <div class="archived-banner-sub">${esc(archivedChats.map((c) => c.name).join(", "))}</div>
@@ -9694,6 +9694,7 @@ function renderAttachmentHtml(att, msg) {
         <span class="archived-count-pill">${archivedChats.length}</span>
       `;
       banner.onclick = () => {
+        document.body.classList.remove("tc-archive-revealed", "tc-stories-open");
         viewingArchived = true;
         if (window.App) window.App.renderAll();
       };
@@ -10956,7 +10957,7 @@ function renderAttachmentHtml(att, msg) {
   document.addEventListener(
     "click",
     (e) => {
-      if (e.target.closest("#archived-banner-row, .bottom-nav, [data-nav], [data-tab]")) {
+      if (e.target.closest(".bottom-nav, [data-nav], [data-tab]")) {
         setPullReveal(false);
       }
     },
@@ -20294,12 +20295,118 @@ function renderAttachmentHtml(att, msg) {
     }
   }
 
+    function bindArchivePullReveal() {
+    if (window._tcArchPullV90) return;
+    window._tcArchPullV90 = true;
+
+    const sidebar = document.querySelector(".sidebar");
+    if (!sidebar) return;
+
+    const setReveal = (open) => {
+      const row = document.getElementById("archived-banner-row");
+      if (open && !row) return;
+      document.body.classList.toggle("tc-archive-revealed", open);
+      document.body.classList.toggle("tc-stories-open", open);
+      if (row) row.classList.toggle("tc-archive-force-open", open);
+    };
+
+    const isChatsHome = () => {
+      const app = document.querySelector(".app-container");
+      if (app && app.classList.contains("mobile-chat-open")) return false;
+      const tabPanel = document.getElementById("sidebar-tab-panel");
+      if (tabPanel && !tabPanel.classList.contains("hidden")) return false;
+      const archHdr = document.querySelector("#chat-list .archived-view-header");
+      if (archHdr) return false;
+      return true;
+    };
+
+    let sY = 0;
+    let sX = 0;
+    let ready = false;
+
+    sidebar.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!e.touches || e.touches.length !== 1 || !isChatsHome()) {
+          ready = false;
+          return;
+        }
+        if (e.target.closest(".modal, #bottom-nav, #folders-bar, #stories-bar")) {
+          ready = false;
+          return;
+        }
+        const list = document.getElementById("chat-list");
+        sY = e.touches[0].clientY;
+        sX = e.touches[0].clientX;
+        ready = !list || list.scrollTop <= 10;
+      },
+      { passive: true }
+    );
+
+    sidebar.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!e.touches || e.touches.length !== 1 || !isChatsHome()) return;
+        const dy = e.touches[0].clientY - sY;
+        const dx = e.touches[0].clientX - sX;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) return;
+
+        if (ready && dy > 22) {
+          setReveal(true);
+        } else if (document.body.classList.contains("tc-archive-revealed") && dy < -30) {
+          setReveal(false);
+        }
+      },
+      { passive: true }
+    );
+
+    // Desktop trackpad / mouse wheel reveal at top of chat list
+    sidebar.addEventListener(
+      "wheel",
+      (e) => {
+        if (!isChatsHome()) return;
+        const list = document.getElementById("chat-list");
+        if (e.deltaY < -10 && (!list || list.scrollTop <= 4)) {
+          setReveal(true);
+        } else if (e.deltaY > 18 && document.body.classList.contains("tc-archive-revealed")) {
+          setReveal(false);
+        }
+      },
+      { passive: true }
+    );
+
+    const chatList = document.getElementById("chat-list");
+    if (chatList) {
+      chatList.addEventListener(
+        "scroll",
+        () => {
+          if (chatList.scrollTop > 48 && document.body.classList.contains("tc-archive-revealed")) {
+            setReveal(false);
+          }
+        },
+        { passive: true }
+      );
+    }
+
+    // Tapping bottom "Chats" tab also exits uiFixes.js Archived Chats view cleanly
+    const bNav = document.getElementById("bottom-nav");
+    if (bNav) {
+      bNav.addEventListener("click", (e) => {
+        const chatsBtn = e.target.closest('[data-tab="chats"], [data-nav="chats"], .bottom-nav-item:first-child');
+        if (!chatsBtn) return;
+        const backBtn = document.getElementById("archived-back-btn");
+        if (backBtn) backBtn.click();
+      });
+    }
+  }
+
     function boot() {
     bindChatHeaderSafeTop();
     bindSidebarSearchToggle();
     bindProfileStickyHeader();
     bindComposerHeightSync();
     bindArchiveAndSearchGuard();
+    bindArchivePullReveal();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();
