@@ -166,8 +166,55 @@
     setTimeout(fixChatHeaderSafeArea, 1400);
   }
 
+  function bindSidebarSearchToggle() {
+    if (window._tcSbSearchBound) return;
+    window._tcSbSearchBound = true;
+    const header = document.querySelector("header.sidebar-header");
+    const openBtn = document.getElementById("sidebar-search-open-btn");
+    const backBtn = document.getElementById("sidebar-search-back-btn");
+    const input = document.getElementById("global-search");
+    const clearBtn = document.getElementById("search-clear-btn");
+    if (!header || !openBtn || !backBtn || !input) return;
+
+    const openSearch = () => {
+      header.classList.add("tc-search-open");
+      setTimeout(() => {
+        try { input.focus(); } catch (_) {}
+      }, 30);
+    };
+
+    const closeSearch = () => {
+      header.classList.remove("tc-search-open");
+      if (input.value) {
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (clearBtn && !clearBtn.classList.contains("hidden")) {
+        clearBtn.click();
+      }
+      const tabs = document.getElementById("search-tabs");
+      if (tabs) tabs.classList.add("hidden");
+      try { input.blur(); } catch (_) {}
+    };
+
+    openBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      openSearch();
+    });
+
+    backBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      closeSearch();
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeSearch();
+    });
+  }
+
   function boot() {
     bindChatHeaderSafeTop();
+    bindSidebarSearchToggle();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();

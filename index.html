@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>TeleClone</title>
-  <link rel="stylesheet" href="css/bundle.css?v=79" />
+  <link rel="stylesheet" href="css/bundle.css?v=80" />
   <link rel="icon" type="image/png" href="/logo.png" />
   <link rel="apple-touch-icon" href="/logo.png" />
 </head>
@@ -96,11 +96,29 @@
       
       <!-- Top Bar -->
       <header class="sidebar-header">
-        <button id="menu-btn" class="icon-btn" title="Menu" aria-label="Open Menu">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
+        <div class="tc-sb-title-row">
+          <span class="tc-sb-brand">TeleClone</span>
+          <div class="tc-sb-actions">
+            <button id="sidebar-search-open-btn" class="icon-btn tc-sb-icon" title="Search" aria-label="Search chats">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7.5"></circle>
+                <line x1="20.5" y1="20.5" x2="16.4" y2="16.4"></line>
+              </svg>
+            </button>
+            <button id="menu-btn" class="icon-btn tc-sb-icon" title="Menu" aria-label="Open Menu">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                <circle cx="12" cy="5.5" r="1.9"></circle>
+                <circle cx="12" cy="12" r="1.9"></circle>
+                <circle cx="12" cy="18.5" r="1.9"></circle>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button id="sidebar-search-back-btn" class="icon-btn tc-sb-search-back" title="Close search" aria-label="Close search">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
         </button>
 
@@ -543,6 +561,6 @@
   </div>
 
 
-  <script src="js/bundle.js?v=79"></script>
+  <script src="js/bundle.js?v=80"></script>
 </body>
 </html>

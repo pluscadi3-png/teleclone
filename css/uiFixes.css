@@ -8906,3 +8906,104 @@ html body .story-progress-track {
 html body .story-viewer-header {
   top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 20px) !important;
 }
+
+
+/* === Telegram Main Top Bar (v80) === */
+html body .app-container .sidebar > header.sidebar-header,
+html body .app-container header.sidebar-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px) !important;
+  padding-right: 10px !important;
+  padding-bottom: 10px !important;
+  padding-left: 16px !important;
+  min-height: calc(56px + var(--tc-safe-top, env(safe-area-inset-top, 0px))) !important;
+  background: var(--bg-primary, #18191c) !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+
+html body header.sidebar-header .tc-sb-title-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  gap: 8px !important;
+}
+
+html body header.sidebar-header .tc-sb-brand {
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.25px !important;
+  color: #ffffff !important;
+  line-height: 1.2 !important;
+  user-select: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html body header.sidebar-header .tc-sb-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+html body header.sidebar-header .tc-sb-icon,
+html body header.sidebar-header .tc-sb-search-back {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  border-radius: 50% !important;
+  color: #ffffff !important;
+  background: transparent !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+html body header.sidebar-header .tc-sb-icon:active,
+html body header.sidebar-header .tc-sb-search-back:active {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Default state: hide search input & back arrow until magnifying glass is tapped */
+html body header.sidebar-header:not(.tc-search-open) .tc-sb-search-back,
+html body header.sidebar-header:not(.tc-search-open) .search-box {
+  display: none !important;
+}
+
+/* Search open state: show back arrow + full search pill, hide title row */
+html body header.sidebar-header.tc-search-open {
+  padding-left: 8px !important;
+  padding-right: 12px !important;
+}
+
+html body header.sidebar-header.tc-search-open .tc-sb-title-row {
+  display: none !important;
+}
+
+html body header.sidebar-header.tc-search-open .tc-sb-search-back {
+  display: inline-flex !important;
+}
+
+html body header.sidebar-header.tc-search-open .search-box {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 40px !important;
+  border-radius: 20px !important;
+}
+
+/* Light theme support */
+html[data-theme="light"] body header.sidebar-header .tc-sb-brand,
+html[data-theme="light"] body header.sidebar-header .tc-sb-icon,
+html[data-theme="light"] body header.sidebar-header .tc-sb-search-back {
+  color: #111827 !important;
+}
