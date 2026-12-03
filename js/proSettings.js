@@ -10,6 +10,7 @@
 
   const DEFAULT_PREFS = {
     theme: "oled",
+    bubbleColor: "theme",
     wallpaper: "default",
     fontSize: 15,
     animations: true,
@@ -316,6 +317,28 @@
     body.classList.add(`tc-theme-${p.theme || "oled"}`);
     root.setAttribute("data-theme", p.theme === "light" ? "light" : "dark");
     root.style.setProperty("--tc-msg-font-size", `${Number(p.fontSize) || 15}px`);
+
+    // Outgoing Media & Voice Bubble Theme Colors (v91)
+    const themePalettes = {
+      oled: { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
+      dark: { bg: "linear-gradient(155deg, #7462e8 0%, #6150d4 58%, #5040ba 100%)", solid: "#6150d4", accent: "#8c7dff" },
+      blue: { bg: "linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%)", solid: "#2674bd", accent: "#3ea6ff" },
+      light: { bg: "linear-gradient(155deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%)", solid: "#2563eb", accent: "#2563eb" }
+    };
+    const customPalettes = {
+      green: { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
+      amber: { bg: "linear-gradient(155deg, #c98642 0%, #b87231 58%, #a66228 100%)", solid: "#b87231", accent: "#e09b52" },
+      blue: { bg: "linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%)", solid: "#2674bd", accent: "#3ea6ff" },
+      purple: { bg: "linear-gradient(155deg, #7b66eb 0%, #6651d6 58%, #5340ba 100%)", solid: "#6651d6", accent: "#9583ff" },
+      teal: { bg: "linear-gradient(155deg, #25968a 0%, #1d7f74 58%, #16685f 100%)", solid: "#1d7f74", accent: "#3cc4b5" },
+      rose: { bg: "linear-gradient(155deg, #c95272 0%, #b0415f 58%, #96334e 100%)", solid: "#b0415f", accent: "#eb7392" },
+      slate: { bg: "linear-gradient(155deg, #3b4252 0%, #2e3440 58%, #252a34 100%)", solid: "#2e3440", accent: "#8fa3bf" }
+    };
+    const basePal = themePalettes[p.theme || "oled"] || themePalettes.oled;
+    const activePal = (p.bubbleColor && p.bubbleColor !== "theme" && customPalettes[p.bubbleColor]) || basePal;
+    root.style.setProperty("--tc-out-bubble-bg", activePal.bg);
+    root.style.setProperty("--tc-out-bubble-solid", activePal.solid);
+    root.style.setProperty("--tc-theme-accent", activePal.accent);
 
     // Wallpaper
     const customImg = localStorage.getItem(WALLPAPER_IMG_KEY) || "";
@@ -1087,6 +1110,28 @@
                 )
                 .join("")}
             </div>
+            <div class="tc-st-card-label" style="margin-top:14px;"><span>Bubble Color</span></div>
+            <div class="tc-st-color-row">
+              ${[
+                { id: "theme", name: "Auto", color: "conic-gradient(#7bc65b, #3ea6ff, #7c6af7, #c98642, #7bc65b)" },
+                { id: "green", name: "Green", color: "#5a9c3b" },
+                { id: "amber", name: "Amber", color: "#c98642" },
+                { id: "blue", name: "Blue", color: "#3288d6" },
+                { id: "purple", name: "Purple", color: "#7b66eb" },
+                { id: "teal", name: "Teal", color: "#25968a" },
+                { id: "rose", name: "Rose", color: "#c95272" },
+                { id: "slate", name: "Slate", color: "#3b4252" }
+              ]
+                .map(
+                  (c) => `
+                  <button type="button" class="tc-st-color-chip ${(p.bubbleColor || "theme") === c.id ? "active" : ""}" data-set-bubble-color="${c.id}" title="${c.name}">
+                    <span class="tc-st-color-dot" style="background:${c.color};"></span>
+                    <span>${c.name}</span>
+                  </button>
+                `
+                )
+                .join("")}
+            </div>
           </div>
 
           <div class="tc-st-card tc-st-form-card">
@@ -1126,7 +1171,13 @@
 
       panel.querySelectorAll("[data-set-theme]").forEach((b) => {
         b.onclick = () => {
-          savePrefs({ theme: b.dataset.setTheme });
+          savePrefs({ theme: b.dataset.setTheme, bubbleColor: "theme" });
+          renderSettingsView();
+        };
+      });
+      panel.querySelectorAll("[data-set-bubble-color]").forEach((b) => {
+        b.onclick = () => {
+          savePrefs({ bubbleColor: b.dataset.setBubbleColor });
           renderSettingsView();
         };
       });

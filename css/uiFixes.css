@@ -10178,3 +10178,227 @@ html[data-theme="light"] body #chat-list .archived-view-header #archived-back-bt
 html[data-theme="light"] body #chat-list .archived-view-header #archived-back-btn svg {
   stroke: #111827 !important;
 }
+
+
+/* === Compact Media/Audio Frames & Theme-Synced Bubble Colors (v91) === */
+/* Fallback CSS variables per Theme class */
+:root,
+body.tc-theme-oled {
+  --tc-out-bubble-bg: linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%);
+  --tc-out-bubble-solid: #4b8630;
+  --tc-theme-accent: #7bc65b;
+}
+
+body.tc-theme-dark {
+  --tc-out-bubble-bg: linear-gradient(155deg, #7462e8 0%, #6150d4 58%, #5040ba 100%);
+  --tc-out-bubble-solid: #6150d4;
+  --tc-theme-accent: #8c7dff;
+}
+
+body.tc-theme-blue {
+  --tc-out-bubble-bg: linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%);
+  --tc-out-bubble-solid: #2674bd;
+  --tc-theme-accent: #3ea6ff;
+}
+
+body.tc-theme-light {
+  --tc-out-bubble-bg: linear-gradient(155deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
+  --tc-out-bubble-solid: #2563eb;
+  --tc-theme-accent: #2563eb;
+}
+
+/* 1. Slim, compact coloured frame around Outgoing & Incoming Media (Photo/Video/Album) */
+html body #messages-container .msg-row.outgoing .msg-bubble:has(.msg-media-wrap, .tc-album-grid, .tc-chat-call-card) {
+  background: var(--tc-out-bubble-bg) !important;
+  border-radius: 14px !important;
+  border-bottom-right-radius: 5px !important;
+  padding: 3px !important;
+  gap: 2px !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-bubble:has(.msg-media-wrap, .tc-album-grid, .tc-chat-call-card) {
+  border-radius: 14px !important;
+  border-bottom-left-radius: 5px !important;
+  padding: 3px !important;
+  gap: 2px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble .msg-media-wrap {
+  max-width: min(232px, 64vw) !important;
+  border-radius: 11px !important;
+  min-height: 96px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble .msg-media-wrap .msg-media-img,
+html body #messages-container .msg-row .msg-bubble .msg-media-wrap .msg-media-video {
+  max-height: 245px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.msg-media-wrap, .tc-album-grid) > .msg-meta {
+  font-size: 10.5px !important;
+  line-height: 1.15 !important;
+  padding: 1px 6px 0 !important;
+  margin: 0 !important;
+  gap: 4px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.msg-media-wrap, .tc-album-grid) > .msg-text,
+html body #messages-container .msg-row .msg-bubble:has(.msg-media-wrap, .tc-album-grid) .msg-translated-orig,
+html body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) > .msg-text,
+html body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) .msg-translated-orig {
+  font-size: 12.5px !important;
+  line-height: 1.3 !important;
+  padding: 2px 5px 2px !important;
+  margin: 0 !important;
+}
+
+/* 2. Slim, compact Audio / Voice Message Bubble synced to Theme Color */
+html body #messages-container .msg-row.outgoing .msg-bubble:has(.msg-voice-card) {
+  background: var(--tc-out-bubble-bg) !important;
+  border-radius: 15px !important;
+  border-bottom-right-radius: 5px !important;
+  padding: 5px 9px 6px !important;
+  gap: 2px !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-bubble:has(.msg-voice-card) {
+  border-radius: 15px !important;
+  border-bottom-left-radius: 5px !important;
+  padding: 5px 9px 6px !important;
+  gap: 2px !important;
+}
+
+html body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) > .msg-meta {
+  font-size: 10.5px !important;
+  line-height: 1.1 !important;
+  padding: 0 2px !important;
+  margin: 0 !important;
+}
+
+html body #messages-container .msg-voice-card {
+  width: min(214px, 60vw) !important;
+  min-width: 184px !important;
+  gap: 8px !important;
+  padding: 1px 0 !important;
+}
+
+html body #messages-container .msg-voice-card .voice-play-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+}
+
+html body #messages-container .msg-voice-card .voice-play-btn svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .voice-play-btn {
+  background: #ffffff !important;
+  color: var(--tc-out-bubble-solid) !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .voice-play-btn {
+  background: var(--tc-theme-accent) !important;
+  color: #ffffff !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-body {
+  gap: 3px !important;
+}
+
+html body #messages-container .msg-voice-card .voice-wave,
+html body #messages-container .msg-voice-card .tc-v-bars {
+  flex: 0 0 19px !important;
+  height: 19px !important;
+  min-height: 19px !important;
+  max-height: 19px !important;
+  gap: 2px !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-bar {
+  min-width: 2px !important;
+  max-width: 3px !important;
+  min-height: 3px !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-bar.is-played,
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-dot {
+  background: var(--tc-theme-accent) !important;
+}
+
+html body #messages-container .msg-voice-card .voice-duration {
+  font-size: 11px !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-speed {
+  padding: 1px 6px !important;
+  font-size: 10px !important;
+}
+
+html body #messages-container .msg-voice-card .tc-v-speed.is-fast {
+  color: var(--tc-out-bubble-solid) !important;
+}
+
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-speed.is-fast {
+  background: var(--tc-theme-accent) !important;
+  color: #ffffff !important;
+}
+
+/* 3. Compact Call Card padding */
+html body #messages-container .msg-row .msg-bubble:has(.tc-chat-call-card) {
+  padding: 5px 8px !important;
+}
+
+/* 4. Live Bubble Color Preview & Swatch Picker inside Chat Settings */
+html body .tc-st-preview-bubble {
+  background: var(--tc-out-bubble-bg) !important;
+  color: #ffffff !important;
+}
+
+html body .tc-st-color-row {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 8px !important;
+  margin-top: 8px !important;
+}
+
+html body .tc-st-color-chip {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 8px 4px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: #d1d5db !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+html body .tc-st-color-chip.active {
+  border-color: var(--tc-theme-accent) !important;
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #ffffff !important;
+}
+
+html body .tc-st-color-dot {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(255, 255, 255, 0.32) !important;
+  box-sizing: border-box !important;
+}
+
+html[data-theme="light"] body .tc-st-color-chip {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  background: rgba(0, 0, 0, 0.04) !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] body .tc-st-color-chip.active {
+  color: #0f172a !important;
+}
