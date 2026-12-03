@@ -9007,3 +9007,86 @@ html[data-theme="light"] body header.sidebar-header .tc-sb-icon,
 html[data-theme="light"] body header.sidebar-header .tc-sb-search-back {
   color: #111827 !important;
 }
+
+/* === Chats-Only Top Bar & Full-Height Messages (v81) === */
+/* 1. Show "TeleClone" top bar ONLY on main Chats screen; hide on Contacts, Settings & Profile tabs */
+html body .app-container .sidebar > header.sidebar-header.hidden,
+html body .app-container header.sidebar-header.hidden,
+html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > header.sidebar-header,
+html body .app-container .sidebar:has(#bottom-nav .bottom-nav-item.active:not([data-tab="chats"])) > header.sidebar-header {
+  display: none !important;
+}
+
+/* Ensure Contacts tab stays cleanly below Android status bar when main top bar is hidden */
+html body .sidebar #sidebar-tab-panel:not(.hidden):not(.tc-pro-settings-panel):not(.tc-pro-profile-panel) {
+  padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+  box-sizing: border-box !important;
+}
+
+/* 2. Let chat messages extend 100% down behind floating composer & Android nav buttons */
+html body #active-chat-shell #messages-container,
+html body .active-chat-shell .messages-container {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 78px) !important;
+  box-sizing: border-box !important;
+}
+
+html body #active-chat-shell #chat-composer,
+html body .app-container #chat-composer,
+html body .app-container .chat-composer {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 35 !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+
+html body #active-chat-shell #chat-composer > * {
+  pointer-events: auto !important;
+}
+
+html body #active-chat-shell #composer-banner {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 64px) !important;
+  z-index: 34 !important;
+  margin: 0 10px !important;
+}
+
+html body #active-chat-shell:has(#composer-banner:not(.hidden)) #messages-container {
+  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 132px) !important;
+}
+
+html body #active-chat-shell:has(#composer-banner:not(.hidden)) #scroll-bottom-btn {
+  bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 124px) !important;
+}
+
+html body #active-chat-shell #bot-start-bar {
+  position: absolute !important;
+  left: 10px !important;
+  right: 10px !important;
+  bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px) !important;
+  z-index: 36 !important;
+}
+
+html body #active-chat-shell .composer-popup {
+  bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 66px) !important;
+  z-index: 42 !important;
+}
+
+html body #active-chat-shell:has(#bot-reply-keyboard:not(.hidden)) #chat-composer {
+  position: relative !important;
+  padding-bottom: 8px !important;
+}
+
+html body #active-chat-shell:has(#bot-reply-keyboard:not(.hidden)) #bot-reply-keyboard {
+  padding-bottom: calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px) !important;
+}
+
+html body #active-chat-shell:has(#bot-reply-keyboard:not(.hidden)) #messages-container {
+  padding-bottom: 16px !important;
+}
