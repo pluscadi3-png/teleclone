@@ -11146,10 +11146,12 @@ html[data-theme="light"] body header.sidebar-header .tc-sb-icon,
 html[data-theme="light"] body header.sidebar-header .tc-sb-search-back {
  color: #111827 !important;
 }
-html body .app-container .sidebar > header.sidebar-header.hidden,
-html body .app-container header.sidebar-header.hidden,
 html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > header.sidebar-header,
-html body .app-container .sidebar:has(#bottom-nav .bottom-nav-item.active:not([data-tab="chats"])) > header.sidebar-header {
+html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > #search-tabs,
+html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > #stories-bar,
+html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > #folders-bar,
+html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > #archive-view-header,
+html body .app-container .sidebar:has(#sidebar-tab-panel:not(.hidden)) > #archived-banner {
  display: none !important;
 }
 html body .sidebar #sidebar-tab-panel:not(.hidden):not(.tc-pro-settings-panel):not(.tc-pro-profile-panel) {
