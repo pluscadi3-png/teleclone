@@ -1258,24 +1258,6 @@
             </div>
           </div>
         
-            </div>
-            <div class="tc-st-select-row">
-              <span>Profile Photos</span>
-              <select id="tcPrivPhoto" class="tc-st-select">
-                <option value="everybody" ${p.profilePhotoPrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.profilePhotoPrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.profilePhotoPrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
-            <div class="tc-st-select-row">
-              <span>Forwarded Messages Link</span>
-              <select id="tcPrivFwd" class="tc-st-select">
-                <option value="everybody" ${p.forwardLinkPrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.forwardLinkPrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.forwardLinkPrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
-          </div>
         </div>
       `;
 

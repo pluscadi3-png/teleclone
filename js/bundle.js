@@ -15107,24 +15107,6 @@ function renderAttachmentHtml(att, msg) {
             </div>
           </div>
         
-            </div>
-            <div class="tc-st-select-row">
-              <span>Profile Photos</span>
-              <select id="tcPrivPhoto" class="tc-st-select">
-                <option value="everybody" ${p.profilePhotoPrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.profilePhotoPrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.profilePhotoPrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
-            <div class="tc-st-select-row">
-              <span>Forwarded Messages Link</span>
-              <select id="tcPrivFwd" class="tc-st-select">
-                <option value="everybody" ${p.forwardLinkPrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.forwardLinkPrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.forwardLinkPrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
-          </div>
         </div>
       `;
 
@@ -20214,10 +20196,38 @@ function renderAttachmentHtml(att, msg) {
     syncProfileStickyHeader(panel);
   }
 
+    function bindComposerHeightSync() {
+    if (window._tcCompHBound) return;
+    window._tcCompHBound = true;
+    const shell = document.getElementById("active-chat-shell");
+    const comp = document.getElementById("chat-composer");
+    if (!shell || !comp) return;
+
+    const sync = () => {
+      const h = comp.offsetHeight || 64;
+      shell.style.setProperty("--tc-composer-h", h + "px");
+    };
+    sync();
+
+    if (typeof ResizeObserver === "function") {
+      try {
+        new ResizeObserver(sync).observe(comp);
+      } catch (_) {}
+    }
+    const inp = document.getElementById("msg-input");
+    if (inp) {
+      inp.addEventListener("input", () => requestAnimationFrame(sync));
+      inp.addEventListener("focus", () => setTimeout(sync, 40));
+      inp.addEventListener("blur", () => setTimeout(sync, 40));
+    }
+    window.addEventListener("resize", sync, { passive: true });
+  }
+
     function boot() {
     bindChatHeaderSafeTop();
     bindSidebarSearchToggle();
     bindProfileStickyHeader();
+    bindComposerHeightSync();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();

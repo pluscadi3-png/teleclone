@@ -255,10 +255,38 @@
     syncProfileStickyHeader(panel);
   }
 
+    function bindComposerHeightSync() {
+    if (window._tcCompHBound) return;
+    window._tcCompHBound = true;
+    const shell = document.getElementById("active-chat-shell");
+    const comp = document.getElementById("chat-composer");
+    if (!shell || !comp) return;
+
+    const sync = () => {
+      const h = comp.offsetHeight || 64;
+      shell.style.setProperty("--tc-composer-h", h + "px");
+    };
+    sync();
+
+    if (typeof ResizeObserver === "function") {
+      try {
+        new ResizeObserver(sync).observe(comp);
+      } catch (_) {}
+    }
+    const inp = document.getElementById("msg-input");
+    if (inp) {
+      inp.addEventListener("input", () => requestAnimationFrame(sync));
+      inp.addEventListener("focus", () => setTimeout(sync, 40));
+      inp.addEventListener("blur", () => setTimeout(sync, 40));
+    }
+    window.addEventListener("resize", sync, { passive: true });
+  }
+
     function boot() {
     bindChatHeaderSafeTop();
     bindSidebarSearchToggle();
     bindProfileStickyHeader();
+    bindComposerHeightSync();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();
