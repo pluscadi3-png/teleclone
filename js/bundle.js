@@ -19929,9 +19929,53 @@ function renderAttachmentHtml(att, msg) {
     });
   }
 
-  function boot() {
+  function syncProfileStickyHeader(panel) {
+    const root = panel && panel.querySelector(".tc-pf-root");
+    if (!root) return;
+    const topbar = root.querySelector(".tc-pf-topbar");
+    const nameEl = root.querySelector(".tc-pf-name");
+    const statusEl = root.querySelector(".tc-pf-status");
+    if (topbar && nameEl) {
+      let meta = topbar.querySelector(".tc-pf-sticky-meta");
+      if (!meta) {
+        meta = document.createElement("div");
+        meta.className = "tc-pf-sticky-meta";
+        meta.innerHTML = '<div class="tc-pf-sticky-name"></div><div class="tc-pf-sticky-status"></div>';
+        topbar.appendChild(meta);
+      }
+      const sn = meta.querySelector(".tc-pf-sticky-name");
+      const ss = meta.querySelector(".tc-pf-sticky-status");
+      if (sn) sn.textContent = (nameEl.textContent || "").trim();
+      if (ss) ss.textContent = statusEl ? (statusEl.textContent || "").trim() : "online";
+    }
+    root.classList.toggle("tc-pf-scrolled", panel.scrollTop > 46);
+  }
+
+  function bindProfileStickyHeader() {
+    if (window._tcPfStickyBound) return;
+    window._tcPfStickyBound = true;
+    const panel = document.getElementById("sidebar-tab-panel");
+    if (!panel) return;
+
+    panel.addEventListener(
+      "scroll",
+      () => syncProfileStickyHeader(panel),
+      { passive: true }
+    );
+
+    const mo = new MutationObserver(() => {
+      if (panel.querySelector(".tc-pf-root")) {
+        requestAnimationFrame(() => syncProfileStickyHeader(panel));
+      }
+    });
+    mo.observe(panel, { childList: true });
+    syncProfileStickyHeader(panel);
+  }
+
+    function boot() {
     bindChatHeaderSafeTop();
     bindSidebarSearchToggle();
+    bindProfileStickyHeader();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();
