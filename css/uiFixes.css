@@ -9896,3 +9896,91 @@ html body .tc-media-viewer .tc-mv-topbar {
   min-height: 0 !important;
   box-sizing: border-box !important;
 }
+
+
+/* === Archive Back Header & Search-Reset Visibility Fix (v89) === */
+/* Hide main TeleClone header while inside Archived Chats so Archive Back Header sits cleanly at top */
+html body .app-container .sidebar:has(#archive-view-header:not(.hidden)) > header.sidebar-header {
+  display: none !important;
+}
+
+html body .app-container .sidebar > #archive-view-header.hidden {
+  display: none !important;
+}
+
+html body .app-container .sidebar > #archive-view-header:not(.hidden) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px) 14px 10px 12px !important;
+  margin: 0 !important;
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  position: relative !important;
+  z-index: 32 !important;
+  flex-shrink: 0 !important;
+  min-height: 54px !important;
+  box-sizing: border-box !important;
+}
+
+html body #archive-view-header #exit-archive-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+}
+
+html body #archive-view-header #exit-archive-btn:active {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+html body #archive-view-header #exit-archive-btn svg {
+  display: block !important;
+  width: 22px !important;
+  height: 22px !important;
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+}
+
+html body #archive-view-header span,
+html body #archive-view-header h2,
+html body #archive-view-header .archive-title {
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] body .app-container .sidebar > #archive-view-header:not(.hidden) {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+html[data-theme="light"] body #archive-view-header #exit-archive-btn {
+  background: rgba(0, 0, 0, 0.07) !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body #archive-view-header #exit-archive-btn svg {
+  stroke: #111827 !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body #archive-view-header span,
+html[data-theme="light"] body #archive-view-header h2,
+html[data-theme="light"] body #archive-view-header .archive-title {
+  color: #111827 !important;
+}

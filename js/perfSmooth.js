@@ -185,10 +185,15 @@
 
     const closeSearch = () => {
       header.classList.remove("tc-search-open");
-      if (input.value) {
-        input.value = "";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.value = "";
+      if (window.Store && typeof window.Store.getState === "function") {
+        const st = window.Store.getState();
+        if (st) {
+          st.searchQuery = "";
+          st.searchFilter = "all";
+        }
       }
+      input.dispatchEvent(new Event("input", { bubbles: true }));
       if (clearBtn && !clearBtn.classList.contains("hidden")) {
         clearBtn.click();
       }
@@ -282,11 +287,67 @@
     window.addEventListener("resize", sync, { passive: true });
   }
 
+    function bindArchiveAndSearchGuard() {
+    if (window._tcArchGuardBound) return;
+    window._tcArchGuardBound = true;
+
+    const resetSearchIfClosed = () => {
+      const head = document.querySelector("header.sidebar-header");
+      const inp = document.getElementById("global-search");
+      if (!head || head.classList.contains("tc-search-open")) return;
+      const st = window.Store && window.Store.getState ? window.Store.getState() : null;
+      if ((st && st.searchQuery) || (inp && inp.value)) {
+        if (st) {
+          st.searchQuery = "";
+          st.searchFilter = "all";
+        }
+        if (inp) {
+          inp.value = "";
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+    };
+
+    // Returning from any chat (e.g. @BotFather) ensures full chat list is visible
+    const mobileBack = document.getElementById("mobile-back-btn");
+    if (mobileBack) {
+      mobileBack.addEventListener("click", () => {
+        const head = document.querySelector("header.sidebar-header");
+        if (head) head.classList.remove("tc-search-open");
+        setTimeout(resetSearchIfClosed, 0);
+      });
+    }
+
+    // Tapping "Chats" bottom nav tab exits Archive view and clears any stuck search
+    const bNav = document.getElementById("bottom-nav");
+    if (bNav) {
+      bNav.addEventListener("click", (e) => {
+        const chatsBtn = e.target.closest('[data-tab="chats"], [data-nav="chats"], .bottom-nav-item:first-child');
+        if (!chatsBtn) return;
+        const archHdr = document.getElementById("archive-view-header");
+        const exitBtn = document.getElementById("exit-archive-btn");
+        if (archHdr && !archHdr.classList.contains("hidden") && exitBtn) {
+          exitBtn.click();
+        }
+        const head = document.querySelector("header.sidebar-header");
+        if (head) head.classList.remove("tc-search-open");
+        setTimeout(resetSearchIfClosed, 0);
+      });
+    }
+
+    // Ensure #exit-archive-btn always has crisp arrow icon
+    const exitBtn = document.getElementById("exit-archive-btn");
+    if (exitBtn && !exitBtn.querySelector("svg")) {
+      exitBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+    }
+  }
+
     function boot() {
     bindChatHeaderSafeTop();
     bindSidebarSearchToggle();
     bindProfileStickyHeader();
     bindComposerHeightSync();
+    bindArchiveAndSearchGuard();
     bindSmoothScrollTrackers();
     bindModalMediaHook();
     bindViewportKeyboardSmooth();

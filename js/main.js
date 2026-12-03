@@ -375,6 +375,17 @@
   }
 
   function openChat(chatId) {
+    // v89: auto-clear sidebar search so returning from @BotFather or any search result shows all chats
+    const st = Store.getState();
+    if (st && (st.searchQuery || st.searchFilter !== "all")) {
+      st.searchQuery = "";
+      st.searchFilter = "all";
+      if (els.searchInput) els.searchInput.value = "";
+      if (els.searchClearBtn) els.searchClearBtn.classList.add("hidden");
+      if (els.searchTabs) els.searchTabs.classList.add("hidden");
+      const sbHead = document.querySelector("header.sidebar-header");
+      if (sbHead) sbHead.classList.remove("tc-search-open");
+    }
     Store.selectChat(chatId);
     renderAll();
     els.app.classList.add("mobile-chat-open");
