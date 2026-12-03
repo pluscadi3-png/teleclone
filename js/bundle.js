@@ -2586,12 +2586,13 @@ function renderAttachmentHtml(att, msg) {
                 return `
                   <div class="tc-album-tile msg-media-wrap msg-video-wrap" data-media-type="video" data-media-src="${escapeHtml(itSrc)}" data-media-name="${escapeHtml(itName)}" data-album-idx="${globalIdx}">
                     <video src="${escapeHtml(itSrc)}#t=0.1" class="msg-media-video tc-album-vid" preload="none" data-tc-lazy-vid="1" playsinline webkit-playsinline muted controlsList="nodownload"></video>
-                    <div class="msg-video-play-badge tc-album-play" aria-label="Play video">&#9654;</div>
-                    <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" data-dl-size="${escapeHtml(fmtAttSize(it))}" title="Download video" aria-label="Download video">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>
-                      <span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(it))}</span>
-                    </button>
-                    <button type="button" class="tc-album-more-btn" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" title="Download" aria-label="More">&#8942;</button>
+                    <div class="tc-album-center-ctrl">
+                      <div class="msg-video-play-badge tc-album-play" aria-label="Play video">&#9654;</div>
+                      <button type="button" class="tc-vid-dl-btn tc-album-dl" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" data-dl-size="${escapeHtml(fmtAttSize(it))}" title="Download video" aria-label="Download video">
+                        <svg class="tc-dl-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13"/><polyline points="7 12 12 17 17 12"/></svg>
+                      </button>
+                    </div>
+                    <button type="button" class="tc-album-more-btn" data-dl-src="${escapeHtml(itSrc)}" data-dl-name="${escapeHtml(itName)}" data-dl-size="${escapeHtml(fmtAttSize(it))}" title="Download options" aria-label="More">&#8942;</button>
                   </div>
                 `;
               }
@@ -2632,7 +2633,7 @@ function renderAttachmentHtml(att, msg) {
               ? '<div class="msg-upload-overlay"><div class="msg-upload-spinner"></div></div>'
               : isTimed
               ? `<div class="tc-blur-shield"><div class="tc-blur-sparkles"></div><span class="tc-blur-kind">VIDEO</span><div class="tc-blur-center"><div class="tc-blur-orb"><svg class="tc-blur-ring" viewBox="0 0 60 60" aria-hidden="true"><circle class="tc-blur-ring-bg" cx="30" cy="30" r="27"/><circle class="tc-blur-ring-fg" cx="30" cy="30" r="27"/></svg><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><polygon points="9 7 19 12 9 17 9 7"/></svg></div><span class="tc-blur-sub">${timedLabel}</span></div></div>`
-              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" data-dl-size="${escapeHtml(fmtAttSize(att))}" title="Download video" aria-label="Download video"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg><span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(att))}</span></button>`
+              : `<div class="msg-video-play-badge" aria-label="Play video">&#9654;</div><button type="button" class="tc-vid-dl-btn tc-vid-dl-pill" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" data-dl-size="${escapeHtml(fmtAttSize(att))}" data-dl-dur="${escapeHtml(att.duration || "")}" title="Download video" aria-label="Download video"><span class="tc-vid-dl-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14"/><polyline points="7 13 12 18 17 13"/></svg></span><span class="tc-vid-dl-meta"><span class="tc-vid-dl-dur">${escapeHtml(att.duration || "Video")}</span><span class="tc-vid-dl-size">${escapeHtml(fmtAttSize(att) || "Download")}</span></span></button><button type="button" class="tc-vid-more-btn" data-dl-src="${escapeHtml(att.src)}" data-dl-name="${escapeHtml(att.name || "video.mp4")}" data-dl-size="${escapeHtml(fmtAttSize(att))}" title="Downloads" aria-label="More">&#8942;</button>`
           }
         </div>
       `;
@@ -23894,464 +23895,685 @@ function renderAttachmentHtml(att, msg) {
 
 ;
 /* === js/downloadManager.js === */
-/* TeleClone Video Download Button (with Size) & Global Top-Bar Download Manager */
+/* TeleClone Telegram-Style Video Download Manager (v93) */
 (function () {
-  "use strict";
+  if (window.TCDownloadManager) return;
 
-  const downloads = new Map();
-  const sizeCache = new Map(); // src -> formatted size string
-  const sizeInFlight = new Set();
-  let dlSeq = 0;
+  const tasks = new Map(); // key = src
+  let sheetOpen = false;
+  let uiTick = 0;
 
-  const SVG_DL_SM = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
-  const SVG_DL_MD = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
-  const SVG_CHECK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-
-  function esc(s) {
-    return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  function fmtBytes(bytes) {
+    const b = Number(bytes || 0);
+    if (!Number.isFinite(b) || b <= 0) return "";
+    if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " MB";
+    if (b >= 1024) return Math.round(b / 1024) + " KB";
+    return b + " B";
   }
 
-  function fmtBytes(b) {
-    const n = Number(b) || 0;
-    if (n <= 0) return "";
-    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
-    if (n >= 1024) return Math.round(n / 1024) + " KB";
-    return n + " B";
+  function fmtDur(sec) {
+    const s = Math.floor(Number(sec || 0));
+    if (!Number.isFinite(s) || s <= 0) return "";
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return h + ":" + String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+    return m + ":" + String(r).padStart(2, "0");
   }
 
-  function showToast(msg) {
-    if (typeof window.showToast === "function") return window.showToast(msg);
-    const el = document.getElementById("toast");
-    if (el) {
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add("hidden"), 2500);
-    }
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  function triggerBrowserSave(url, filename) {
+  function getActiveChatTitle() {
+    const el = document.getElementById("chat-title");
+    return (el && el.textContent ? el.textContent.trim() : "") || "Chat Media";
+  }
+
+  function parseSizeLabelToBytes(label) {
+    const m = String(label || "").trim().match(/([\d.]+)\s*(GB|MB|KB|B)/i);
+    if (!m) return 0;
+    const n = parseFloat(m[1]);
+    const u = m[2].toUpperCase();
+    if (u === "GB") return Math.round(n * 1024 * 1024 * 1024);
+    if (u === "MB") return Math.round(n * 1024 * 1024);
+    if (u === "KB") return Math.round(n * 1024);
+    return Math.round(n);
+  }
+
+  function triggerBlobSave(blobUrl, filename) {
     try {
       const a = document.createElement("a");
-      a.href = url;
+      a.href = blobUrl;
       a.download = filename || "video.mp4";
-      a.rel = "noopener";
+      a.style.display = "none";
       document.body.appendChild(a);
       a.click();
       setTimeout(() => a.remove(), 250);
     } catch (_) {}
   }
 
-  function applySizeToBtn(btn, sizeStr) {
-    if (!btn || !sizeStr) return;
-    btn.dataset.dlSize = sizeStr;
-    if (btn.classList.contains("downloading")) return;
-    const span = btn.querySelector(".tc-vid-dl-size");
-    if (span) span.textContent = sizeStr;
-  }
-
-  async function fetchHeadSize(src) {
-    if (!src || sizeCache.has(src) || sizeInFlight.has(src)) return;
-    sizeInFlight.add(src);
-    try {
-      const res = await fetch(src, { method: "HEAD" });
-      const cl = Number(res.headers.get("content-length") || 0);
-      if (cl > 0) {
-        const formatted = fmtBytes(cl);
-        sizeCache.set(src, formatted);
-        document.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((b) => {
-          if (b.dataset.dlSrc === src) applySizeToBtn(b, formatted);
-        });
-      } else {
-        sizeCache.set(src, "");
-      }
-    } catch (_) {
-      // Ignore network hiccup
-    } finally {
-      sizeInFlight.delete(src);
-    }
-  }
-
-  let sizeObs = null;
-  if ("IntersectionObserver" in window) {
-    sizeObs = new IntersectionObserver(
-      (entries) => {
-        for (let i = 0; i < entries.length; i++) {
-          if (!entries[i].isIntersecting) continue;
-          const btn = entries[i].target;
-          sizeObs.unobserve(btn);
-          const src = btn.dataset.dlSrc;
-          if (!src || btn.dataset.dlSize) continue;
-          if (sizeCache.has(src)) {
-            applySizeToBtn(btn, sizeCache.get(src));
-          } else {
-            fetchHeadSize(src);
-          }
-        }
-      },
-      { rootMargin: "200px 0px" }
-    );
-  }
-
-  function scanVideoButtons(root) {
-    const scope = root && root.querySelectorAll ? root : document;
-    scope.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((btn) => {
-      const src = btn.dataset.dlSrc;
-      const existingSize = (btn.dataset.dlSize || "").trim();
-      if (existingSize) {
-        if (!sizeCache.has(src)) sizeCache.set(src, existingSize);
-      } else if (sizeCache.has(src)) {
-        applySizeToBtn(btn, sizeCache.get(src));
-      } else if (sizeObs && !btn.dataset.dlSizeWatched) {
-        btn.dataset.dlSizeWatched = "1";
-        sizeObs.observe(btn);
-      }
+  function scheduleUI() {
+    if (uiTick) return;
+    uiTick = requestAnimationFrame(() => {
+      uiTick = 0;
+      syncHeaderIndicator();
+      syncAllVideoCards();
+      if (sheetOpen) renderSheetList();
     });
   }
 
-  function makeTopButton(id) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = id;
-    btn.className = "icon-btn tc-dl-top-btn hidden";
-    btn.title = "Downloads";
-    btn.setAttribute("aria-label", "Downloads");
-    btn.innerHTML = `
-      <svg class="tc-dl-ring-svg" viewBox="0 0 36 36" width="28" height="28">
-        <circle class="tc-dl-ring-bg" cx="18" cy="18" r="15" />
-        <circle class="tc-dl-ring-fg" cx="18" cy="18" r="15" />
-      </svg>
-      <span class="tc-dl-top-arrow">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><polyline points="7 11 12 16 17 11"/><line x1="6" y1="20" x2="18" y2="20"/></svg>
-      </span>
-      <span class="tc-dl-top-count hidden">0</span>
-    `;
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openDownloadsPanel();
-    });
-    return btn;
-  }
-
-  function ensureTopBarIcons() {
-    const sbHeader = document.querySelector(".sidebar-header");
-    if (sbHeader && !document.getElementById("tc-dl-top-sidebar")) {
-      sbHeader.appendChild(makeTopButton("tc-dl-top-sidebar"));
-    }
-    const chActions = document.querySelector(".chat-header-actions");
-    if (chActions && !document.getElementById("tc-dl-top-chat")) {
-      chActions.insertBefore(makeTopButton("tc-dl-top-chat"), chActions.firstChild);
-    }
-    updateTopBarUI();
-  }
-
-  function updateTopBarUI() {
-    const list = Array.from(downloads.values());
-    const active = list.filter((d) => d.status === "downloading");
-    const hasAny = list.length > 0;
-
-    let avgPct = 100;
-    if (active.length > 0) {
-      avgPct = Math.round(active.reduce((s, d) => s + (d.progress || 0), 0) / active.length);
-    }
-
-    const circ = 2 * Math.PI * 15;
-    const offset = circ - (Math.max(4, Math.min(100, avgPct)) / 100) * circ;
-
-    ["tc-dl-top-sidebar", "tc-dl-top-chat"].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (!btn) return;
-      btn.classList.toggle("hidden", !hasAny);
-      btn.classList.toggle("is-active", active.length > 0);
-      btn.classList.toggle("is-done", hasAny && active.length === 0);
-
-      const fg = btn.querySelector(".tc-dl-ring-fg");
-      if (fg) {
-        fg.style.strokeDasharray = String(circ.toFixed(1));
-        fg.style.strokeDashoffset = String(offset.toFixed(1));
-      }
-      const badge = btn.querySelector(".tc-dl-top-count");
-      if (badge) {
-        badge.textContent = String(active.length > 0 ? active.length : list.length);
-        badge.classList.toggle("hidden", list.length === 0);
+  function getStats() {
+    let downloading = 0;
+    let paused = 0;
+    let done = 0;
+    let totalPctSum = 0;
+    let activeCount = 0;
+    tasks.forEach((t) => {
+      if (t.status === "downloading") {
+        downloading++;
+        activeCount++;
+        totalPctSum += t.totalBytes > 0 ? Math.min(1, t.loadedBytes / t.totalBytes) : 0.15;
+      } else if (t.status === "paused") {
+        paused++;
+        activeCount++;
+        totalPctSum += t.totalBytes > 0 ? Math.min(1, t.loadedBytes / t.totalBytes) : 0.15;
+      } else if (t.status === "done") {
+        done++;
       }
     });
-
-    document.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach((btn) => {
-      const src = btn.dataset.dlSrc;
-      const isAlbum = btn.classList.contains("tc-album-dl");
-      let latest = null;
-      list.forEach((d) => {
-        if (d.src === src) latest = d;
-      });
-      if (!latest) return;
-
-      const sizeText =
-        fmtBytes(latest.total || latest.loaded) ||
-        btn.dataset.dlSize ||
-        sizeCache.get(src) ||
-        "";
-      if (sizeText) {
-        btn.dataset.dlSize = sizeText;
-        sizeCache.set(src, sizeText);
-      }
-
-      btn.classList.toggle("downloading", latest.status === "downloading");
-      btn.classList.toggle("done", latest.status === "done");
-
-      if (latest.status === "downloading") {
-        const label = !isAlbum && sizeText ? `${latest.progress || 0}% \u2022 ${esc(sizeText)}` : `${latest.progress || 0}%`;
-        btn.innerHTML = `<span class="tc-vid-dl-pct">${label}</span>`;
-      } else if (latest.status === "done") {
-        btn.innerHTML = `${SVG_CHECK}<span class="tc-vid-dl-size">${esc(sizeText)}</span>`;
-      } else {
-        btn.innerHTML = `${isAlbum ? SVG_DL_SM : SVG_DL_MD}<span class="tc-vid-dl-size">${esc(sizeText)}</span>`;
-      }
-    });
-
-    renderDownloadsPanelBody();
+    return {
+      downloading,
+      paused,
+      done,
+      total: tasks.size,
+      avgPct: activeCount > 0 ? Math.round((totalPctSum / activeCount) * 100) : 0
+    };
   }
 
-  function startDownload(src, name) {
-    if (!src) return;
-    ensureTopBarIcons();
+  function syncHeaderIndicator() {
+    const btn = document.getElementById("tc-header-dl-btn");
+    if (!btn) return;
+    const st = getStats();
+    const visible = st.total > 0;
+    btn.classList.toggle("hidden", !visible);
+    btn.classList.toggle("is-downloading", st.downloading > 0);
+    btn.classList.toggle("is-paused", st.downloading === 0 && st.paused > 0);
+    btn.classList.toggle("is-done", st.downloading === 0 && st.paused === 0 && st.done > 0);
 
-    for (const d of downloads.values()) {
-      if (d.src === src && d.status === "downloading") {
-        showToast("Already downloading (" + (d.progress || 0) + "%)");
-        return d;
-      }
-      if (d.src === src && d.status === "done" && d.blobUrl) {
-        triggerBrowserSave(d.blobUrl, d.name);
-        showToast("Saved " + d.name);
-        return d;
-      }
+    const badge = btn.querySelector(".tc-hdr-dl-count");
+    if (badge) {
+      const n = st.downloading + st.paused;
+      badge.textContent = n > 0 ? String(n) : "";
+      badge.classList.toggle("hidden", n <= 0);
     }
-
-    const id = "dl_" + (++dlSeq);
-    const cleanName = name || (src.split("/").pop() || "video.mp4").split("?")[0];
-    const item = {
-      id,
-      src,
-      name: cleanName,
-      progress: 1,
-      loaded: 0,
-      total: 0,
-      status: "downloading",
-      blobUrl: "",
-      xhr: null,
-      ts: Date.now()
-    };
-    downloads.set(id, item);
-    updateTopBarUI();
-    showToast("Downloading " + cleanName + "...");
-
-    const xhr = new XMLHttpRequest();
-    item.xhr = xhr;
-    xhr.open("GET", src, true);
-    xhr.responseType = "blob";
-
-    xhr.onprogress = (ev) => {
-      item.loaded = ev.loaded || 0;
-      item.total = ev.total || 0;
-      if (ev.lengthComputable && ev.total > 0) {
-        item.progress = Math.max(1, Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
-      } else {
-        item.progress = Math.min(95, (item.progress || 5) + 4);
-      }
-      updateTopBarUI();
-    };
-
-    xhr.onload = () => {
-      item.xhr = null;
-      if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
-        item.status = "done";
-        item.progress = 100;
-        item.loaded = xhr.response.size || item.loaded;
-        item.total = xhr.response.size || item.total;
-        try {
-          item.blobUrl = URL.createObjectURL(xhr.response);
-        } catch (_) {}
-        updateTopBarUI();
-        triggerBrowserSave(item.blobUrl || src, cleanName);
-        showToast("Downloaded " + cleanName);
-      } else {
-        item.status = "error";
-        updateTopBarUI();
-        showToast("Download failed");
-      }
-    };
-
-    xhr.onerror = () => {
-      item.xhr = null;
-      item.status = "error";
-      updateTopBarUI();
-      showToast("Download failed");
-    };
-
-    xhr.onabort = () => {
-      item.xhr = null;
-      item.status = "cancelled";
-      updateTopBarUI();
-    };
-
-    xhr.send();
-    return item;
   }
 
-  function renderDownloadsPanelBody() {
-    const body = document.getElementById("tcDlPanelBody");
-    if (!body) return;
-    const list = Array.from(downloads.values()).sort((a, b) => b.ts - a.ts);
-    if (!list.length) {
-      body.innerHTML = '<div class="tc-dl-empty">No downloads yet.</div>';
+  function ringOffset(pct, circumference) {
+    const clamped = Math.max(0.06, Math.min(1, pct));
+    return (circumference * (1 - clamped)).toFixed(2);
+  }
+
+  function syncSingleCardEl(btn) {
+    const src = btn.getAttribute("data-dl-src") || "";
+    const task = tasks.get(src);
+    const isAlbum = btn.classList.contains("tc-album-dl");
+    const origSize = btn.getAttribute("data-dl-size") || "";
+    const origDur = btn.getAttribute("data-dl-dur") || "";
+
+    btn.classList.remove("is-downloading", "is-paused", "is-done", "is-error");
+
+    const pct =
+      task && task.totalBytes > 0
+        ? Math.min(1, task.loadedBytes / task.totalBytes)
+        : task && task.status === "done"
+        ? 1
+        : 0.12;
+
+    if (isAlbum) {
+      const circ = 56.55; // r=9
+      if (!task) {
+        btn.innerHTML =
+          '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13"/><polyline points="7 12 12 17 17 12"/></svg>';
+      } else if (task.status === "downloading") {
+        btn.classList.add("is-downloading");
+        btn.innerHTML =
+          '<svg class="tc-dl-ring" viewBox="0 0 24 24"><circle class="tc-dl-ring-bg" cx="12" cy="12" r="9"/><circle class="tc-dl-ring-fg" cx="12" cy="12" r="9" stroke-dasharray="' +
+          circ +
+          '" stroke-dashoffset="' +
+          ringOffset(pct, circ) +
+          '"/></svg>' +
+          '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+      } else if (task.status === "paused") {
+        btn.classList.add("is-paused");
+        btn.innerHTML =
+          '<svg class="tc-dl-ring" viewBox="0 0 24 24"><circle class="tc-dl-ring-bg" cx="12" cy="12" r="9"/><circle class="tc-dl-ring-fg" cx="12" cy="12" r="9" stroke-dasharray="' +
+          circ +
+          '" stroke-dashoffset="' +
+          ringOffset(pct, circ) +
+          '"/></svg>' +
+          '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v12"/><polyline points="8 13 12 17 16 13"/></svg>';
+      } else if (task.status === "done") {
+        btn.classList.add("is-done");
+        btn.innerHTML =
+          '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 13 10 17 19 7"/></svg>';
+      } else {
+        btn.classList.add("is-error");
+        btn.innerHTML =
+          '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13"/><polyline points="7 12 12 17 17 12"/></svg>';
+      }
       return;
     }
-    body.innerHTML = list
-      .map((d) => {
-        const sub =
-          d.status === "downloading"
-            ? (d.total ? fmtBytes(d.loaded) + " / " + fmtBytes(d.total) : fmtBytes(d.loaded)) + " (" + d.progress + "%)"
-            : d.status === "done"
-            ? "Completed \u2022 " + fmtBytes(d.total || d.loaded)
-            : d.status === "cancelled"
-            ? "Cancelled"
-            : "Failed";
-        const actionBtn =
-          d.status === "downloading"
-            ? `<button type="button" class="tc-dl-act-btn danger" data-dl-cancel="${d.id}">Cancel</button>`
-            : d.status === "done"
-            ? `<button type="button" class="tc-dl-act-btn" data-dl-save="${d.id}">Save</button>`
-            : `<button type="button" class="tc-dl-act-btn" data-dl-retry="${d.id}">Retry</button>`;
+
+    // Single video top-left pill (Telegram style: ? + duration / size)
+    const circ = 69.12; // r=11
+    const iconSlot = btn.querySelector(".tc-vid-dl-icon");
+    const durSlot = btn.querySelector(".tc-vid-dl-dur");
+    const sizeSlot = btn.querySelector(".tc-vid-dl-size");
+    if (!iconSlot || !durSlot || !sizeSlot) return;
+
+    if (!task) {
+      iconSlot.innerHTML =
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14"/><polyline points="7 13 12 18 17 13"/></svg>';
+      durSlot.textContent = origDur || "Video";
+      sizeSlot.textContent = origSize || "Download";
+    } else if (task.status === "downloading") {
+      btn.classList.add("is-downloading");
+      iconSlot.innerHTML =
+        '<svg class="tc-dl-ring" viewBox="0 0 26 26"><circle class="tc-dl-ring-bg" cx="13" cy="13" r="11"/><circle class="tc-dl-ring-fg" cx="13" cy="13" r="11" stroke-dasharray="' +
+        circ +
+        '" stroke-dashoffset="' +
+        ringOffset(pct, circ) +
+        '"/></svg>' +
+        '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+      durSlot.textContent = origDur ? origDur + " ? " + Math.round(pct * 100) + "%" : Math.round(pct * 100) + "%";
+      sizeSlot.textContent =
+        task.totalBytes > 0
+          ? fmtBytes(task.loadedBytes) + " / " + fmtBytes(task.totalBytes)
+          : fmtBytes(task.loadedBytes) || "Downloading...";
+    } else if (task.status === "paused") {
+      btn.classList.add("is-paused");
+      iconSlot.innerHTML =
+        '<svg class="tc-dl-ring" viewBox="0 0 26 26"><circle class="tc-dl-ring-bg" cx="13" cy="13" r="11"/><circle class="tc-dl-ring-fg" cx="13" cy="13" r="11" stroke-dasharray="' +
+        circ +
+        '" stroke-dashoffset="' +
+        ringOffset(pct, circ) +
+        '"/></svg>' +
+        '<svg class="tc-dl-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13"/><polyline points="7 13 12 18 17 13"/></svg>';
+      durSlot.textContent = "Paused ? " + Math.round(pct * 100) + "%";
+      sizeSlot.textContent =
+        task.totalBytes > 0
+          ? fmtBytes(task.loadedBytes) + " / " + fmtBytes(task.totalBytes)
+          : fmtBytes(task.loadedBytes) || origSize || "Tap to resume";
+    } else if (task.status === "done") {
+      btn.classList.add("is-done");
+      iconSlot.innerHTML =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 13 10 17 19 7"/></svg>';
+      durSlot.textContent = origDur || "Saved";
+      sizeSlot.textContent = fmtBytes(task.totalBytes || task.loadedBytes) || origSize || "Done";
+    } else {
+      btn.classList.add("is-error");
+      iconSlot.innerHTML =
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14"/><polyline points="7 13 12 18 17 13"/></svg>';
+      durSlot.textContent = "Retry";
+      sizeSlot.textContent = origSize || "Tap again";
+    }
+  }
+
+  function syncAllVideoCards() {
+    document.querySelectorAll(".tc-vid-dl-btn[data-dl-src]").forEach(syncSingleCardEl);
+  }
+
+  async function runDownload(task) {
+    if (!task || !task.src) return;
+    task.status = "downloading";
+    task.error = "";
+    const controller = new AbortController();
+    task.controller = controller;
+    task.lastSampleAt = Date.now();
+    task.lastSampleBytes = task.loadedBytes;
+    scheduleUI();
+
+    try {
+      const headers = {};
+      if (task.loadedBytes > 0) {
+        headers["Range"] = "bytes=" + task.loadedBytes + "-";
+      }
+
+      const res = await fetch(task.src, {
+        headers,
+        signal: controller.signal,
+        credentials: "same-origin"
+      });
+
+      if (!res.ok && res.status !== 206) {
+        throw new Error("HTTP " + res.status);
+      }
+
+      const contentType = res.headers.get("content-type") || "video/mp4";
+      const contentRange = res.headers.get("content-range") || "";
+      const contentLen = parseInt(res.headers.get("content-length") || "0", 10) || 0;
+
+      if (task.loadedBytes > 0 && res.status === 200) {
+        // Server ignored Range header; restart cleanly from 0
+        task.chunks = [];
+        task.loadedBytes = 0;
+      }
+
+      if (contentRange) {
+        const m = contentRange.match(/\/(\d+)/);
+        if (m) task.totalBytes = parseInt(m[1], 10);
+      } else if (contentLen > 0) {
+        task.totalBytes = res.status === 206 ? task.loadedBytes + contentLen : contentLen;
+      }
+
+      if (res.body && typeof res.body.getReader === "function") {
+        const reader = res.body.getReader();
+        while (true) {
+          const step = await reader.read();
+          if (step.done) break;
+          const chunk = step.value;
+          if (chunk && chunk.byteLength) {
+            task.chunks.push(chunk);
+            task.loadedBytes += chunk.byteLength;
+            const now = Date.now();
+            const dt = (now - task.lastSampleAt) / 1000;
+            if (dt >= 0.45) {
+              task.speedBps = Math.max(0, (task.loadedBytes - task.lastSampleBytes) / dt);
+              task.lastSampleAt = now;
+              task.lastSampleBytes = task.loadedBytes;
+            }
+            scheduleUI();
+          }
+        }
+      } else {
+        const buf = await res.arrayBuffer();
+        const u8 = new Uint8Array(buf);
+        task.chunks = [u8];
+        task.loadedBytes = u8.byteLength;
+        if (!task.totalBytes) task.totalBytes = u8.byteLength;
+      }
+
+      if (task.status !== "downloading") return;
+
+      const blob = new Blob(task.chunks, { type: contentType });
+      task.totalBytes = Math.max(task.totalBytes, blob.size);
+      task.loadedBytes = blob.size;
+      task.speedBps = 0;
+      if (task.blobUrl) {
+        try { URL.revokeObjectURL(task.blobUrl); } catch (_) {}
+      }
+      task.blobUrl = URL.createObjectURL(blob);
+      task.chunks = []; // free chunk array once blob is built
+      task.status = "done";
+      task.completedAt = Date.now();
+      scheduleUI();
+      triggerBlobSave(task.blobUrl, task.name);
+    } catch (err) {
+      if (task.status === "paused" || task.status === "cancelled") {
+        task.speedBps = 0;
+        scheduleUI();
+        return;
+      }
+      if (err && err.name === "AbortError") {
+        task.speedBps = 0;
+        scheduleUI();
+        return;
+      }
+      task.status = "error";
+      task.speedBps = 0;
+      task.error = (err && err.message) || "Download failed";
+      scheduleUI();
+    }
+  }
+
+  function startOrToggle(src, name, meta) {
+    if (!src) return;
+    const existing = tasks.get(src);
+    if (existing) {
+      if (existing.status === "downloading") {
+        pause(src);
+      } else if (existing.status === "paused" || existing.status === "error") {
+        resume(src);
+      } else if (existing.status === "done") {
+        if (existing.blobUrl) triggerBlobSave(existing.blobUrl, existing.name);
+        else openSheet();
+      }
+      return;
+    }
+
+    const task = {
+      src,
+      name: name || "video.mp4",
+      chatName: (meta && meta.chatName) || getActiveChatTitle(),
+      duration: (meta && meta.duration) || "",
+      totalBytes: parseSizeLabelToBytes(meta && meta.sizeLabel),
+      loadedBytes: 0,
+      chunks: [],
+      status: "downloading",
+      speedBps: 0,
+      controller: null,
+      blobUrl: null,
+      createdAt: Date.now()
+    };
+    tasks.set(src, task);
+    runDownload(task);
+  }
+
+  function pause(src) {
+    const task = tasks.get(src);
+    if (!task || task.status !== "downloading") return;
+    task.status = "paused";
+    task.speedBps = 0;
+    try {
+      if (task.controller) task.controller.abort();
+    } catch (_) {}
+    scheduleUI();
+  }
+
+  function resume(src) {
+    const task = tasks.get(src);
+    if (!task) return;
+    if (task.status === "downloading") return;
+    if (task.status === "done") {
+      if (task.blobUrl) triggerBlobSave(task.blobUrl, task.name);
+      return;
+    }
+    if (task.status === "error") {
+      task.chunks = [];
+      task.loadedBytes = 0;
+    }
+    runDownload(task);
+  }
+
+  function cancel(src) {
+    const task = tasks.get(src);
+    if (!task) return;
+    task.status = "cancelled";
+    try {
+      if (task.controller) task.controller.abort();
+    } catch (_) {}
+    if (task.blobUrl) {
+      try { URL.revokeObjectURL(task.blobUrl); } catch (_) {}
+    }
+    task.chunks = [];
+    tasks.delete(src);
+    scheduleUI();
+  }
+
+  function clearCompleted() {
+    Array.from(tasks.values()).forEach((t) => {
+      if (t.status === "done" || t.status === "error") {
+        if (t.blobUrl) {
+          try { URL.revokeObjectURL(t.blobUrl); } catch (_) {}
+        }
+        tasks.delete(t.src);
+      }
+    });
+    scheduleUI();
+  }
+
+  function ensureSheet() {
+    let bd = document.getElementById("tc-dl-sheet-backdrop");
+    if (bd) return bd;
+
+    bd = document.createElement("div");
+    bd.id = "tc-dl-sheet-backdrop";
+    bd.className = "tc-dl-sheet-backdrop hidden";
+    bd.innerHTML = `
+      <div class="tc-dl-sheet" role="dialog" aria-label="Downloads">
+        <div class="tc-dl-sheet-handle"></div>
+        <div class="tc-dl-sheet-head">
+          <div class="tc-dl-sheet-title-wrap">
+            <h3>Downloads</h3>
+            <span id="tc-dl-sheet-sub" class="tc-dl-sheet-sub">0 files</span>
+          </div>
+          <div class="tc-dl-sheet-head-actions">
+            <button type="button" id="tc-dl-clear-done" class="tc-dl-clear-btn">Clear Done</button>
+            <button type="button" id="tc-dl-close-btn" class="tc-dl-close-btn" aria-label="Close">&times;</button>
+          </div>
+        </div>
+        <div id="tc-dl-sheet-list" class="tc-dl-sheet-list"></div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+
+    bd.addEventListener("click", (e) => {
+      if (e.target === bd) closeSheet();
+    });
+    bd.querySelector("#tc-dl-close-btn").addEventListener("click", closeSheet);
+    bd.querySelector("#tc-dl-clear-done").addEventListener("click", clearCompleted);
+    bd.querySelector("#tc-dl-sheet-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-dl-act]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-dl-act");
+      const src = btn.getAttribute("data-src");
+      if (!src) return;
+      if (act === "pause") pause(src);
+      else if (act === "resume") resume(src);
+      else if (act === "cancel") cancel(src);
+      else if (act === "save") {
+        const t = tasks.get(src);
+        if (t && t.blobUrl) triggerBlobSave(t.blobUrl, t.name);
+      } else if (act === "play") {
+        const t = tasks.get(src);
+        const playSrc = (t && t.blobUrl) || src;
+        closeSheet();
+        const match = Array.from(document.querySelectorAll('.msg-media-wrap[data-media-src]')).find(
+          (el) => el.getAttribute("data-media-src") === src
+        );
+        if (match) {
+          match.click();
+        } else {
+          window.open(playSrc, "_blank");
+        }
+      }
+    });
+    return bd;
+  }
+
+  function renderSheetList() {
+    const bd = ensureSheet();
+    const listEl = bd.querySelector("#tc-dl-sheet-list");
+    const subEl = bd.querySelector("#tc-dl-sheet-sub");
+    const clearBtn = bd.querySelector("#tc-dl-clear-done");
+    const items = Array.from(tasks.values()).sort((a, b) => {
+      const rank = { downloading: 0, paused: 1, error: 2, done: 3 };
+      return (rank[a.status] - rank[b.status]) || (b.createdAt - a.createdAt);
+    });
+
+    const st = getStats();
+    subEl.textContent =
+      st.downloading > 0
+        ? st.downloading + " downloading" + (st.paused ? " ? " + st.paused + " paused" : "")
+        : st.paused > 0
+        ? st.paused + " paused"
+        : st.done > 0
+        ? st.done + " downloaded"
+        : "No active downloads";
+
+    clearBtn.classList.toggle("hidden", st.done === 0 && items.every((i) => i.status !== "error"));
+
+    if (items.length === 0) {
+      listEl.innerHTML =
+        '<div class="tc-dl-empty">No downloads right now.<br/>Tap the download arrow on any video to start.</div>';
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((t) => {
+        const pct =
+          t.status === "done"
+            ? 100
+            : t.totalBytes > 0
+            ? Math.min(99, Math.round((t.loadedBytes / t.totalBytes) * 100))
+            : 12;
+        const sizeInfo =
+          t.totalBytes > 0
+            ? fmtBytes(t.loadedBytes) + " / " + fmtBytes(t.totalBytes)
+            : fmtBytes(t.loadedBytes) || "Starting...";
+        const speedInfo =
+          t.status === "downloading" && t.speedBps > 0 ? " ? " + fmtBytes(t.speedBps) + "/s" : "";
+        const statusText =
+          t.status === "downloading"
+            ? sizeInfo + " ? " + pct + "%" + speedInfo
+            : t.status === "paused"
+            ? "Paused ? " + sizeInfo + " (" + pct + "%)"
+            : t.status === "done"
+            ? "Completed ? " + (fmtBytes(t.totalBytes || t.loadedBytes) || "Saved")
+            : "Failed ? " + (t.error || "Tap Resume to retry");
+
+        const primaryAct =
+          t.status === "downloading"
+            ? { act: "pause", label: "Pause", cls: "tc-dl-btn-pause" }
+            : t.status === "done"
+            ? { act: "save", label: "Save", cls: "tc-dl-btn-resume" }
+            : { act: "resume", label: "Resume", cls: "tc-dl-btn-resume" };
+
+        const ringCirc = 100.53; // r=16
+        const ringOff = ringOffset(pct / 100, ringCirc);
+
+        const iconInner =
+          t.status === "downloading"
+            ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
+            : t.status === "done"
+            ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>'
+            : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14"/><polyline points="7 13 12 18 17 13"/></svg>';
+
+        const thumbAct = t.status === "done" ? "play" : primaryAct.act;
+
         return `
-          <div class="tc-dl-row">
-            <div class="tc-dl-row-icon">${d.status === "done" ? "\u2705" : d.status === "downloading" ? "\u2B07\uFE0F" : "\u26A0\uFE0F"}</div>
-            <div class="tc-dl-row-info">
-              <div class="tc-dl-row-name">${esc(d.name)}</div>
-              <div class="tc-dl-row-sub">${esc(sub)}</div>
-              ${d.status === "downloading" ? `<div class="tc-dl-bar"><span style="width:${d.progress}%"></span></div>` : ""}
+          <div class="tc-dl-item is-${t.status}">
+            <button type="button" class="tc-dl-thumb-btn" data-dl-act="${thumbAct}" data-src="${esc(t.src)}" title="${primaryAct.label}">
+              <svg class="tc-dl-item-ring" viewBox="0 0 38 38">
+                <circle class="tc-dl-ring-bg" cx="19" cy="19" r="16"/>
+                <circle class="tc-dl-ring-fg" cx="19" cy="19" r="16" stroke-dasharray="${ringCirc}" stroke-dashoffset="${ringOff}"/>
+              </svg>
+              <span class="tc-dl-thumb-ico">${iconInner}</span>
+            </button>
+            <div class="tc-dl-item-body">
+              <div class="tc-dl-item-name">${esc(t.name)}</div>
+              <div class="tc-dl-item-chat">${esc(t.chatName)}${t.duration ? " ? " + esc(t.duration) : ""}</div>
+              <div class="tc-dl-bar-track"><div class="tc-dl-bar-fill" style="width:${pct}%"></div></div>
+              <div class="tc-dl-item-meta">${esc(statusText)}</div>
             </div>
-            ${actionBtn}
+            <div class="tc-dl-item-actions">
+              <button type="button" class="tc-dl-pill-btn ${primaryAct.cls}" data-dl-act="${primaryAct.act}" data-src="${esc(t.src)}">${primaryAct.label}</button>
+              <button type="button" class="tc-dl-cancel-btn" data-dl-act="cancel" data-src="${esc(t.src)}" title="Remove" aria-label="Remove">&times;</button>
+            </div>
           </div>
         `;
       })
       .join("");
   }
 
-  function openDownloadsPanel() {
-    let modal = document.getElementById("tcDlPanelModal");
-    if (modal) {
-      renderDownloadsPanelBody();
-      return;
-    }
-    modal = document.createElement("div");
-    modal.id = "tcDlPanelModal";
-    modal.className = "tc-dl-modal-bg";
-    modal.innerHTML = `
-      <div class="tc-dl-modal-card">
-        <div class="tc-dl-modal-head">
-          <span>Downloads</span>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <button type="button" class="tc-dl-clear-btn" id="tcDlClearBtn">Clear Done</button>
-            <button type="button" class="tc-dl-close-btn" id="tcDlCloseBtn">&times;</button>
-          </div>
-        </div>
-        <div class="tc-dl-modal-body" id="tcDlPanelBody"></div>
-      </div>
-    `;
-    document.body.appendChild(modal);
-
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal || e.target.closest("#tcDlCloseBtn")) {
-        modal.remove();
-        return;
-      }
-      if (e.target.closest("#tcDlClearBtn")) {
-        for (const [k, v] of downloads.entries()) {
-          if (v.status !== "downloading") {
-            if (v.blobUrl) { try { URL.revokeObjectURL(v.blobUrl); } catch (_) {} }
-            downloads.delete(k);
-          }
-        }
-        updateTopBarUI();
-        return;
-      }
-      const cancelEl = e.target.closest("[data-dl-cancel]");
-      if (cancelEl) {
-        const d = downloads.get(cancelEl.dataset.dlCancel);
-        if (d && d.xhr) d.xhr.abort();
-        return;
-      }
-      const saveEl = e.target.closest("[data-dl-save]");
-      if (saveEl) {
-        const d = downloads.get(saveEl.dataset.dlSave);
-        if (d) triggerBrowserSave(d.blobUrl || d.src, d.name);
-        return;
-      }
-      const retryEl = e.target.closest("[data-dl-retry]");
-      if (retryEl) {
-        const d = downloads.get(retryEl.dataset.dlRetry);
-        if (d) {
-          downloads.delete(d.id);
-          startDownload(d.src, d.name);
-        }
-      }
-    });
-
-    renderDownloadsPanelBody();
+  function openSheet() {
+    const bd = ensureSheet();
+    sheetOpen = true;
+    renderSheetList();
+    bd.classList.remove("hidden");
   }
 
-  // Capture-phase click handler: clicking download pill or ? ONLY downloads (never plays video)
+  function closeSheet() {
+    sheetOpen = false;
+    const bd = document.getElementById("tc-dl-sheet-backdrop");
+    if (bd) bd.classList.add("hidden");
+  }
+
+  // Capture-phase click handler so download pills/badges & header icon always work cleanly without opening lightbox
   document.addEventListener(
     "click",
     (e) => {
-      const dlBtn = e.target.closest(".tc-vid-dl-btn, .tc-album-more-btn");
-      if (!dlBtn) return;
-      const src = dlBtn.dataset.dlSrc;
-      const name = dlBtn.dataset.dlName || "video.mp4";
-      if (!src) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      startDownload(src, name);
+      const hdrBtn = e.target.closest("#tc-header-dl-btn");
+      if (hdrBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        openSheet();
+        return;
+      }
+
+      const dlBtn = e.target.closest(".tc-vid-dl-btn[data-dl-src]");
+      if (dlBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const src = dlBtn.getAttribute("data-dl-src") || "";
+        const name = dlBtn.getAttribute("data-dl-name") || "video.mp4";
+        const sizeLabel = dlBtn.getAttribute("data-dl-size") || "";
+        const duration = dlBtn.getAttribute("data-dl-dur") || "";
+        startOrToggle(src, name, { sizeLabel, duration });
+        return;
+      }
+
+      const moreBtn = e.target.closest(".tc-vid-more-btn[data-dl-src], .tc-album-more-btn[data-dl-src]");
+      if (moreBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const src = moreBtn.getAttribute("data-dl-src") || "";
+        const name = moreBtn.getAttribute("data-dl-name") || "video.mp4";
+        const sizeLabel = moreBtn.getAttribute("data-dl-size") || "";
+        if (!tasks.has(src)) {
+          startOrToggle(src, name, { sizeLabel });
+        }
+        openSheet();
+      }
     },
     true
   );
 
-  function bindMessageSizeObserver() {
+  // Auto-populate real video duration (e.g. 2:12) on single video pill once metadata loads
+  document.addEventListener(
+    "loadedmetadata",
+    (e) => {
+      const vid = e.target;
+      if (!vid || vid.tagName !== "VIDEO") return;
+      const wrap = vid.closest(".msg-video-wrap");
+      if (!wrap) return;
+      const d = fmtDur(vid.duration);
+      if (!d) return;
+      const btn = wrap.querySelector(".tc-vid-dl-btn");
+      if (btn) {
+        btn.setAttribute("data-dl-dur", d);
+        syncSingleCardEl(btn);
+      }
+    },
+    true
+  );
+
+  // Keep newly rendered video bubbles synced with active/paused/completed download states
+  const obs = new MutationObserver(() => {
+    if (tasks.size > 0) scheduleUI();
+  });
+  const startObs = () => {
     const mc = document.getElementById("messages-container");
-    if (!mc || mc._tcDlSizeObs) return;
-    mc._tcDlSizeObs = true;
-    scanVideoButtons(mc);
-    let scanTimer = 0;
-    const obs = new MutationObserver(() => {
-      if (scanTimer) return;
-      scanTimer = setTimeout(() => {
-        scanTimer = 0;
-        scanVideoButtons(mc);
-        updateTopBarUI();
-      }, 120);
-    });
-    obs.observe(mc, { childList: true, subtree: true });
-  }
-
-  function boot() {
-    ensureTopBarIcons();
-    bindMessageSizeObserver();
-    setTimeout(() => {
-      ensureTopBarIcons();
-      bindMessageSizeObserver();
-    }, 700);
-  }
-
+    if (mc) obs.observe(mc, { childList: true, subtree: true });
+    syncHeaderIndicator();
+  };
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
+    window.addEventListener("DOMContentLoaded", startObs);
   } else {
-    boot();
+    startObs();
   }
 
-  window.TCDownloadManager = { startDownload, openDownloadsPanel, ensureTopBarIcons, scanVideoButtons };
+  window.TCDownloadManager = {
+    startOrToggle,
+    pause,
+    resume,
+    cancel,
+    openSheet,
+    closeSheet,
+    getBlobUrl: (src) => {
+      const t = tasks.get(src);
+      return t && t.blobUrl ? t.blobUrl : null;
+    }
+  };
 })();
 
 ;
