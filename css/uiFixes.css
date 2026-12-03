@@ -10402,3 +10402,74 @@ html[data-theme="light"] body .tc-st-color-chip {
 html[data-theme="light"] body .tc-st-color-chip.active {
   color: #0f172a !important;
 }
+
+
+/* === Frameless Audio/Voice Messages (Frame Only on Media) (v92) === */
+/* Remove outer frame/box from both Outgoing and Incoming Voice/Audio messages */
+html body #messages-container .msg-row.outgoing .msg-bubble:has(.msg-voice-card),
+html body #messages-container .msg-row.incoming .msg-bubble:has(.msg-voice-card) {
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+  gap: 3px !important;
+}
+
+/* Keep Play button, Waveform & Speed pill crisp over wallpaper using active Theme/Bubble accent */
+html body #messages-container .msg-row.outgoing .msg-voice-card .voice-play-btn,
+html body #messages-container .msg-row.incoming .msg-voice-card .voice-play-btn {
+  background: var(--tc-theme-accent, #7bc65b) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-bar,
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-bar {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-bar.is-played,
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-bar.is-played,
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-dot,
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-dot {
+  background: var(--tc-theme-accent, #7bc65b) !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .voice-duration,
+html body #messages-container .msg-row.incoming .msg-voice-card .voice-duration,
+html body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) > .msg-meta {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-speed,
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-speed {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
+html body #messages-container .msg-row.outgoing .msg-voice-card .tc-v-speed.is-fast,
+html body #messages-container .msg-row.incoming .msg-voice-card .tc-v-speed.is-fast {
+  background: var(--tc-theme-accent, #7bc65b) !important;
+  color: #ffffff !important;
+}
+
+/* Light Theme readability for frameless voice messages */
+html[data-theme="light"] body #messages-container .msg-row .msg-voice-card .tc-v-bar {
+  background: rgba(15, 23, 42, 0.22) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row .msg-voice-card .voice-duration,
+html[data-theme="light"] body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) > .msg-meta {
+  color: rgba(15, 23, 42, 0.72) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row .msg-bubble:has(.msg-voice-card) > .msg-text {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row .msg-voice-card .tc-v-speed {
+  background: rgba(15, 23, 42, 0.1) !important;
+  color: #0f172a !important;
+}
