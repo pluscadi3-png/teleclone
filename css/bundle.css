@@ -11775,3 +11775,103 @@ html body #active-chat-shell #attach-menu:not(.hidden) {
 html body #chat-composer #composer-action-btn {
  z-index: 2 !important;
 }
+html body #active-chat-shell #staged-file-bar.hidden {
+ display: none !important;
+}
+html body #active-chat-shell #staged-file-bar:not(.hidden) {
+ position: absolute !important;
+ left: 10px !important;
+ right: 10px !important;
+ top: auto !important;
+ bottom: calc(var(--tc-composer-h, calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 64px)) + 8px) !important;
+ width: auto !important;
+ max-width: calc(100% - 20px) !important;
+ z-index: 39 !important;
+ margin: 0 !important;
+ padding: 8px 10px !important;
+ border-radius: 16px !important;
+ background: rgba(24, 26, 30, 0.96) !important;
+ border: 1px solid rgba(255, 255, 255, 0.1) !important;
+ box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55) !important;
+ box-sizing: border-box !important;
+}
+html body #active-chat-shell:has(#staged-file-bar:not(.hidden)) #messages-container {
+ padding-bottom: calc(var(--tc-composer-h, calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)) + 88px) !important;
+}
+html body #active-chat-shell:has(#staged-file-bar:not(.hidden)) #scroll-bottom-btn {
+ bottom: calc(var(--tc-composer-h, calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)) + 84px) !important;
+}
+html body #active-chat-shell:has(#staged-file-bar:not(.hidden)) #composer-banner:not(.hidden) {
+ bottom: calc(var(--tc-composer-h, calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 64px)) + 84px) !important;
+}
+html body #composer-input-wrap .file-timer-wrap {
+ flex-shrink: 0 !important;
+ margin: 0 !important;
+}
+html body #composer-input-wrap .file-timer-btn,
+html body #composer-input-wrap #file-timer-btn {
+ padding: 4px 8px !important;
+ font-size: 11.5px !important;
+ height: 30px !important;
+ gap: 3px !important;
+ white-space: nowrap !important;
+}
+@media (max-width: 640px) {
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) {
+ gap: 6px !important;
+ padding-left: 8px !important;
+ padding-right: 8px !important;
+ }
+ html body #chat-composer #bot-menu-btn:not(.hidden) {
+ width: 40px !important;
+ min-width: 40px !important;
+ max-width: 40px !important;
+ height: 40px !important;
+ padding: 0 !important;
+ border-radius: 50% !important;
+ justify-content: center !important;
+ gap: 0 !important;
+ flex-shrink: 0 !important;
+ }
+ html body #chat-composer #bot-menu-btn:not(.hidden) > span:last-child {
+ display: none !important;
+ }
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #composer-action-btn {
+ width: 44px !important;
+ min-width: 44px !important;
+ height: 44px !important;
+ }
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #composer-input-wrap {
+ gap: 1px !important;
+ padding: 4px 5px !important;
+ min-height: 44px !important;
+ }
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #composer-input-wrap .icon-btn,
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #composer-input-wrap .plus-attach-btn,
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #composer-input-wrap > button,
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #composer-input-wrap .plus-attach-wrap > button {
+ width: 28px !important;
+ min-width: 28px !important;
+ height: 34px !important;
+ padding: 0 !important;
+ margin: 0 !important;
+ }
+ html body #chat-composer:has(#bot-menu-btn:not(.hidden)) #msg-input {
+ flex: 1 1 82px !important;
+ min-width: 78px !important;
+ font-size: 15px !important;
+ padding: 6px 2px !important;
+ line-height: 1.3 !important;
+ }
+}
+html body .tc-media-viewer {
+ padding-top: 0 !important;
+ padding-bottom: var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) !important;
+ box-sizing: border-box !important;
+}
+html body .tc-media-viewer .tc-mv-topbar {
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) !important;
+ padding-bottom: 8px !important;
+ min-height: 0 !important;
+ box-sizing: border-box !important;
+}
