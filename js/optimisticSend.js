@@ -138,6 +138,8 @@
       _localUrl: localUrl,
       sender: "me",
       text: msgData.text || "",
+      _origText: (msgData.text || "").trim(),
+      _createdAt: Date.now(),
       replyTo: msgData.replyTo || null,
       attachment: att,
       poll: msgData.poll || null,
@@ -387,11 +389,93 @@
     return origFetch(input, init);
   };
 
+  // ===== 4B. Reconcile Local Pending/Temp Messages Against Fresh Server List =====
+  function reconcileWithServerList(cid, localMsgs, serverMsgs) {
+    const list = Array.isArray(localMsgs) ? localMsgs : [];
+    const srv = Array.isArray(serverMsgs) ? serverMsgs : [];
+    const serverIds = new Set(srv.map((s) => String(s.id)));
+    const maxServerNumId = srv.reduce((mx, s) => {
+      const n = Number(s.id);
+      return Number.isFinite(n) && n > mx ? n : mx;
+    }, 0);
+    const now = Date.now();
+    const usedServerIds = new Set();
+
+    const extraLocal = list.filter((m) => {
+      if (!m) return false;
+      const mid = String(m.id || "");
+      if (serverIds.has(mid)) return false;
+
+      const isTemp = Boolean(m._pending || mid.startsWith("temp_") || (m._tempId && String(m._tempId).startsWith("temp_")));
+      if (isTemp) {
+        if (m._tempId && resolvedTempIds.has(m._tempId)) return false;
+        if (resolvedTempIds.has(mid)) return false;
+
+        // Drop stale/ghost temp bubbles older than 45s that are not actively sending
+        const age = now - Number(m._createdAt || m.timestamp || now);
+        if (!m._pending && age > 45000) return false;
+        if (age > 120000) return false;
+
+        // Match against confirmed outgoing server messages around the same window (handles slow-network delivery)
+        const mText = (m.text || "").trim();
+        const mOrig = (m._origText || mText).trim();
+        const mHasAtt = Boolean(m.attachment);
+        const mType = mHasAtt ? (m.attachment.type || "") : "";
+        const mTs = Number(m._createdAt || m.timestamp || 0);
+
+        const matchedSrv = srv.find((s) => {
+          if (!s || s.sender !== "me") return false;
+          const sid = String(s.id);
+          if (usedServerIds.has(sid)) return false;
+          const sTs = Number(s.timestamp || 0);
+          if (mTs && sTs && Math.abs(sTs - mTs) > 120000) return false;
+
+          const sHasAtt = Boolean(s.attachment);
+          if (mHasAtt !== sHasAtt) return false;
+          if (mHasAtt) {
+            const sType = s.attachment.type || "";
+            return !sType || !mType || sType === mType;
+          }
+          const sText = (s.text || "").trim();
+          return Boolean(sText) && (sText === mText || (mOrig && sText === mOrig));
+        });
+
+        if (matchedSrv) {
+          usedServerIds.add(String(matchedSrv.id));
+          if (m._tempId) resolvedTempIds.add(m._tempId);
+          if (mid.startsWith("temp_")) resolvedTempIds.add(mid);
+          releaseBlobLater(m._localUrl);
+          return false;
+        }
+        return true;
+      }
+
+      if (m._justConfirmedAt && now - m._justConfirmedAt < 25000) return true;
+      const numId = Number(mid);
+      if (Number.isFinite(numId) && numId > maxServerNumId) return true;
+      return false;
+    });
+
+    const combined = srv.concat(extraLocal);
+    combined.sort((a, b) => {
+      const aPend = Boolean(a._pending || String(a.id || "").startsWith("temp_"));
+      const bPend = Boolean(b._pending || String(b.id || "").startsWith("temp_"));
+      if (aPend && bPend) return Number(a._createdAt || a.timestamp || 0) - Number(b._createdAt || b.timestamp || 0);
+      if (aPend !== bPend) return aPend ? 1 : -1;
+      const aNum = Number(a.id);
+      const bNum = Number(b.id);
+      if (Number.isFinite(aNum) && Number.isFinite(bNum) && aNum !== bNum) return aNum - bNum;
+      return Number(a.timestamp || 0) - Number(b.timestamp || 0);
+    });
+    return combined;
+  }
+
   window.TCOptimistic = {
     pushPending,
     pushPendingFile,
     markSent,
     markFailed,
-    reconcileIncoming
+    reconcileIncoming,
+    reconcileWithServerList
   };
 })();

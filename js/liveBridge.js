@@ -287,21 +287,10 @@
       if (!chat) return;
 
       const serverMsgs = (res.messages || []).map(normalizeMessage);
-      const serverIds = new Set(serverMsgs.map((s) => String(s.id)));
-      const maxServerNumId = serverMsgs.reduce((mx, s) => {
-        const n = Number(s.id);
-        return Number.isFinite(n) && n > mx ? n : mx;
-      }, 0);
-      const nowKeep = Date.now();
-      const extraLocal = (chat.messages || []).filter((m) => {
-        if (!m || serverIds.has(String(m.id))) return false;
-        if (m._pending || String(m.id || "").startsWith("temp_")) return true;
-        if (m._justConfirmedAt && nowKeep - m._justConfirmedAt < 25000) return true;
-        const numId = Number(m.id);
-        if (Number.isFinite(numId) && numId > maxServerNumId) return true;
-        return false;
-      });
-      const merged = serverMsgs.concat(extraLocal);
+      const merged =
+        window.TCOptimistic && typeof window.TCOptimistic.reconcileWithServerList === "function"
+          ? window.TCOptimistic.reconcileWithServerList(cid, chat.messages || [], serverMsgs)
+          : serverMsgs;
 
       const newSig = msgListSignature(merged);
       const prevSig = _renderedMsgSig.get(cid);
@@ -692,7 +681,9 @@
       const _cNow = Store.getChatById(cid);
       if (_cNow && Array.isArray(_cNow.messages)) _renderedMsgSig.set(cid, msgListSignature(_cNow.messages));
 
-      (async () => {
+      if (!window._sendQueueByChat) window._sendQueueByChat = new Map();
+      const prevInChat = window._sendQueueByChat.get(cid) || Promise.resolve();
+      const nextInChat = prevInChat.catch(() => {}).then(async () => {
         try {
           let attachment = cleanAtt;
           if (attachment && attachment.src && attachment.src.startsWith("data:")) {
@@ -735,7 +726,8 @@
           }
           if (window.App) window.App.showToast(err.message);
         }
-      })();
+      });
+      window._sendQueueByChat.set(cid, nextInChat);
       return null;
     };
 

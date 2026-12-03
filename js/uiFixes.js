@@ -811,12 +811,17 @@
   window.__tcHandleEditedVideo = function (file, caption, sendNow, ttlSec) {
     const msgInp = $("msg-input");
     if (msgInp && typeof caption === "string") msgInp.value = caption;
-    stageSelectedFile(file);
+    stageSelectedFile(file, Boolean(sendNow));
     if (typeof ttlSec === "number" && ttlSec >= 0) {
       selectedTtlSec = ttlSec;
       updateTimerButtonUI();
     }
-    if (sendNow) sendStagedFileNow();
+    if (sendNow) {
+      $("staged-file-bar")?.classList.add("hidden");
+      $("file-timer-wrap")?.classList.add("hidden");
+      $("file-timer-menu")?.classList.add("hidden");
+      sendStagedFileNow();
+    }
   };
 
   let stagedAlbumFiles = [];
@@ -904,8 +909,16 @@
           });
           if (!res || !res.file) return;
           if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
-          stageSelectedFile(res.file);
-          if (res.sendNow) sendStagedFileNow();
+          stageSelectedFile(res.file, Boolean(res.sendNow));
+          if (res.ttlSec && typeof window.__tcSetStagedTtl === "function") {
+            window.__tcSetStagedTtl(res.ttlSec);
+          }
+          if (res.sendNow) {
+            $("staged-file-bar")?.classList.add("hidden");
+            $("file-timer-wrap")?.classList.add("hidden");
+            $("file-timer-menu")?.classList.add("hidden");
+            sendStagedFileNow();
+          }
           return;
         }
         if (window.TCVideoEditor && window.TCVideoEditor.isEditableVideo(file)) {
@@ -916,8 +929,16 @@
           });
           if (!res || !res.file) return;
           if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
-          stageSelectedFile(res.file);
-          if (res.sendNow) sendStagedFileNow();
+          stageSelectedFile(res.file, Boolean(res.sendNow));
+          if (res.ttlSec && typeof window.__tcSetStagedTtl === "function") {
+            window.__tcSetStagedTtl(res.ttlSec);
+          }
+          if (res.sendNow) {
+            $("staged-file-bar")?.classList.add("hidden");
+            $("file-timer-wrap")?.classList.add("hidden");
+            $("file-timer-menu")?.classList.add("hidden");
+            sendStagedFileNow();
+          }
           return;
         }
         stageSelectedFile(file);
@@ -983,7 +1004,16 @@
     }
   }
 
-  function stageSelectedFile(file) {
+  function stageSelectedFile(file, silent) {
+    _stageSelectedFileCore(file);
+    if (silent) {
+      $("staged-file-bar")?.classList.add("hidden");
+      $("file-timer-wrap")?.classList.add("hidden");
+      $("file-timer-menu")?.classList.add("hidden");
+    }
+  }
+
+  function _stageSelectedFileCore(file) {
     if (stagedPreviewUrl) URL.revokeObjectURL(stagedPreviewUrl);
     stagedAlbumFiles = [];
     stagedFile = file;
@@ -1056,7 +1086,7 @@
         <div id="staged-file-name" class="staged-file-name"></div>
         <div id="staged-file-meta" class="staged-file-meta"></div>
       </div>
-      <button type="button" id="staged-file-crop" class="staged-file-crop hidden" title="Crop photo">?? Crop</button>
+      <button type="button" id="staged-file-crop" class="staged-file-crop hidden" title="Crop photo">Crop</button>
       <button type="button" id="staged-file-send-now" class="tab-pill-btn">Send ➤</button>
       <button type="button" id="staged-file-cancel" class="staged-file-cancel" title="Remove file">✕</button>
     `;
@@ -1136,6 +1166,21 @@
 
  // ✅ YAHAN NAYA sendStagedFileNow() PASTE HOGA
   async function sendStagedFileNow() {
+    if ((!stagedFile && !stagedAlbumFiles.length) || isSendingStagedFile) return;
+    const activeChatId = window.Store?.getState()?.activeChatId;
+    if (!activeChatId) return toast("Please open a chat first");
+    $("staged-file-bar")?.classList.add("hidden");
+    $("file-timer-wrap")?.classList.add("hidden");
+    $("file-timer-menu")?.classList.add("hidden");
+    try {
+      return await _sendStagedFileNowCore();
+    } finally {
+      clearStagedFile();
+      isSendingStagedFile = false;
+    }
+  }
+
+  async function _sendStagedFileNowCore() {
     if ((!stagedFile && !stagedAlbumFiles.length) || isSendingStagedFile) return;
     const activeChatId = window.Store?.getState()?.activeChatId;
     if (!activeChatId) return toast("Please open a chat first");

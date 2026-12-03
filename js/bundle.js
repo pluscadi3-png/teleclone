@@ -5893,21 +5893,10 @@ function renderAttachmentHtml(att, msg) {
       if (!chat) return;
 
       const serverMsgs = (res.messages || []).map(normalizeMessage);
-      const serverIds = new Set(serverMsgs.map((s) => String(s.id)));
-      const maxServerNumId = serverMsgs.reduce((mx, s) => {
-        const n = Number(s.id);
-        return Number.isFinite(n) && n > mx ? n : mx;
-      }, 0);
-      const nowKeep = Date.now();
-      const extraLocal = (chat.messages || []).filter((m) => {
-        if (!m || serverIds.has(String(m.id))) return false;
-        if (m._pending || String(m.id || "").startsWith("temp_")) return true;
-        if (m._justConfirmedAt && nowKeep - m._justConfirmedAt < 25000) return true;
-        const numId = Number(m.id);
-        if (Number.isFinite(numId) && numId > maxServerNumId) return true;
-        return false;
-      });
-      const merged = serverMsgs.concat(extraLocal);
+      const merged =
+        window.TCOptimistic && typeof window.TCOptimistic.reconcileWithServerList === "function"
+          ? window.TCOptimistic.reconcileWithServerList(cid, chat.messages || [], serverMsgs)
+          : serverMsgs;
 
       const newSig = msgListSignature(merged);
       const prevSig = _renderedMsgSig.get(cid);
@@ -6298,7 +6287,9 @@ function renderAttachmentHtml(att, msg) {
       const _cNow = Store.getChatById(cid);
       if (_cNow && Array.isArray(_cNow.messages)) _renderedMsgSig.set(cid, msgListSignature(_cNow.messages));
 
-      (async () => {
+      if (!window._sendQueueByChat) window._sendQueueByChat = new Map();
+      const prevInChat = window._sendQueueByChat.get(cid) || Promise.resolve();
+      const nextInChat = prevInChat.catch(() => {}).then(async () => {
         try {
           let attachment = cleanAtt;
           if (attachment && attachment.src && attachment.src.startsWith("data:")) {
@@ -6341,7 +6332,8 @@ function renderAttachmentHtml(att, msg) {
           }
           if (window.App) window.App.showToast(err.message);
         }
-      })();
+      });
+      window._sendQueueByChat.set(cid, nextInChat);
       return null;
     };
 
@@ -10824,12 +10816,17 @@ function renderAttachmentHtml(att, msg) {
   window.__tcHandleEditedVideo = function (file, caption, sendNow, ttlSec) {
     const msgInp = $("msg-input");
     if (msgInp && typeof caption === "string") msgInp.value = caption;
-    stageSelectedFile(file);
+    stageSelectedFile(file, Boolean(sendNow));
     if (typeof ttlSec === "number" && ttlSec >= 0) {
       selectedTtlSec = ttlSec;
       updateTimerButtonUI();
     }
-    if (sendNow) sendStagedFileNow();
+    if (sendNow) {
+      $("staged-file-bar")?.classList.add("hidden");
+      $("file-timer-wrap")?.classList.add("hidden");
+      $("file-timer-menu")?.classList.add("hidden");
+      sendStagedFileNow();
+    }
   };
 
   let stagedAlbumFiles = [];
@@ -10917,8 +10914,16 @@ function renderAttachmentHtml(att, msg) {
           });
           if (!res || !res.file) return;
           if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
-          stageSelectedFile(res.file);
-          if (res.sendNow) sendStagedFileNow();
+          stageSelectedFile(res.file, Boolean(res.sendNow));
+          if (res.ttlSec && typeof window.__tcSetStagedTtl === "function") {
+            window.__tcSetStagedTtl(res.ttlSec);
+          }
+          if (res.sendNow) {
+            $("staged-file-bar")?.classList.add("hidden");
+            $("file-timer-wrap")?.classList.add("hidden");
+            $("file-timer-menu")?.classList.add("hidden");
+            sendStagedFileNow();
+          }
           return;
         }
         if (window.TCVideoEditor && window.TCVideoEditor.isEditableVideo(file)) {
@@ -10929,8 +10934,16 @@ function renderAttachmentHtml(att, msg) {
           });
           if (!res || !res.file) return;
           if (msgInp && typeof res.caption === "string") msgInp.value = res.caption;
-          stageSelectedFile(res.file);
-          if (res.sendNow) sendStagedFileNow();
+          stageSelectedFile(res.file, Boolean(res.sendNow));
+          if (res.ttlSec && typeof window.__tcSetStagedTtl === "function") {
+            window.__tcSetStagedTtl(res.ttlSec);
+          }
+          if (res.sendNow) {
+            $("staged-file-bar")?.classList.add("hidden");
+            $("file-timer-wrap")?.classList.add("hidden");
+            $("file-timer-menu")?.classList.add("hidden");
+            sendStagedFileNow();
+          }
           return;
         }
         stageSelectedFile(file);
@@ -10996,7 +11009,16 @@ function renderAttachmentHtml(att, msg) {
     }
   }
 
-  function stageSelectedFile(file) {
+  function stageSelectedFile(file, silent) {
+    _stageSelectedFileCore(file);
+    if (silent) {
+      $("staged-file-bar")?.classList.add("hidden");
+      $("file-timer-wrap")?.classList.add("hidden");
+      $("file-timer-menu")?.classList.add("hidden");
+    }
+  }
+
+  function _stageSelectedFileCore(file) {
     if (stagedPreviewUrl) URL.revokeObjectURL(stagedPreviewUrl);
     stagedAlbumFiles = [];
     stagedFile = file;
@@ -11069,7 +11091,7 @@ function renderAttachmentHtml(att, msg) {
         <div id="staged-file-name" class="staged-file-name"></div>
         <div id="staged-file-meta" class="staged-file-meta"></div>
       </div>
-      <button type="button" id="staged-file-crop" class="staged-file-crop hidden" title="Crop photo">?? Crop</button>
+      <button type="button" id="staged-file-crop" class="staged-file-crop hidden" title="Crop photo">Crop</button>
       <button type="button" id="staged-file-send-now" class="tab-pill-btn">Send ➤</button>
       <button type="button" id="staged-file-cancel" class="staged-file-cancel" title="Remove file">✕</button>
     `;
@@ -11149,6 +11171,21 @@ function renderAttachmentHtml(att, msg) {
 
  // ✅ YAHAN NAYA sendStagedFileNow() PASTE HOGA
   async function sendStagedFileNow() {
+    if ((!stagedFile && !stagedAlbumFiles.length) || isSendingStagedFile) return;
+    const activeChatId = window.Store?.getState()?.activeChatId;
+    if (!activeChatId) return toast("Please open a chat first");
+    $("staged-file-bar")?.classList.add("hidden");
+    $("file-timer-wrap")?.classList.add("hidden");
+    $("file-timer-menu")?.classList.add("hidden");
+    try {
+      return await _sendStagedFileNowCore();
+    } finally {
+      clearStagedFile();
+      isSendingStagedFile = false;
+    }
+  }
+
+  async function _sendStagedFileNowCore() {
     if ((!stagedFile && !stagedAlbumFiles.length) || isSendingStagedFile) return;
     const activeChatId = window.Store?.getState()?.activeChatId;
     if (!activeChatId) return toast("Please open a chat first");
@@ -17762,6 +17799,8 @@ function renderAttachmentHtml(att, msg) {
       _localUrl: localUrl,
       sender: "me",
       text: msgData.text || "",
+      _origText: (msgData.text || "").trim(),
+      _createdAt: Date.now(),
       replyTo: msgData.replyTo || null,
       attachment: att,
       poll: msgData.poll || null,
@@ -18011,12 +18050,94 @@ function renderAttachmentHtml(att, msg) {
     return origFetch(input, init);
   };
 
+  // ===== 4B. Reconcile Local Pending/Temp Messages Against Fresh Server List =====
+  function reconcileWithServerList(cid, localMsgs, serverMsgs) {
+    const list = Array.isArray(localMsgs) ? localMsgs : [];
+    const srv = Array.isArray(serverMsgs) ? serverMsgs : [];
+    const serverIds = new Set(srv.map((s) => String(s.id)));
+    const maxServerNumId = srv.reduce((mx, s) => {
+      const n = Number(s.id);
+      return Number.isFinite(n) && n > mx ? n : mx;
+    }, 0);
+    const now = Date.now();
+    const usedServerIds = new Set();
+
+    const extraLocal = list.filter((m) => {
+      if (!m) return false;
+      const mid = String(m.id || "");
+      if (serverIds.has(mid)) return false;
+
+      const isTemp = Boolean(m._pending || mid.startsWith("temp_") || (m._tempId && String(m._tempId).startsWith("temp_")));
+      if (isTemp) {
+        if (m._tempId && resolvedTempIds.has(m._tempId)) return false;
+        if (resolvedTempIds.has(mid)) return false;
+
+        // Drop stale/ghost temp bubbles older than 45s that are not actively sending
+        const age = now - Number(m._createdAt || m.timestamp || now);
+        if (!m._pending && age > 45000) return false;
+        if (age > 120000) return false;
+
+        // Match against confirmed outgoing server messages around the same window (handles slow-network delivery)
+        const mText = (m.text || "").trim();
+        const mOrig = (m._origText || mText).trim();
+        const mHasAtt = Boolean(m.attachment);
+        const mType = mHasAtt ? (m.attachment.type || "") : "";
+        const mTs = Number(m._createdAt || m.timestamp || 0);
+
+        const matchedSrv = srv.find((s) => {
+          if (!s || s.sender !== "me") return false;
+          const sid = String(s.id);
+          if (usedServerIds.has(sid)) return false;
+          const sTs = Number(s.timestamp || 0);
+          if (mTs && sTs && Math.abs(sTs - mTs) > 120000) return false;
+
+          const sHasAtt = Boolean(s.attachment);
+          if (mHasAtt !== sHasAtt) return false;
+          if (mHasAtt) {
+            const sType = s.attachment.type || "";
+            return !sType || !mType || sType === mType;
+          }
+          const sText = (s.text || "").trim();
+          return Boolean(sText) && (sText === mText || (mOrig && sText === mOrig));
+        });
+
+        if (matchedSrv) {
+          usedServerIds.add(String(matchedSrv.id));
+          if (m._tempId) resolvedTempIds.add(m._tempId);
+          if (mid.startsWith("temp_")) resolvedTempIds.add(mid);
+          releaseBlobLater(m._localUrl);
+          return false;
+        }
+        return true;
+      }
+
+      if (m._justConfirmedAt && now - m._justConfirmedAt < 25000) return true;
+      const numId = Number(mid);
+      if (Number.isFinite(numId) && numId > maxServerNumId) return true;
+      return false;
+    });
+
+    const combined = srv.concat(extraLocal);
+    combined.sort((a, b) => {
+      const aPend = Boolean(a._pending || String(a.id || "").startsWith("temp_"));
+      const bPend = Boolean(b._pending || String(b.id || "").startsWith("temp_"));
+      if (aPend && bPend) return Number(a._createdAt || a.timestamp || 0) - Number(b._createdAt || b.timestamp || 0);
+      if (aPend !== bPend) return aPend ? 1 : -1;
+      const aNum = Number(a.id);
+      const bNum = Number(b.id);
+      if (Number.isFinite(aNum) && Number.isFinite(bNum) && aNum !== bNum) return aNum - bNum;
+      return Number(a.timestamp || 0) - Number(b.timestamp || 0);
+    });
+    return combined;
+  }
+
   window.TCOptimistic = {
     pushPending,
     pushPendingFile,
     markSent,
     markFailed,
-    reconcileIncoming
+    reconcileIncoming,
+    reconcileWithServerList
   };
 })();
 ;

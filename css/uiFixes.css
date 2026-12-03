@@ -11029,3 +11029,10 @@ html body #messages-container .msg-video-wrap .tc-vid-dl-pill::after {
   position: absolute !important;
   inset: -8px !important;
 }
+
+/* === Staged Preview Bar Instant Hide Guard (v95) === */
+html body #staged-file-bar.hidden,
+html body #file-timer-wrap.hidden,
+html body #file-timer-menu.hidden {
+  display: none !important;
+}
