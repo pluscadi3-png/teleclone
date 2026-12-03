@@ -5941,7 +5941,7 @@ function renderAttachmentHtml(att, msg) {
     const chat = Store.getChatById(cid);
     if (!chat || chat._loadingOlder || chat._hasMore === false) return;
 
-    const firstReal = (chat.messages || []).find((m) => m && /^d+$/.test(String(m.id)));
+    const firstReal = (chat.messages || []).find((m) => m && /^\d+$/.test(String(m.id)));
     if (!firstReal) {
       chat._hasMore = false;
       return;
@@ -18055,10 +18055,15 @@ function renderAttachmentHtml(att, msg) {
     const list = Array.isArray(localMsgs) ? localMsgs : [];
     const srv = Array.isArray(serverMsgs) ? serverMsgs : [];
     const serverIds = new Set(srv.map((s) => String(s.id)));
-    const maxServerNumId = srv.reduce((mx, s) => {
+    let minServerNumId = Infinity;
+    let maxServerNumId = 0;
+    for (const s of srv) {
       const n = Number(s.id);
-      return Number.isFinite(n) && n > mx ? n : mx;
-    }, 0);
+      if (Number.isFinite(n) && n > 0) {
+        if (n < minServerNumId) minServerNumId = n;
+        if (n > maxServerNumId) maxServerNumId = n;
+      }
+    }
     const now = Date.now();
     const usedServerIds = new Set();
 
@@ -18113,7 +18118,10 @@ function renderAttachmentHtml(att, msg) {
 
       if (m._justConfirmedAt && now - m._justConfirmedAt < 25000) return true;
       const numId = Number(mid);
-      if (Number.isFinite(numId) && numId > maxServerNumId) return true;
+      if (Number.isFinite(numId) && numId > 0) {
+        if (numId > maxServerNumId) return true;
+        if (minServerNumId !== Infinity && numId < minServerNumId) return true;
+      }
       return false;
     });
 
@@ -23822,49 +23830,64 @@ function renderAttachmentHtml(att, msg) {
 
       async function exportCroppedFile() {
         const { natW, natH } = getNaturalDims();
-        const scaleDown = Math.min(1, MAX_EXPORT_DIM / Math.max(natW, natH));
-        const fullW = Math.max(1, Math.round(natW * scaleDown));
-        const fullH = Math.max(1, Math.round(natH * scaleDown));
-
-        const fullCanvas = document.createElement("canvas");
-        fullCanvas.width = fullW;
-        fullCanvas.height = fullH;
-        const fctx = fullCanvas.getContext("2d");
-        fctx.translate(fullW / 2, fullH / 2);
-        fctx.rotate((rotation * Math.PI) / 180);
-        if (rotation % 180 !== 0) {
-          fctx.drawImage(img, -fullH / 2, -fullW / 2, fullH, fullW);
-        } else {
-          fctx.drawImage(img, -fullW / 2, -fullH / 2, fullW, fullH);
-        }
-
         const rx = Math.max(0, Math.min(1, crop.x / dispW));
         const ry = Math.max(0, Math.min(1, crop.y / dispH));
         const rw = Math.max(0.01, Math.min(1 - rx, crop.w / dispW));
         const rh = Math.max(0.01, Math.min(1 - ry, crop.h / dispH));
 
-        const sx = Math.round(rx * fullW);
-        const sy = Math.round(ry * fullH);
+        const isUncropped = rx <= 0.015 && ry <= 0.015 && rw >= 0.97 && rh >= 0.97;
+        const fastMaxDim = Math.min(typeof MAX_EXPORT_DIM === "number" ? MAX_EXPORT_DIM : 1600, 1600);
+
+        // 0ms fast-path: if user didn't crop/rotate and image is already compact, send original directly
+        if (rotation === 0 && isUncropped && Math.max(natW, natH) <= fastMaxDim && (file.size || 0) <= 2200000) {
+          return file;
+        }
+
+        const scaleDown = Math.min(1, fastMaxDim / Math.max(natW, natH));
+        const fullW = Math.max(1, Math.round(natW * scaleDown));
+        const fullH = Math.max(1, Math.round(natH * scaleDown));
         const sw = Math.max(1, Math.round(rw * fullW));
         const sh = Math.max(1, Math.round(rh * fullH));
 
         const outCanvas = document.createElement("canvas");
         outCanvas.width = sw;
         outCanvas.height = sh;
-        const octx = outCanvas.getContext("2d");
-        octx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        const octx = outCanvas.getContext("2d", { alpha: false });
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = "high";
 
-        const isPng = String(file.type || "").toLowerCase() === "image/png";
-        const outMime = isPng ? "image/png" : "image/jpeg";
-        const ext = isPng ? ".png" : ".jpg";
+        if (rotation === 0) {
+          // Single-pass direct crop/resize (no double full-res canvas allocation)
+          const srcX = Math.round(rx * natW);
+          const srcY = Math.round(ry * natH);
+          const srcW = Math.max(1, Math.round(rw * natW));
+          const srcH = Math.max(1, Math.round(rh * natH));
+          octx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, sw, sh);
+        } else {
+          const fullCanvas = document.createElement("canvas");
+          fullCanvas.width = fullW;
+          fullCanvas.height = fullH;
+          const fctx = fullCanvas.getContext("2d", { alpha: false });
+          fctx.translate(fullW / 2, fullH / 2);
+          fctx.rotate((rotation * Math.PI) / 180);
+          if (rotation % 180 !== 0) {
+            fctx.drawImage(img, -fullH / 2, -fullW / 2, fullH, fullW);
+          } else {
+            fctx.drawImage(img, -fullW / 2, -fullH / 2, fullW, fullH);
+          }
+          octx.drawImage(fullCanvas, Math.round(rx * fullW), Math.round(ry * fullH), sw, sh, 0, 0, sw, sh);
+          fullCanvas.width = 0;
+          fullCanvas.height = 0;
+        }
+
+        // Always export fast Telegram-style JPEG (10x faster & smaller than PNG on mobile)
         const baseName = String(file.name || "photo").replace(/\.[^.]+$/, "");
-        const outName = `${baseName}${ext}`;
-
-        const blob = await new Promise((res) =>
-          outCanvas.toBlob((b) => res(b), outMime, isPng ? undefined : 0.92)
-        );
+        const outName = `${baseName}.jpg`;
+        const blob = await new Promise((res) => outCanvas.toBlob((b) => res(b), "image/jpeg", 0.85));
+        outCanvas.width = 0;
+        outCanvas.height = 0;
         if (!blob) return file;
-        return new File([blob], outName, { type: outMime, lastModified: Date.now() });
+        return new File([blob], outName, { type: "image/jpeg", lastModified: Date.now() });
       }
 
       function onResize() {
@@ -23886,7 +23909,12 @@ function renderAttachmentHtml(att, msg) {
         if (busy) return;
         busy = true;
         const confirmBtn = overlay.querySelector("#tcCropConfirmBtn");
-        if (confirmBtn) confirmBtn.disabled = true;
+        if (confirmBtn) {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = sendNow ? "Sending..." : "Applying...";
+        }
+        // Yield one frame so the button feedback paints immediately before canvas work
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
         try {
           const croppedFile = await exportCroppedFile();
           closeModal({

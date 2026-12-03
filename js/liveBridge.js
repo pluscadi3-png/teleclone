@@ -335,7 +335,7 @@
     const chat = Store.getChatById(cid);
     if (!chat || chat._loadingOlder || chat._hasMore === false) return;
 
-    const firstReal = (chat.messages || []).find((m) => m && /^d+$/.test(String(m.id)));
+    const firstReal = (chat.messages || []).find((m) => m && /^\d+$/.test(String(m.id)));
     if (!firstReal) {
       chat._hasMore = false;
       return;

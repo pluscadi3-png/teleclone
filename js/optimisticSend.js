@@ -394,10 +394,15 @@
     const list = Array.isArray(localMsgs) ? localMsgs : [];
     const srv = Array.isArray(serverMsgs) ? serverMsgs : [];
     const serverIds = new Set(srv.map((s) => String(s.id)));
-    const maxServerNumId = srv.reduce((mx, s) => {
+    let minServerNumId = Infinity;
+    let maxServerNumId = 0;
+    for (const s of srv) {
       const n = Number(s.id);
-      return Number.isFinite(n) && n > mx ? n : mx;
-    }, 0);
+      if (Number.isFinite(n) && n > 0) {
+        if (n < minServerNumId) minServerNumId = n;
+        if (n > maxServerNumId) maxServerNumId = n;
+      }
+    }
     const now = Date.now();
     const usedServerIds = new Set();
 
@@ -452,7 +457,10 @@
 
       if (m._justConfirmedAt && now - m._justConfirmedAt < 25000) return true;
       const numId = Number(mid);
-      if (Number.isFinite(numId) && numId > maxServerNumId) return true;
+      if (Number.isFinite(numId) && numId > 0) {
+        if (numId > maxServerNumId) return true;
+        if (minServerNumId !== Infinity && numId < minServerNumId) return true;
+      }
       return false;
     });
 
