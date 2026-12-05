@@ -13224,3 +13224,73 @@ html body #file-timer-menu.hidden {
  cursor: pointer;
 }
 .tc-addmem-btn.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.tc-addmem-av {
+ overflow: visible !important;
+ position: relative !important;
+ width: 42px !important;
+ height: 42px !important;
+ border-radius: 50% !important;
+ flex-shrink: 0;
+}
+.tc-addmem-av img,
+.tc-addmem-av .tc-conf-av-fallback {
+ width: 100% !important;
+ height: 100% !important;
+ border-radius: 50% !important;
+ overflow: hidden !important;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+}
+.tc-addmem-dot {
+ position: absolute !important;
+ right: -1px !important;
+ bottom: -1px !important;
+ width: 12px !important;
+ height: 12px !important;
+ border-radius: 50% !important;
+ background: #22c55e !important;
+ border: 2.5px solid #12151d !important;
+ box-sizing: border-box !important;
+ z-index: 4 !important;
+ pointer-events: none;
+}
+html body.tc-chat-blocked #active-chat-shell #chat-composer,
+html body.tc-chat-blocked .app-container #chat-composer,
+html body #active-chat-shell #chat-composer.hidden,
+html body .app-container #chat-composer.hidden,
+html body #active-chat-shell #chat-composer[data-tc-block-hidden="1"],
+html body .app-container #chat-composer[data-tc-block-hidden="1"] {
+ display: none !important;
+ visibility: hidden !important;
+ pointer-events: none !important;
+}
+#tc-block-banner.hidden,
+.tc-block-banner.hidden {
+ display: none !important;
+}
+html body #active-chat-shell #tc-block-banner,
+html body .app-container #tc-block-banner {
+ position: relative !important;
+ z-index: 60 !important;
+ display: flex !important;
+ align-items: center;
+ justify-content: center;
+ gap: 12px;
+ flex-shrink: 0 !important;
+ padding: 12px 16px calc(var(--tc-safe-bottom, env(safe-area-inset-bottom, 0px)) + 16px) 16px !important;
+ background: var(--bg-surface, #17212b) !important;
+ border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+ font-size: 14px;
+}
+@media (max-width: 768px) {
+ html body #active-chat-shell #tc-block-banner,
+ html body .app-container #tc-block-banner {
+ padding: 13px 16px calc(max(var(--tc-safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 48px) + 14px) 16px !important;
+ }
+ html body.tc-chat-blocked #scroll-bottom-btn,
+ html body.tc-chat-blocked .scroll-bottom-btn,
+ html body.tc-chat-blocked .scroll-to-bottom-btn {
+ bottom: calc(max(var(--tc-safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 48px) + 74px) !important;
+ }
+}

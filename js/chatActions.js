@@ -187,12 +187,16 @@
     const blockedMe = Boolean(chat && !blockedByMe && chat.blockedMe);
     const shouldShow = blockedByMe || blockedMe;
 
+    document.body.classList.toggle("tc-chat-blocked", shouldShow);
     let bar = document.getElementById("tc-block-banner");
     if (!shouldShow) {
       if (bar) bar.classList.add("hidden");
       if (composer.dataset.tcBlockHidden === "1") {
         const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
-        if (!ro) composer.classList.remove("hidden");
+        if (!ro) {
+          composer.classList.remove("hidden");
+          composer.style.removeProperty("display");
+        }
         delete composer.dataset.tcBlockHidden;
       }
       return;
@@ -206,10 +210,9 @@
     }
 
     bar.classList.remove("hidden");
-    if (!composer.classList.contains("hidden")) {
-      composer.classList.add("hidden");
-      composer.dataset.tcBlockHidden = "1";
-    }
+    composer.classList.add("hidden");
+    composer.style.setProperty("display", "none", "important");
+    composer.dataset.tcBlockHidden = "1";
 
     if (blockedByMe) {
       bar.innerHTML = `

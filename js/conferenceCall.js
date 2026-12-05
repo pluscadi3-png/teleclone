@@ -764,7 +764,7 @@
   function getFallbackContactsFromStore() {
     const st = getStoreObj();
     if (!st || typeof st.getState !== "function") return [];
-    const chats = (st.getState().chats || []).filter((c) => c.type === "personal" && !c.isBot);
+    const chats = (st.getState().chats || []).filter((c) => c.type === "personal" && !c.isBot && !c.blockedByMe && !c.blockedMe);
     return chats
       .map((c) => ({
         id: Number(c.peerUserId || c.otherUserId || c.targetUserId || 0),

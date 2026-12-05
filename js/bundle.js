@@ -19533,6 +19533,8 @@ function renderAttachmentHtml(att, msg) {
 
     const ov = document.getElementById("tcVoiceCallOverlay");
     if (ov) ov.remove();
+    const am = document.getElementById("tcAddMemberModal");
+    if (am) am.remove();
     const bar = document.getElementById("tcVoiceCallMiniBar");
     if (bar) bar.remove();
 
@@ -21199,7 +21201,7 @@ function renderAttachmentHtml(att, msg) {
   function getFallbackContactsFromStore() {
     const st = getStoreObj();
     if (!st || typeof st.getState !== "function") return [];
-    const chats = (st.getState().chats || []).filter((c) => c.type === "personal" && !c.isBot);
+    const chats = (st.getState().chats || []).filter((c) => c.type === "personal" && !c.isBot && !c.blockedByMe && !c.blockedMe);
     return chats
       .map((c) => ({
         id: Number(c.peerUserId || c.otherUserId || c.targetUserId || 0),
@@ -24284,12 +24286,16 @@ function renderAttachmentHtml(att, msg) {
     const blockedMe = Boolean(chat && !blockedByMe && chat.blockedMe);
     const shouldShow = blockedByMe || blockedMe;
 
+    document.body.classList.toggle("tc-chat-blocked", shouldShow);
     let bar = document.getElementById("tc-block-banner");
     if (!shouldShow) {
       if (bar) bar.classList.add("hidden");
       if (composer.dataset.tcBlockHidden === "1") {
         const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
-        if (!ro) composer.classList.remove("hidden");
+        if (!ro) {
+          composer.classList.remove("hidden");
+          composer.style.removeProperty("display");
+        }
         delete composer.dataset.tcBlockHidden;
       }
       return;
@@ -24303,10 +24309,9 @@ function renderAttachmentHtml(att, msg) {
     }
 
     bar.classList.remove("hidden");
-    if (!composer.classList.contains("hidden")) {
-      composer.classList.add("hidden");
-      composer.dataset.tcBlockHidden = "1";
-    }
+    composer.classList.add("hidden");
+    composer.style.setProperty("display", "none", "important");
+    composer.dataset.tcBlockHidden = "1";
 
     if (blockedByMe) {
       bar.innerHTML = `

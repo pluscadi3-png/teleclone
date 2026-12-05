@@ -174,9 +174,14 @@ def _get_user_contacts(user_id: int) -> List[dict]:
             JOIN chat_members cm2 ON cm1.chat_id = cm2.chat_id
             JOIN users u ON u.id = cm2.user_id
             WHERE cm1.user_id = ? AND cm2.user_id != ?
+              AND NOT EXISTS (
+                SELECT 1 FROM blocked_users b
+                WHERE (b.blocker_id = ? AND b.blocked_id = u.id)
+                   OR (b.blocker_id = u.id AND b.blocked_id = ?)
+              )
             ORDER BY u.name ASC
             """,
-            (int(user_id), int(user_id)),
+            (int(user_id), int(user_id), int(user_id), int(user_id)),
         ).fetchall()
     finally:
         conn.close()

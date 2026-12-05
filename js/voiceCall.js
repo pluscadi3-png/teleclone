@@ -648,6 +648,8 @@
 
     const ov = document.getElementById("tcVoiceCallOverlay");
     if (ov) ov.remove();
+    const am = document.getElementById("tcAddMemberModal");
+    if (am) am.remove();
     const bar = document.getElementById("tcVoiceCallMiniBar");
     if (bar) bar.remove();
 
