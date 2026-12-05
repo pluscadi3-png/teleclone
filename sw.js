@@ -1,11 +1,11 @@
-const SHELL_CACHE = "teleclone-shell-v66";
+const SHELL_CACHE = "teleclone-shell-b_fb718ee8";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
 const MAX_MEDIA_CACHE_ITEMS = 180;
 const PRECACHE_URLS = [
   "/",
-  "/css/bundle.css?v=66",
-  "/js/bundle.js?v=66",
+  "/css/bundle.css?v=b_fb718ee8",
+  "/js/bundle.js?v=b_fb718ee8",
   "/logo.png"
 ];
 
@@ -43,8 +43,17 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "CLEAR_API_CACHE") {
+  const t = event.data && event.data.type;
+  if (t === "CLEAR_API_CACHE") {
     event.waitUntil(caches.delete(API_CACHE));
+  } else if (t === "SKIP_WAITING") {
+    self.skipWaiting();
+  } else if (t === "PURGE_SHELL_CACHE") {
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(keys.filter((k) => k.startsWith("teleclone-shell-")).map((k) => caches.delete(k)))
+      )
+    );
   }
 });
 
@@ -93,7 +102,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/sw.js" || url.pathname.startsWith("/ws")) return;
+  if (url.pathname === "/sw.js" || url.pathname === "/api/app-version" || url.pathname === "/version.json" || url.pathname.startsWith("/ws")) return;
   if (url.pathname.startsWith("/api/auth/") || (req.mode === "navigate" && url.pathname.startsWith("/api/"))) return;
 
   // 1. Uploaded Media (/uploads/*) -> Bypass SW for Audio, Video & Range streams (fixes Android WebView playback)
@@ -188,7 +197,7 @@ self.addEventListener("fetch", (event) => {
       const isNav = req.mode === "navigate" || url.pathname === "/";
       const key = isNav ? "/" : url.pathname + url.search;
       try {
-        const netRes = await fetchWithTimeout(new Request(req.url, { cache: "no-cache", credentials: "same-origin" }), 4500);
+        const netRes = await fetchWithTimeout(new Request(req.url, { cache: "no-store", credentials: "same-origin" }), 4500);
         if (netRes && netRes.status === 200) {
           cache.put(key, netRes.clone()).catch(() => {});
         }

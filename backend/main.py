@@ -79,8 +79,10 @@ async def no_cache_frontend_assets(request: Request, call_next):
     path = request.url.path.lower()
     if path.endswith((".js", ".css")) and path != "/sw.js" and request.query_params.get("v"):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    elif path == "/" or path.endswith((".html", ".js", ".css")):
-        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    elif path in ("/", "/index.html", "/sw.js", "/api/app-version", "/version.json") or path.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
     return response
 
 

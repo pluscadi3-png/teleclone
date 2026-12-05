@@ -1,7 +1,5 @@
 const fs = require("fs");
-const path = require("path");
-
-const VERSION = process.argv[2] || "66";
+const crypto = require("crypto");
 
 const CSS_FILES = [
   "css/variables.css",
@@ -59,7 +57,7 @@ function minifyCssSafe(css) {
     .trim();
 }
 
-// Build css/bundle.css
+// 1. Build css/bundle.css
 let rawCssSize = 0;
 const cssParts = CSS_FILES.map((f) => {
   if (!fs.existsSync(f)) throw new Error("Missing CSS file: " + f);
@@ -69,18 +67,8 @@ const cssParts = CSS_FILES.map((f) => {
 });
 const cssBundle = cssParts.join("\n");
 fs.writeFileSync("css/bundle.css", cssBundle, "utf8");
-const minCssSize = Buffer.byteLength(cssBundle, "utf8");
-console.log(
-  "OK: Built css/bundle.css (" +
-    CSS_FILES.length +
-    " files: " +
-    (rawCssSize / 1024).toFixed(1) +
-    " KB -> " +
-    (minCssSize / 1024).toFixed(1) +
-    " KB)"
-);
 
-// Build js/bundle.js
+// 2. Build raw JS bundle & compute deterministic content hash
 let rawJsSize = 0;
 const jsParts = JS_FILES.map((f) => {
   if (!fs.existsSync(f)) throw new Error("Missing JS file: " + f);
@@ -88,23 +76,42 @@ const jsParts = JS_FILES.map((f) => {
   rawJsSize += Buffer.byteLength(txt, "utf8");
   return "/* === " + f + " === */\n" + txt + "\n;";
 });
-const jsBundle = jsParts.join("\n");
+const jsBody = jsParts.join("\n");
+
+const contentHash = crypto
+  .createHash("sha256")
+  .update(cssBundle)
+  .update(jsBody)
+  .digest("hex")
+  .slice(0, 8);
+const VERSION = process.argv[2] ? process.argv[2] + "_" + contentHash : "b_" + contentHash;
+
+const jsBundle = "window.__TC_BUILD_VER = " + JSON.stringify(VERSION) + ";\n" + jsBody;
 fs.writeFileSync("js/bundle.js", jsBundle, "utf8");
-console.log(
-  "OK: Built js/bundle.js (" +
-    JS_FILES.length +
-    " files: " +
-    (rawJsSize / 1024).toFixed(1) +
-    " KB -> 1 request)"
+
+fs.writeFileSync(
+  "version.json",
+  JSON.stringify({ version: VERSION, builtAt: new Date().toISOString() }, null, 2) + "\n",
+  "utf8"
 );
 
-// Update index.html to load only css/bundle.css & js/bundle.js
-let html = fs.readFileSync("index.html", "utf8").replace(/\r\n/g, "\n");
+console.log(
+  "OK: Built css/bundle.css (" +
+    (rawCssSize / 1024).toFixed(1) +
+    " KB -> " +
+    (Buffer.byteLength(cssBundle, "utf8") / 1024).toFixed(1) +
+    " KB) & js/bundle.js (" +
+    (rawJsSize / 1024).toFixed(1) +
+    " KB) [ver=" +
+    VERSION +
+    "]"
+);
 
-// Replace CSS links with single bundle link
+// 3. Update index.html with fresh hash version
+let html = fs.readFileSync("index.html", "utf8").replace(/\r\n/g, "\n");
 let cssInserted = false;
 html = html.replace(
-  /^[ \t]*<link rel="stylesheet" href="css\/[a-zA-Z0-9_-]+\.css(?:\?v=\d+)?"\s*\/?>[ \t]*\n?/gm,
+  /^[ \t]*<link rel="stylesheet" href="css\/[a-zA-Z0-9_-]+\.css(?:\?v=[a-zA-Z0-9._-]+)?"\s*\/?>[ \t]*\n?/gm,
   () => {
     if (!cssInserted) {
       cssInserted = true;
@@ -115,9 +122,8 @@ html = html.replace(
 );
 if (!cssInserted) throw new Error("Could not find CSS link tags in index.html");
 
-// Remove all individual local JS tags and place single bundle.js before </body>
 html = html.replace(
-  /^[ \t]*<script src="js\/[a-zA-Z0-9_-]+\.js(?:\?v=\d+)?"><\/script>[ \t]*\n?/gm,
+  /^[ \t]*<script src="js\/[a-zA-Z0-9_-]+\.js(?:\?v=[a-zA-Z0-9._-]+)?"><\/script>[ \t]*\n?/gm,
   ""
 );
 if (!html.includes("</body>")) throw new Error("</body> not found in index.html");
@@ -126,12 +132,12 @@ html = html.replace(
   '  <script src="js/bundle.js?v=' + VERSION + '"></script>\n</body>'
 );
 fs.writeFileSync("index.html", html, "utf8");
-console.log("OK: Updated index.html -> css/bundle.css?v=" + VERSION + " & js/bundle.js?v=" + VERSION);
+console.log("OK: Updated index.html -> ?v=" + VERSION);
 
-// Update sw.js to precache only the 4 bundled shell items
+// 4. Update sw.js with matching SHELL_CACHE & PRECACHE_URLS
 if (fs.existsSync("sw.js")) {
   let sw = fs.readFileSync("sw.js", "utf8").replace(/\r\n/g, "\n");
-  sw = sw.replace(/const SHELL_CACHE = "teleclone-shell-v\d+";/, 'const SHELL_CACHE = "teleclone-shell-v' + VERSION + '";');
+  sw = sw.replace(/const SHELL_CACHE = "teleclone-shell-[^"]+";/, 'const SHELL_CACHE = "teleclone-shell-' + VERSION + '";');
   sw = sw.replace(
     /const PRECACHE_URLS = \[[\s\S]*?\];/,
     `const PRECACHE_URLS = [
@@ -142,5 +148,5 @@ if (fs.existsSync("sw.js")) {
 ];`
   );
   fs.writeFileSync("sw.js", sw, "utf8");
-  console.log("OK: Updated sw.js PRECACHE_URLS (40 items -> 4 items, v" + VERSION + ")");
+  console.log("OK: Updated sw.js -> teleclone-shell-" + VERSION);
 }
