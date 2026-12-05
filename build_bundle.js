@@ -36,6 +36,7 @@ const JS_FILES = [
   "js/optimisticSend.js",
   "js/googleAuth.js",
   "js/voiceCall.js",
+  "js/conferenceCall.js",
   "js/pushNotifications.js",
   "js/mobileUxFix.js",
   "js/perfSmooth.js",

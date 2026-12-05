@@ -1,0 +1,1206 @@
+﻿(function () {
+  if (window.__tcConfCallLoaded) return;
+  window.__tcConfCallLoaded = true;
+
+  const ICONS = {
+    micOn: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
+    micOff: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
+    hold: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`,
+    rec: `<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><circle cx="12" cy="12" r="7"></circle></svg>`,
+    addUser: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>`,
+    speaker: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`,
+    phone: `<svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`,
+    minimize: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`
+  };
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function toast(msg) {
+    if (!msg) return;
+    if (window.UI && typeof window.UI.showToast === "function") {
+      window.UI.showToast(msg);
+      return;
+    }
+    const old = document.getElementById("tcConfToast");
+    if (old) old.remove();
+    const t = document.createElement("div");
+    t.id = "tcConfToast";
+    t.textContent = msg;
+    t.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:rgba(20,22,28,.95);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:999999;border:1px solid rgba(255,255,255,.12);";
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  function fmtDur(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function sendSig(payload) {
+    if (window.TCVoiceCall && typeof window.TCVoiceCall.sendSignal === "function") {
+      window.TCVoiceCall.sendSignal(payload);
+    } else if (window.TCLive && typeof window.TCLive.send === "function") {
+      window.TCLive.send(payload);
+    }
+  }
+
+  async function getIce() {
+    if (window.TCVoiceCall && typeof window.TCVoiceCall.loadIceServers === "function") {
+      return await window.TCVoiceCall.loadIceServers();
+    }
+    return [{ urls: "stun:stun.l.google.com:19302" }];
+  }
+
+  function getStoreObj() {
+    return window.Store || window.AppStore || null;
+  }
+
+  // ===== Mixed Audio Call Recorder (Shared for 1-on-1 & Conference) =====
+  let recState = null;
+
+  function startMixedRecording(initialStreams, labelName, onTick) {
+    if (recState) return true;
+    const streams = (initialStreams || []).filter((s) => s && s.getAudioTracks && s.getAudioTracks().length > 0);
+    if (!streams.length) {
+      toast("Audio stream ready nahi hai");
+      return false;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const dest = ctx.createMediaStreamDestination();
+      const sources = new Map();
+
+      const addStream = (key, stream) => {
+        if (!stream || sources.has(key)) return;
+        try {
+          if (!stream.getAudioTracks().length) return;
+          const src = ctx.createMediaStreamSource(stream);
+          src.connect(dest);
+          sources.set(key, src);
+        } catch (_) {}
+      };
+
+      streams.forEach((s, idx) => addStream(`init_${idx}`, s));
+
+      const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", ""];
+      let mime = "";
+      for (const m of mimeCandidates) {
+        if (!m || (window.MediaRecorder && MediaRecorder.isTypeSupported(m))) {
+          mime = m;
+          break;
+        }
+      }
+
+      const mr = mime ? new MediaRecorder(dest.stream, { mimeType: mime }) : new MediaRecorder(dest.stream);
+      const chunks = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      mr.onstop = () => {
+        try {
+          if (chunks.length > 0) {
+            const blob = new Blob(chunks, { type: mime || "audio/webm" });
+            const ext = (mime || "").includes("mp4") ? "m4a" : "webm";
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, "0");
+            const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+            const safeName = String(labelName || "Call").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 24);
+            const filename = `TeleClone-${safeName}-${stamp}.${ext}`;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              a.remove();
+              URL.revokeObjectURL(url);
+            }, 3000);
+            toast(`Recording saved: ${filename}`);
+          }
+        } catch (_) {}
+        try { ctx.close(); } catch (_) {}
+      };
+
+      mr.start(1000);
+      const startedAt = Date.now();
+      const timer = setInterval(() => {
+        if (onTick && recState) onTick(Math.floor((Date.now() - startedAt) / 1000));
+      }, 1000);
+
+      recState = { mr, ctx, dest, addStream, timer, startedAt };
+      toast("Call recording started");
+      return true;
+    } catch (err) {
+      toast("Recording supported nahi hai is browser par");
+      return false;
+    }
+  }
+
+  function stopMixedRecording(silent) {
+    if (!recState) return false;
+    const st = recState;
+    recState = null;
+    clearInterval(st.timer);
+    try {
+      if (st.mr && st.mr.state !== "inactive") st.mr.stop();
+    } catch (_) {
+      try { st.ctx.close(); } catch (__) {}
+    }
+    if (!silent) toast("Stopping recording...");
+    return true;
+  }
+
+  function isMixedRecording() {
+    return Boolean(recState);
+  }
+
+  function getRecordingElapsed() {
+    return recState ? Math.floor((Date.now() - recState.startedAt) / 1000) : 0;
+  }
+
+  function attachStreamToActiveRecording(key, stream) {
+    if (recState && recState.addStream && stream) {
+      recState.addStream(key, stream);
+    }
+  }
+
+  // ===== Conference / Group Call State =====
+  let activeConf = null;      // { roomId, chatId, title, hostId, selfUserId, localStream, peers: Map(uid -> peerObj), muted, onHold, speakerOn, minimized, startedAt, timer }
+  let pendingInvite = null;   // { room, inviter, isGroup, chatId, timeout }
+  let inviteRingInterval = null;
+  let speakingInterval = null;
+  let speakCtx = null;
+  const activeGroupCalls = {}; // chatId -> { roomId, chatId, title, participantCount, hostName }
+  let pendingContactsCb = null;
+
+  function stopInviteRing() {
+    if (inviteRingInterval) {
+      clearInterval(inviteRingInterval);
+      inviteRingInterval = null;
+    }
+  }
+
+  function playInviteRing() {
+    stopInviteRing();
+    const beep = () => {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const c = new AC();
+        [523.25, 659.25].forEach((freq, i) => {
+          const o = c.createOscillator();
+          const g = c.createGain();
+          o.type = "sine";
+          o.frequency.value = freq;
+          g.gain.setValueAtTime(0.06, c.currentTime + i * 0.16);
+          g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + i * 0.16 + 0.15);
+          o.connect(g);
+          g.connect(c.destination);
+          o.start(c.currentTime + i * 0.16);
+          o.stop(c.currentTime + i * 0.16 + 0.16);
+        });
+        setTimeout(() => c.close().catch(() => {}), 700);
+      } catch (_) {}
+    };
+    beep();
+    inviteRingInterval = setInterval(beep, 2400);
+  }
+
+  async function ensureLocalMic() {
+    if (activeConf && activeConf.localStream) return activeConf.localStream;
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+    } catch (_) {
+      return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    }
+  }
+
+  function getAudioBin() {
+    let bin = document.getElementById("tcConfAudioBin");
+    if (!bin) {
+      bin = document.createElement("div");
+      bin.id = "tcConfAudioBin";
+      bin.style.display = "none";
+      document.body.appendChild(bin);
+    }
+    return bin;
+  }
+
+  function attachSpeakingAnalyser(key, stream) {
+    if (!stream || !stream.getAudioTracks().length) return null;
+    try {
+      if (!speakCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        speakCtx = new AC();
+      }
+      if (speakCtx.state === "suspended") speakCtx.resume().catch(() => {});
+      const src = speakCtx.createMediaStreamSource(stream);
+      const analyser = speakCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      return { analyser, data: new Uint8Array(analyser.frequencyBinCount) };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function startSpeakingMonitor() {
+    if (speakingInterval) clearInterval(speakingInterval);
+    speakingInterval = setInterval(() => {
+      if (!activeConf) return;
+      const checkLevel = (an) => {
+        if (!an) return false;
+        an.analyser.getByteTimeDomainData(an.data);
+        let sum = 0;
+        for (let i = 0; i < an.data.length; i++) {
+          const v = (an.data[i] - 128) / 128;
+          sum += v * v;
+        }
+        return Math.sqrt(sum / an.data.length) > 0.035;
+      };
+
+      const selfTile = document.querySelector(`.tc-conf-tile[data-uid="self"]`);
+      if (selfTile) {
+        const speaking = !activeConf.muted && !activeConf.onHold && checkLevel(activeConf.selfAnalyser);
+        selfTile.classList.toggle("speaking", speaking);
+      }
+
+      activeConf.peers.forEach((p, uid) => {
+        const tile = document.querySelector(`.tc-conf-tile[data-uid="${uid}"]`);
+        if (tile) {
+          const speaking = !p.muted && !p.onHold && !activeConf.onHold && checkLevel(p.analyser);
+          tile.classList.toggle("speaking", speaking);
+        }
+      });
+    }, 180);
+  }
+
+  async function createMeshPeer(peerInfo, shouldOffer) {
+    if (!activeConf) return null;
+    const uid = Number(peerInfo.id);
+    let existing = activeConf.peers.get(uid);
+    if (existing && existing.pc) {
+      try { existing.pc.close(); } catch (_) {}
+    }
+
+    const iceServers = await getIce();
+    const pc = new RTCPeerConnection({ iceServers });
+    const peerObj = {
+      id: uid,
+      name: peerInfo.name || `User ${uid}`,
+      avatarUrl: peerInfo.avatarUrl || "",
+      avatarColor: peerInfo.avatarColor || "linear-gradient(135deg,#334155,#1e293b)",
+      muted: Boolean(peerInfo.muted),
+      onHold: Boolean(peerInfo.onHold),
+      pc,
+      iceQueue: [],
+      remoteStream: null,
+      audioEl: null,
+      analyser: null
+    };
+    activeConf.peers.set(uid, peerObj);
+
+    if (activeConf.localStream) {
+      activeConf.localStream.getTracks().forEach((tr) => {
+        pc.addTrack(tr, activeConf.localStream);
+      });
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate && activeConf) {
+        sendSig({
+          type: "call_conf_ice",
+          roomId: activeConf.roomId,
+          targetUserId: uid,
+          candidate: ev.candidate
+        });
+      }
+    };
+
+    pc.ontrack = (ev) => {
+      const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+      peerObj.remoteStream = stream;
+      const bin = getAudioBin();
+      let audio = document.getElementById(`tcConfAudio_${uid}`);
+      if (!audio) {
+        audio = document.createElement("audio");
+        audio.id = `tcConfAudio_${uid}`;
+        audio.autoplay = true;
+        audio.playsInline = true;
+        bin.appendChild(audio);
+      }
+      audio.srcObject = stream;
+      audio.muted = Boolean(activeConf && activeConf.onHold);
+      audio.volume = activeConf && activeConf.speakerOn ? 1.0 : 0.65;
+      audio.play().catch(() => {});
+      peerObj.audioEl = audio;
+      peerObj.analyser = attachSpeakingAnalyser(`peer_${uid}`, stream);
+      attachStreamToActiveRecording(`peer_${uid}`, stream);
+    };
+
+    if (shouldOffer) {
+      try {
+        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+        await pc.setLocalDescription(offer);
+        sendSig({
+          type: "call_conf_offer",
+          roomId: activeConf.roomId,
+          targetUserId: uid,
+          sdp: pc.localDescription
+        });
+      } catch (_) {}
+    }
+
+    renderConfUI();
+    return peerObj;
+  }
+
+  function removeMeshPeer(uid) {
+    if (!activeConf) return;
+    const p = activeConf.peers.get(Number(uid));
+    if (!p) return;
+    try { if (p.pc) p.pc.close(); } catch (_) {}
+    const audio = document.getElementById(`tcConfAudio_${uid}`);
+    if (audio) {
+      audio.srcObject = null;
+      audio.remove();
+    }
+    activeConf.peers.delete(Number(uid));
+    renderConfUI();
+  }
+
+  function leaveConference(notifyServer = true, msg = "") {
+    if (isMixedRecording()) stopMixedRecording(true);
+    if (speakingInterval) {
+      clearInterval(speakingInterval);
+      speakingInterval = null;
+    }
+    if (speakCtx) {
+      try { speakCtx.close(); } catch (_) {}
+      speakCtx = null;
+    }
+
+    const conf = activeConf;
+    activeConf = null;
+
+    if (conf) {
+      if (conf.timer) clearInterval(conf.timer);
+      if (notifyServer) {
+        sendSig({ type: "call_conf_leave", roomId: conf.roomId });
+      }
+      conf.peers.forEach((p) => {
+        try { if (p.pc) p.pc.close(); } catch (_) {}
+      });
+      if (conf.localStream) {
+        conf.localStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch (_) {}
+        });
+      }
+    }
+
+    const bin = document.getElementById("tcConfAudioBin");
+    if (bin) bin.innerHTML = "";
+    const ov = document.getElementById("tcConfOverlay");
+    if (ov) ov.remove();
+    const mini = document.getElementById("tcConfMiniBar");
+    if (mini) mini.remove();
+    closeAddMemberModal();
+
+    if (msg) toast(msg);
+  }
+
+  function toggleConfMute() {
+    if (!activeConf) return;
+    activeConf.muted = !activeConf.muted;
+    if (activeConf.localStream) {
+      activeConf.localStream.getAudioTracks().forEach((t) => {
+        t.enabled = !activeConf.muted && !activeConf.onHold;
+      });
+    }
+    sendSig({
+      type: "call_conf_state",
+      roomId: activeConf.roomId,
+      muted: activeConf.muted,
+      onHold: activeConf.onHold
+    });
+    renderConfUI();
+  }
+
+  function toggleConfHold() {
+    if (!activeConf) return;
+    activeConf.onHold = !activeConf.onHold;
+    if (activeConf.localStream) {
+      activeConf.localStream.getAudioTracks().forEach((t) => {
+        t.enabled = !activeConf.muted && !activeConf.onHold;
+      });
+    }
+    activeConf.peers.forEach((p) => {
+      if (p.audioEl) p.audioEl.muted = activeConf.onHold;
+    });
+    sendSig({
+      type: "call_conf_state",
+      roomId: activeConf.roomId,
+      muted: activeConf.muted,
+      onHold: activeConf.onHold
+    });
+    toast(activeConf.onHold ? "Call put on hold" : "Call resumed");
+    renderConfUI();
+  }
+
+  function toggleConfSpeaker() {
+    if (!activeConf) return;
+    activeConf.speakerOn = !activeConf.speakerOn;
+    activeConf.peers.forEach((p) => {
+      if (p.audioEl) p.audioEl.volume = activeConf.speakerOn ? 1.0 : 0.65;
+    });
+    renderConfUI();
+  }
+
+  function toggleConfRecord() {
+    if (!activeConf) return;
+    if (isMixedRecording()) {
+      stopMixedRecording(false);
+      renderConfUI();
+      return;
+    }
+    const streams = [];
+    if (activeConf.localStream) streams.push(activeConf.localStream);
+    activeConf.peers.forEach((p) => {
+      if (p.remoteStream) streams.push(p.remoteStream);
+    });
+    startMixedRecording(streams, activeConf.title || "Conference", (sec) => {
+      const el = document.getElementById("tcConfRecBadgeTxt");
+      if (el) el.textContent = `REC ${fmtDur(sec)}`;
+    });
+    renderConfUI();
+  }
+
+  function renderConfUI() {
+    const oldOv = document.getElementById("tcConfOverlay");
+    const oldMini = document.getElementById("tcConfMiniBar");
+
+    if (!activeConf) {
+      if (oldOv) oldOv.remove();
+      if (oldMini) oldMini.remove();
+      return;
+    }
+
+    const totalCount = 1 + activeConf.peers.size;
+    const elapsed = fmtDur((Date.now() - activeConf.startedAt) / 1000);
+    const recording = isMixedRecording();
+
+    if (activeConf.minimized) {
+      if (oldOv) oldOv.remove();
+      let mini = oldMini;
+      if (!mini) {
+        mini = document.createElement("div");
+        mini.id = "tcConfMiniBar";
+        mini.className = "tc-conf-minibar";
+        document.body.appendChild(mini);
+      }
+      mini.innerHTML = `
+        <div class="tc-conf-mini-left">
+          <span class="tc-conf-live-dot ${activeConf.onHold ? "hold" : ""}"></span>
+          <div>
+            <div class="tc-conf-mini-title">${esc(activeConf.title)} (${totalCount})</div>
+            <div class="tc-conf-mini-sub" id="tcConfMiniTimer">${activeConf.onHold ? "On Hold" : elapsed}${recording ? " • REC" : ""}</div>
+          </div>
+        </div>
+        <div class="tc-conf-mini-actions">
+          <button type="button" id="tcConfMiniOpen">Open</button>
+          <button type="button" class="danger" id="tcConfMiniLeave">Leave</button>
+        </div>
+      `;
+      mini.querySelector("#tcConfMiniOpen").onclick = () => {
+        activeConf.minimized = false;
+        renderConfUI();
+      };
+      mini.querySelector("#tcConfMiniLeave").onclick = () => leaveConference(true, "Left call");
+      return;
+    }
+
+    if (oldMini) oldMini.remove();
+    let ov = oldOv;
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "tcConfOverlay";
+      ov.className = "tc-conf-overlay";
+      document.body.appendChild(ov);
+    }
+
+    const tileHtml = (uidKey, name, avatarUrl, avatarColor, muted, onHold, isSelf) => {
+      const av = avatarUrl
+        ? `<img src="${esc(avatarUrl)}" alt="" />`
+        : `<div class="tc-conf-av-fallback" style="background:${esc(avatarColor || "linear-gradient(135deg,#334155,#1e293b)")}">${esc((name || "?")[0].toUpperCase())}</div>`;
+      const badges = [];
+      if (onHold) badges.push(`<span class="tc-conf-pill hold">On Hold</span>`);
+      else if (muted) badges.push(`<span class="tc-conf-pill muted">Muted</span>`);
+      return `
+        <div class="tc-conf-tile ${onHold ? "on-hold" : ""}" data-uid="${uidKey}">
+          <div class="tc-conf-av-ring">${av}</div>
+          <div class="tc-conf-tile-name">${esc(isSelf ? "You" : name)}</div>
+          <div class="tc-conf-tile-badges">${badges.join("")}</div>
+        </div>
+      `;
+    };
+
+    let tiles = tileHtml("self", "You", "", "linear-gradient(135deg,#2563eb,#1d4ed8)", activeConf.muted, activeConf.onHold, true);
+    activeConf.peers.forEach((p, uid) => {
+      tiles += tileHtml(String(uid), p.name, p.avatarUrl, p.avatarColor, p.muted, p.onHold, false);
+    });
+
+    ov.innerHTML = `
+      <div class="tc-conf-shell">
+        <div class="tc-conf-top">
+          <button type="button" class="tc-vc-min-btn" id="tcConfMinBtn" title="Minimize">${ICONS.minimize}</button>
+          <div class="tc-conf-head-meta">
+            <div class="tc-conf-title">${esc(activeConf.title)}</div>
+            <div class="tc-conf-sub">
+              <span>${totalCount} participant${totalCount > 1 ? "s" : ""}</span>
+              <span>•</span>
+              <span id="tcConfTimerTxt">${activeConf.onHold ? "On Hold" : elapsed}</span>
+            </div>
+            <div class="tc-conf-status-pills">
+              ${activeConf.onHold ? `<span class="tc-call-hold-pill">ON HOLD</span>` : ""}
+              ${recording ? `<span class="tc-call-rec-pill"><span class="dot"></span><span id="tcConfRecBadgeTxt">REC ${fmtDur(getRecordingElapsed())}</span></span>` : ""}
+            </div>
+          </div>
+          <button type="button" class="tc-vc-min-btn" id="tcConfTopAddBtn" title="Add Member">${ICONS.addUser}</button>
+        </div>
+
+        <div class="tc-conf-grid">${tiles}</div>
+
+        <div class="tc-vc-controls tc-vc-controls-grid">
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.muted ? "active-warn" : ""}" id="tcConfMuteBtn">${activeConf.muted ? ICONS.micOff : ICONS.micOn}</button>
+            <span>${activeConf.muted ? "Unmute" : "Mute"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.onHold ? "active-hold" : ""}" id="tcConfHoldBtn">${ICONS.hold}</button>
+            <span>${activeConf.onHold ? "Resume" : "Hold"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${recording ? "active-rec" : ""}" id="tcConfRecBtn">${ICONS.rec}</button>
+            <span>${recording ? "Stop Rec" : "Record"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.speakerOn ? "active" : ""}" id="tcConfSpkBtn">${ICONS.speaker}</button>
+            <span>Speaker</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn" id="tcConfAddBtn">${ICONS.addUser}</button>
+            <span>Add</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn tc-vc-decline" id="tcConfLeaveBtn">${ICONS.phone}</button>
+            <span>Leave</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    ov.querySelector("#tcConfMinBtn").onclick = () => {
+      activeConf.minimized = true;
+      renderConfUI();
+    };
+    ov.querySelector("#tcConfTopAddBtn").onclick = () => openAddMemberModal({ mode: "conference" });
+    ov.querySelector("#tcConfAddBtn").onclick = () => openAddMemberModal({ mode: "conference" });
+    ov.querySelector("#tcConfMuteBtn").onclick = toggleConfMute;
+    ov.querySelector("#tcConfHoldBtn").onclick = toggleConfHold;
+    ov.querySelector("#tcConfRecBtn").onclick = toggleConfRecord;
+    ov.querySelector("#tcConfSpkBtn").onclick = toggleConfSpeaker;
+    ov.querySelector("#tcConfLeaveBtn").onclick = () => leaveConference(true, "Left call");
+  }
+
+  // ===== Incoming Conference / Group Invite UI =====
+  function closeInviteUI() {
+    stopInviteRing();
+    if (pendingInvite && pendingInvite.timeout) clearTimeout(pendingInvite.timeout);
+    pendingInvite = null;
+    const el = document.getElementById("tcConfInviteOverlay");
+    if (el) el.remove();
+  }
+
+  function showInviteUI(data) {
+    closeInviteUI();
+    pendingInvite = {
+      room: data.room,
+      inviter: data.inviter || { name: "Someone" },
+      isGroup: Boolean(data.isGroup),
+      chatId: data.chatId || null,
+      timeout: setTimeout(() => closeInviteUI(), 35000)
+    };
+    playInviteRing();
+
+    const ov = document.createElement("div");
+    ov.id = "tcConfInviteOverlay";
+    ov.className = "tc-conf-invite-overlay";
+    const inv = pendingInvite.inviter;
+    const title = pendingInvite.isGroup ? pendingInvite.room.title : "Conference Voice Call";
+    const sub = pendingInvite.isGroup
+      ? `${inv.name} started a group call (${pendingInvite.room.participantCount || 1} in call)`
+      : `${inv.name} invited you to join a conference call`;
+    const av = inv.avatarUrl
+      ? `<img src="${esc(inv.avatarUrl)}" alt="" />`
+      : `<div class="tc-conf-av-fallback" style="background:${esc(inv.avatarColor || "linear-gradient(135deg,#334155,#1e293b)")}">${esc((title || "?")[0].toUpperCase())}</div>`;
+
+    ov.innerHTML = `
+      <div class="tc-conf-invite-card">
+        <div class="tc-vc-badge">${pendingInvite.isGroup ? "Group Voice Call" : "Conference Call"}</div>
+        <div class="tc-conf-invite-av">${av}</div>
+        <div class="tc-conf-invite-title">${esc(title)}</div>
+        <div class="tc-conf-invite-sub">${esc(sub)}</div>
+        <div class="tc-conf-invite-btns">
+          <button type="button" class="tc-vc-round-btn tc-vc-decline" id="tcConfInvDecline">${ICONS.phone}</button>
+          <button type="button" class="tc-vc-round-btn tc-vc-accept" id="tcConfInvAccept">${ICONS.phone}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    ov.querySelector("#tcConfInvDecline").onclick = () => {
+      if (pendingInvite) {
+        sendSig({ type: "call_conf_reject", roomId: pendingInvite.room.roomId });
+      }
+      closeInviteUI();
+    };
+    ov.querySelector("#tcConfInvAccept").onclick = async () => {
+      const invData = pendingInvite;
+      closeInviteUI();
+      if (!invData) return;
+      await joinRoomById(invData.room.roomId);
+    };
+  }
+
+  async function joinRoomById(roomId) {
+    if (activeConf && activeConf.roomId === roomId) {
+      activeConf.minimized = false;
+      renderConfUI();
+      return;
+    }
+    if (window.TCVoiceCall && typeof window.TCVoiceCall.getActiveCall === "function" && window.TCVoiceCall.getActiveCall()) {
+      window.TCVoiceCall.endCall();
+    }
+    try {
+      const stream = await ensureLocalMic();
+      activeConf = {
+        roomId,
+        chatId: null,
+        title: "Connecting...",
+        hostId: 0,
+        selfUserId: 0,
+        localStream: stream,
+        selfAnalyser: attachSpeakingAnalyser("self", stream),
+        peers: new Map(),
+        muted: false,
+        onHold: false,
+        speakerOn: true,
+        minimized: false,
+        startedAt: Date.now(),
+        timer: null
+      };
+      sendSig({ type: "call_conf_join", roomId, muted: false });
+      renderConfUI();
+    } catch (_) {
+      toast("Microphone permission chahiye call join karne ke liye");
+    }
+  }
+
+  async function startOrJoinGroupCall(chat) {
+    if (!chat || !chat.id) return;
+    if (activeConf) {
+      if (String(activeConf.chatId) === String(chat.id)) {
+        activeConf.minimized = false;
+        renderConfUI();
+        return;
+      }
+      toast("Pehle mojooda call end karein");
+      return;
+    }
+    if (window.TCVoiceCall && typeof window.TCVoiceCall.getActiveCall === "function" && window.TCVoiceCall.getActiveCall()) {
+      toast("Pehle mojooda 1-on-1 call end karein");
+      return;
+    }
+    try {
+      const stream = await ensureLocalMic();
+      activeConf = {
+        roomId: "",
+        chatId: Number(chat.id),
+        title: chat.name || "Group Voice Call",
+        hostId: 0,
+        selfUserId: 0,
+        localStream: stream,
+        selfAnalyser: attachSpeakingAnalyser("self", stream),
+        peers: new Map(),
+        muted: false,
+        onHold: false,
+        speakerOn: true,
+        minimized: false,
+        startedAt: Date.now(),
+        timer: null
+      };
+      sendSig({ type: "call_conf_group_start", chatId: Number(chat.id), title: chat.name || "Group Voice Call" });
+      renderConfUI();
+    } catch (_) {
+      toast("Microphone access denied");
+    }
+  }
+
+  // ===== Add Member Picker Modal (1-on-1 Upgrade OR Active Conference) =====
+  function closeAddMemberModal() {
+    const el = document.getElementById("tcAddMemberModal");
+    if (el) el.remove();
+  }
+
+  function getFallbackContactsFromStore() {
+    const st = getStoreObj();
+    if (!st || typeof st.getState !== "function") return [];
+    const chats = (st.getState().chats || []).filter((c) => c.type === "personal" && !c.isBot);
+    return chats
+      .map((c) => ({
+        id: Number(c.peerUserId || c.otherUserId || c.targetUserId || 0),
+        name: c.name || "User",
+        username: c.username || "",
+        avatarUrl: c.avatarUrl || "",
+        avatarColor: c.color || "linear-gradient(135deg,#334155,#1e293b)",
+        online: Boolean(c.online)
+      }))
+      .filter((c) => c.id > 0);
+  }
+
+  function openAddMemberModal(opts) {
+    closeAddMemberModal();
+    const mode = (opts && opts.mode) || (activeConf ? "conference" : "upgrade");
+    const excludeIds = new Set();
+    if (activeConf) {
+      if (activeConf.selfUserId) excludeIds.add(Number(activeConf.selfUserId));
+      activeConf.peers.forEach((_p, uid) => excludeIds.add(Number(uid)));
+    }
+    if (opts && opts.existingPeerId) excludeIds.add(Number(opts.existingPeerId));
+
+    const modal = document.createElement("div");
+    modal.id = "tcAddMemberModal";
+    modal.className = "tc-addmem-overlay";
+    modal.innerHTML = `
+      <div class="tc-addmem-card">
+        <div class="tc-addmem-head">
+          <div>
+            <div class="tc-addmem-title">${mode === "upgrade" ? "Add Member (Conference)" : "Invite to Call"}</div>
+            <div class="tc-addmem-sub">Select contacts to ring and add</div>
+          </div>
+          <button type="button" class="tc-addmem-close" id="tcAddMemClose">&times;</button>
+        </div>
+        <input type="text" class="tc-addmem-search" id="tcAddMemSearch" placeholder="Search contacts..." />
+        <div class="tc-addmem-list" id="tcAddMemList"><div class="tc-addmem-empty">Loading contacts...</div></div>
+        <div class="tc-addmem-foot">
+          <button type="button" class="tc-addmem-btn primary" id="tcAddMemConfirm" disabled>Invite Selected</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const selected = new Set();
+    let allContacts = [];
+
+    const renderList = (query) => {
+      const q = (query || "").trim().toLowerCase();
+      const listEl = modal.querySelector("#tcAddMemList");
+      const filtered = allContacts.filter(
+        (c) => !excludeIds.has(Number(c.id)) && (!q || (c.name || "").toLowerCase().includes(q) || (c.username || "").toLowerCase().includes(q))
+      );
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="tc-addmem-empty">Koi available contact nahi mila</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered
+        .map((c) => {
+          const isSel = selected.has(c.id);
+          const av = c.avatarUrl
+            ? `<img src="${esc(c.avatarUrl)}" alt="" />`
+            : `<div class="tc-conf-av-fallback" style="background:${esc(c.avatarColor)}">${esc((c.name || "?")[0].toUpperCase())}</div>`;
+          return `
+            <div class="tc-addmem-row ${isSel ? "selected" : ""}" data-uid="${c.id}">
+              <div class="tc-addmem-av">${av}${c.online ? `<span class="tc-addmem-dot"></span>` : ""}</div>
+              <div class="tc-addmem-info">
+                <div class="tc-addmem-name">${esc(c.name)}</div>
+                <div class="tc-addmem-meta">${c.online ? "Online" : "Offline"}${c.username ? " • @" + esc(c.username) : ""}</div>
+              </div>
+              <div class="tc-addmem-chk">${isSel ? "✓" : "+"}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      listEl.querySelectorAll(".tc-addmem-row").forEach((row) => {
+        row.onclick = () => {
+          const id = Number(row.getAttribute("data-uid"));
+          if (selected.has(id)) selected.delete(id);
+          else selected.add(id);
+          const btn = modal.querySelector("#tcAddMemConfirm");
+          btn.disabled = selected.size === 0;
+          btn.textContent = selected.size > 0 ? `Invite (${selected.size})` : "Invite Selected";
+          renderList(modal.querySelector("#tcAddMemSearch").value);
+        };
+      });
+    };
+
+    modal.querySelector("#tcAddMemClose").onclick = closeAddMemberModal;
+    modal.onclick = (e) => {
+      if (e.target === modal) closeAddMemberModal();
+    };
+    modal.querySelector("#tcAddMemSearch").oninput = (e) => renderList(e.target.value);
+
+    modal.querySelector("#tcAddMemConfirm").onclick = async () => {
+      const ids = Array.from(selected);
+      if (!ids.length) return;
+      closeAddMemberModal();
+
+      if (mode === "conference" && activeConf) {
+        sendSig({ type: "call_conf_invite", roomId: activeConf.roomId, inviteUserIds: ids });
+        toast(`Invited ${ids.length} member${ids.length > 1 ? "s" : ""}`);
+        return;
+      }
+
+      // Upgrade active 1-on-1 call to a multi-party Conference Room!
+      const cur = window.TCVoiceCall && window.TCVoiceCall.getActiveCall ? window.TCVoiceCall.getActiveCall() : null;
+      if (!cur) return;
+      const peerId = Number(cur.targetUserId || 0);
+      const fromCallId = cur.callId || "";
+      const wasMuted = Boolean(cur.muted);
+
+      try {
+        const stream = await ensureLocalMic();
+        if (wasMuted) stream.getAudioTracks().forEach((t) => (t.enabled = false));
+        if (window.TCVoiceCall && typeof window.TCVoiceCall.silentDetachForConference === "function") {
+          window.TCVoiceCall.silentDetachForConference();
+        }
+        activeConf = {
+          roomId: "",
+          chatId: null,
+          title: "Conference Call",
+          hostId: 0,
+          selfUserId: 0,
+          localStream: stream,
+          selfAnalyser: attachSpeakingAnalyser("self", stream),
+          peers: new Map(),
+          muted: wasMuted,
+          onHold: false,
+          speakerOn: true,
+          minimized: false,
+          startedAt: Date.now(),
+          timer: null
+        };
+        sendSig({
+          type: "call_conf_create",
+          title: "Conference Call",
+          existingPeerId: peerId || null,
+          inviteUserIds: ids,
+          fromCallId,
+          muted: wasMuted
+        });
+        toast("Upgrading to Conference Call...");
+        renderConfUI();
+      } catch (_) {
+        toast("Conference upgrade failed");
+      }
+    };
+
+    // Request fresh contacts from backend (with live fallback)
+    pendingContactsCb = (list) => {
+      allContacts = list && list.length ? list : getFallbackContactsFromStore();
+      renderList(modal.querySelector("#tcAddMemSearch") ? modal.querySelector("#tcAddMemSearch").value : "");
+    };
+    sendSig({ type: "call_conf_contacts_req" });
+    setTimeout(() => {
+      if (pendingContactsCb) {
+        const cb = pendingContactsCb;
+        pendingContactsCb = null;
+        cb(getFallbackContactsFromStore());
+      }
+    }, 1200);
+  }
+
+  // ===== Live Group Call Banner inside Group Chat =====
+  function getActiveChatSafe() {
+    const st = getStoreObj();
+    if (!st) return null;
+    if (typeof st.getActiveChat === "function") return st.getActiveChat();
+    if (typeof st.getState === "function") {
+      const s = st.getState();
+      return (s.chats || []).find((c) => String(c.id) === String(s.activeChatId)) || null;
+    }
+    return null;
+  }
+
+  function syncGroupCallBanner() {
+    const old = document.getElementById("tcGroupCallBanner");
+    const chat = getActiveChatSafe();
+    const info = chat && chat.type === "group" ? activeGroupCalls[String(chat.id)] : null;
+
+    if (!info || !info.active) {
+      if (old) old.remove();
+      return;
+    }
+
+    const header =
+      document.getElementById("chat-header") ||
+      document.querySelector(".chat-header") ||
+      document.querySelector(".chat-top-bar");
+    if (!header || !header.parentElement) return;
+
+    let bar = old;
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "tcGroupCallBanner";
+      bar.className = "tc-grp-call-banner";
+      header.insertAdjacentElement("afterend", bar);
+    }
+
+    const inThisCall = activeConf && String(activeConf.chatId) === String(chat.id);
+    bar.innerHTML = `
+      <div class="tc-grp-call-left">
+        <span class="tc-conf-live-dot"></span>
+        <div>
+          <div class="tc-grp-call-title">Group Voice Call Active</div>
+          <div class="tc-grp-call-sub">${info.participantCount || 1} participant${(info.participantCount || 1) > 1 ? "s" : ""} listening</div>
+        </div>
+      </div>
+      <button type="button" class="tc-grp-call-join" id="tcGrpBannerJoinBtn">${inThisCall ? "Open" : "Join"}</button>
+    `;
+    bar.querySelector("#tcGrpBannerJoinBtn").onclick = () => {
+      if (inThisCall) {
+        activeConf.minimized = false;
+        renderConfUI();
+      } else {
+        joinRoomById(info.roomId);
+      }
+    };
+  }
+
+  // ===== Incoming Signaling Handler =====
+  window.addEventListener("tc-call-signal", async (e) => {
+    const data = e && e.detail;
+    if (!data || !data.type) return;
+
+    if (data.type === "call_conf_contacts_res") {
+      if (pendingContactsCb) {
+        const cb = pendingContactsCb;
+        pendingContactsCb = null;
+        cb(data.contacts || []);
+      }
+      return;
+    }
+
+    if (data.type === "call_group_status") {
+      const cid = String(data.chatId || "");
+      if (cid) {
+        if (data.active) activeGroupCalls[cid] = data;
+        else delete activeGroupCalls[cid];
+        syncGroupCallBanner();
+      }
+      return;
+    }
+
+    if (data.type === "call_conf_error") {
+      toast(data.message || "Conference call error");
+      if (activeConf && !activeConf.roomId) leaveConference(false, "");
+      return;
+    }
+
+    if (data.type === "call_conf_declined") {
+      toast(`${data.name || "User"} declined the call invite`);
+      return;
+    }
+
+    if (data.type === "call_conf_upgraded") {
+      // Peer upgraded our active 1-on-1 call into a Conference room -> seamlessly switch!
+      const cur = window.TCVoiceCall && window.TCVoiceCall.getActiveCall ? window.TCVoiceCall.getActiveCall() : null;
+      const wasMuted = cur ? Boolean(cur.muted) : false;
+      if (window.TCVoiceCall && typeof window.TCVoiceCall.silentDetachForConference === "function") {
+        window.TCVoiceCall.silentDetachForConference();
+      }
+      try {
+        const stream = await ensureLocalMic();
+        if (wasMuted) stream.getAudioTracks().forEach((t) => (t.enabled = false));
+        activeConf = {
+          roomId: data.room.roomId,
+          chatId: data.room.chatId || null,
+          title: data.room.title || "Conference Call",
+          hostId: data.room.hostId || 0,
+          selfUserId: 0,
+          localStream: stream,
+          selfAnalyser: attachSpeakingAnalyser("self", stream),
+          peers: new Map(),
+          muted: wasMuted,
+          onHold: false,
+          speakerOn: true,
+          minimized: false,
+          startedAt: Date.now(),
+          timer: null
+        };
+        sendSig({ type: "call_conf_join", roomId: data.room.roomId, muted: wasMuted });
+        toast(`${(data.host && data.host.name) || "Peer"} switched to Conference Call`);
+        renderConfUI();
+      } catch (_) {
+        toast("Could not join upgraded conference");
+      }
+      return;
+    }
+
+    if (data.type === "call_conf_invite") {
+      if (activeConf) return;
+      if (window.TCVoiceCall && window.TCVoiceCall.getActiveCall && window.TCVoiceCall.getActiveCall()) {
+        return;
+      }
+      showInviteUI(data);
+      return;
+    }
+
+    if (data.type === "call_conf_joined") {
+      if (!activeConf) return;
+      activeConf.roomId = data.room.roomId;
+      activeConf.chatId = data.room.chatId || null;
+      activeConf.title = data.room.title || activeConf.title;
+      activeConf.hostId = data.room.hostId || 0;
+      activeConf.selfUserId = Number(data.selfUserId || 0);
+
+      if (!activeConf.timer) {
+        activeConf.timer = setInterval(() => {
+          if (!activeConf) return;
+          const t = fmtDur((Date.now() - activeConf.startedAt) / 1000);
+          const el = document.getElementById("tcConfTimerTxt");
+          if (el && !activeConf.onHold) el.textContent = t;
+          const mel = document.getElementById("tcConfMiniTimer");
+          if (mel && !activeConf.onHold) mel.textContent = `${t}${isMixedRecording() ? " • REC" : ""}`;
+        }, 1000);
+      }
+
+      startSpeakingMonitor();
+
+      // New joiner creates WebRTC offers to all existing peers (strictly glare-free!)
+      const peers = data.peers || [];
+      for (const p of peers) {
+        if (Number(p.id) !== activeConf.selfUserId) {
+          await createMeshPeer(p, true);
+        }
+      }
+      renderConfUI();
+      syncGroupCallBanner();
+      return;
+    }
+
+    if (!activeConf || (data.roomId && data.roomId !== activeConf.roomId)) return;
+
+    if (data.type === "call_conf_peer_joined") {
+      const p = data.peer;
+      if (p && Number(p.id) !== activeConf.selfUserId) {
+        toast(`${p.name} joined the call`);
+        if (!activeConf.peers.has(Number(p.id))) {
+          await createMeshPeer(p, false);
+        }
+      }
+      return;
+    }
+
+    if (data.type === "call_conf_peer_left") {
+      const p = activeConf.peers.get(Number(data.userId));
+      if (p) toast(`${p.name} left the call`);
+      removeMeshPeer(data.userId);
+      return;
+    }
+
+    if (data.type === "call_conf_state") {
+      const p = activeConf.peers.get(Number(data.userId));
+      if (p) {
+        p.muted = Boolean(data.muted);
+        p.onHold = Boolean(data.onHold);
+        renderConfUI();
+      }
+      return;
+    }
+
+    if (data.type === "call_conf_offer") {
+      const fromId = Number(data.fromUserId);
+      let p = activeConf.peers.get(fromId);
+      if (!p || !p.pc) {
+        p = await createMeshPeer({ id: fromId, name: `User ${fromId}` }, false);
+      }
+      if (!p || !p.pc) return;
+      try {
+        await p.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+        for (const c of p.iceQueue) {
+          try { await p.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        }
+        p.iceQueue = [];
+        const answer = await p.pc.createAnswer();
+        await p.pc.setLocalDescription(answer);
+        sendSig({
+          type: "call_conf_answer",
+          roomId: activeConf.roomId,
+          targetUserId: fromId,
+          sdp: p.pc.localDescription
+        });
+      } catch (_) {}
+      return;
+    }
+
+    if (data.type === "call_conf_answer") {
+      const p = activeConf.peers.get(Number(data.fromUserId));
+      if (!p || !p.pc) return;
+      try {
+        await p.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+        for (const c of p.iceQueue) {
+          try { await p.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+        }
+        p.iceQueue = [];
+      } catch (_) {}
+      return;
+    }
+
+    if (data.type === "call_conf_ice") {
+      const p = activeConf.peers.get(Number(data.fromUserId));
+      if (!p || !p.pc || !data.candidate) return;
+      if (p.pc.remoteDescription) {
+        try { await p.pc.addIceCandidate(new RTCIceCandidate(data.candidate)); } catch (_) {}
+      } else {
+        p.iceQueue.push(data.candidate);
+      }
+    }
+  });
+
+  // Sync group banner when switching chats
+  document.addEventListener("click", () => setTimeout(syncGroupCallBanner, 120), true);
+  setTimeout(() => {
+    sendSig({ type: "call_group_check" });
+    syncGroupCallBanner();
+  }, 1800);
+
+  window.addEventListener("beforeunload", () => {
+    if (activeConf) leaveConference(true, "");
+  });
+
+  window.TCConferenceCall = {
+    isActive: () => Boolean(activeConf),
+    startOrJoinGroupCall,
+    joinRoomById,
+    leaveConference,
+    openAddMemberModal,
+    syncGroupCallBanner,
+    recorder: {
+      start: startMixedRecording,
+      stop: stopMixedRecording,
+      isRecording: isMixedRecording,
+      getElapsed: getRecordingElapsed,
+      attachStream: attachStreamToActiveRecording
+    }
+  };
+})();

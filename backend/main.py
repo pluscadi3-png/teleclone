@@ -22,6 +22,7 @@ from backend.bot_api import (
 from backend.chats import register_bot_hooks, router as chats_router, run_expiry_watcher,  UPLOAD_DIR
 from backend.stories import router as stories_router
 from backend.social_api import router as social_router, upsert_call_log
+from backend.call_conference import handle_conference_signal, cleanup_user_conference_rooms, send_user_active_group_calls
 from backend.translate_api import router as translate_router
 from backend.push import notify_incoming_call, router as push_router
 from backend.tg_storage import (
@@ -136,6 +137,7 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
         return
 
     await ws_manager.connect(user_id, ws)
+    await send_user_active_group_calls(user_id)
     try:
         while True:
             data = await ws.receive_json()
@@ -159,6 +161,7 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
                 "call_reject",
                 "call_end",
                 "call_busy",
+                "call_hold",
             }:
                 target_id = data.get("targetUserId")
                 chat_id = data.get("chatId")
@@ -256,10 +259,16 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
                     asyncio.create_task(
                         notify_incoming_call(target_id, c_name, data.get("callType", "voice"), chat_id)
                     )
+            elif isinstance(ev_type, str) and (ev_type.startswith("call_conf_") or ev_type.startswith("call_group_")):
+                await handle_conference_signal(user_id, ws, data)
     except WebSocketDisconnect:
         await ws_manager.disconnect(user_id, ws)
+        if not ws_manager.is_online(user_id):
+            await cleanup_user_conference_rooms(user_id)
     except Exception:
         await ws_manager.disconnect(user_id, ws)
+        if not ws_manager.is_online(user_id):
+            await cleanup_user_conference_rooms(user_id)
 
 
 # ==================== STATIC MEDIA & FRONTEND SERVING ====================
