@@ -3,14 +3,214 @@
   window.__tcConfCallLoaded = true;
 
   const ICONS = {
-    micOn: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
-    micOff: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
-    hold: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`,
-    rec: `<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><circle cx="12" cy="12" r="7"></circle></svg>`,
-    addUser: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>`,
-    speaker: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`,
-    phone: `<svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`,
+    micOn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
+    micOff: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`,
+    camOn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>`,
+    camOff: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`,
+    flip: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>`,
+    filter: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path><path d="M5 18l.8 2L7.8 21l-2 .8L5 24l-.8-2.2-2-.8 2-.8L5 18z"></path><path d="M19 15l.7 1.7 1.7.7-1.7.7L19 19.8l-.7-1.7-1.7-.7 1.7-.7L19 15z"></path></svg>`,
+    hold: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`,
+    rec: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="12" r="7"></circle></svg>`,
+    addUser: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>`,
+    speaker: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`,
+    phone: `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`,
     minimize: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`
+  };
+
+  // ===== Live Camera Filter Presets (Sent over WebRTC to remote peer too!) =====
+  const CAM_FILTERS = [
+    { id: "none", label: "Normal", css: "none", swatch: "linear-gradient(135deg,#64748b,#334155)" },
+    { id: "beauty", label: "Glow", css: "brightness(1.09) contrast(1.03) saturate(1.16)", swatch: "linear-gradient(135deg,#fbcfe8,#f472b6)" },
+    { id: "warm", label: "Warm", css: "sepia(0.28) saturate(1.38) brightness(1.05)", swatch: "linear-gradient(135deg,#fb923c,#ea580c)" },
+    { id: "cool", label: "Cool", css: "hue-rotate(14deg) saturate(1.18) brightness(1.04) contrast(1.05)", swatch: "linear-gradient(135deg,#38bdf8,#2563eb)" },
+    { id: "vivid", label: "Vivid", css: "saturate(1.65) contrast(1.14) brightness(1.04)", swatch: "linear-gradient(135deg,#a855f7,#ec4899)" },
+    { id: "cinema", label: "Cinema", css: "contrast(1.24) saturate(0.82) sepia(0.18) brightness(0.95)", swatch: "linear-gradient(135deg,#0f766e,#1e293b)" },
+    { id: "vintage", label: "Vintage", css: "sepia(0.56) contrast(1.08) brightness(0.96)", swatch: "linear-gradient(135deg,#d97706,#78350f)" },
+    { id: "bw", label: "B&W", css: "grayscale(1) contrast(1.18)", swatch: "linear-gradient(135deg,#e5e7eb,#374151)" },
+    { id: "noir", label: "Noir", css: "grayscale(1) contrast(1.5) brightness(0.88)", swatch: "linear-gradient(135deg,#4b5563,#030712)" }
+  ];
+
+  const camFilter = {
+    currentId: "none",
+    rawTrack: null,
+    outTrack: null,
+    srcVideo: null,
+    canvas: null,
+    ctx: null,
+    timer: null,
+    getPreset(id) {
+      return CAM_FILTERS.find((f) => f.id === id) || CAM_FILTERS[0];
+    },
+    getCss(id) {
+      return this.getPreset(id || this.currentId).css;
+    },
+    _stopCanvasLoop() {
+      if (this.timer) {
+        clearInterval(this.timer);
+        this.timer = null;
+      }
+      if (this.outTrack) {
+        try { this.outTrack.stop(); } catch (_) {}
+        this.outTrack = null;
+      }
+      if (this.srcVideo) {
+        try { this.srcVideo.pause(); this.srcVideo.srcObject = null; } catch (_) {}
+        this.srcVideo = null;
+      }
+      this.canvas = null;
+      this.ctx = null;
+    },
+    stopAll(stopRaw = false) {
+      this._stopCanvasLoop();
+      if (stopRaw && this.rawTrack) {
+        try { this.rawTrack.stop(); } catch (_) {}
+      }
+      this.rawTrack = null;
+      this.currentId = "none";
+    },
+    async _swapTrackOnTargets(newTrack, localStream, getPeers) {
+      if (!newTrack) return;
+      if (localStream) {
+        localStream.getVideoTracks().forEach((t) => {
+          if (t !== newTrack) localStream.removeTrack(t);
+        });
+        if (!localStream.getVideoTracks().includes(newTrack)) {
+          localStream.addTrack(newTrack);
+        }
+      }
+      const peers = typeof getPeers === "function" ? getPeers() : [];
+      for (const pc of peers) {
+        if (!pc || pc.connectionState === "closed") continue;
+        const sender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
+        if (sender) {
+          try { await sender.replaceTrack(newTrack); } catch (_) {}
+        }
+      }
+    },
+    async apply(filterId, localStream, getPeers, enabledFlag = true) {
+      const preset = this.getPreset(filterId);
+      if (!localStream) {
+        this.currentId = preset.id;
+        return;
+      }
+
+      const curVTrack = localStream.getVideoTracks()[0];
+      if (!this.rawTrack && curVTrack && curVTrack !== this.outTrack) {
+        this.rawTrack = curVTrack;
+      }
+      if (!this.rawTrack) {
+        this.currentId = preset.id;
+        return;
+      }
+
+      this.currentId = preset.id;
+
+      // Turn filter OFF -> restore raw hardware camera track directly
+      if (preset.id === "none") {
+        const raw = this.rawTrack;
+        raw.enabled = Boolean(enabledFlag);
+        await this._swapTrackOnTargets(raw, localStream, getPeers);
+        this._stopCanvasLoop();
+        return;
+      }
+
+      // If canvas pipeline is already live, updating currentId changes filter immediately!
+      if (this.outTrack && this.outTrack.readyState === "live" && this.timer) {
+        this.outTrack.enabled = Boolean(enabledFlag);
+        return;
+      }
+
+      // Start canvas filter pipeline
+      try {
+        const vid = document.createElement("video");
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.autoplay = true;
+        vid.srcObject = new MediaStream([this.rawTrack]);
+        await vid.play().catch(() => {});
+
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = 480;
+        canvas.height = 640;
+
+        const drawFrame = () => {
+          if (!vid || vid.readyState < 2) return;
+          const vw = vid.videoWidth || 480;
+          const vh = vid.videoHeight || 640;
+          const maxDim = 640;
+          const scale = Math.min(1, maxDim / Math.max(vw, vh));
+          const tw = Math.max(2, Math.round(vw * scale));
+          const th = Math.max(2, Math.round(vh * scale));
+          if (canvas.width !== tw || canvas.height !== th) {
+            canvas.width = tw;
+            canvas.height = th;
+          }
+          ctx.save();
+          ctx.filter = this.getCss(this.currentId);
+          ctx.drawImage(vid, 0, 0, tw, th);
+          ctx.restore();
+        };
+
+        drawFrame();
+        this.srcVideo = vid;
+        this.canvas = canvas;
+        this.ctx = ctx;
+        this.timer = setInterval(drawFrame, 42); // ~24fps smooth on mobile & desktop
+
+        const capStream = canvas.captureStream ? canvas.captureStream(24) : null;
+        const outTrack = capStream && capStream.getVideoTracks()[0];
+        if (!outTrack) {
+          this._stopCanvasLoop();
+          return;
+        }
+        outTrack.enabled = Boolean(enabledFlag);
+        this.outTrack = outTrack;
+        await this._swapTrackOnTargets(outTrack, localStream, getPeers);
+      } catch (_) {
+        this._stopCanvasLoop();
+      }
+    },
+    async replaceCameraTrack(newRawTrack, localStream, getPeers, enabledFlag = true) {
+      if (!newRawTrack) return;
+      const oldRaw = this.rawTrack;
+      this.rawTrack = newRawTrack;
+      newRawTrack.enabled = Boolean(enabledFlag);
+
+      if (this.currentId !== "none" && this.srcVideo && this.outTrack && this.outTrack.readyState === "live") {
+        // Hot-swap source video inside active canvas pipeline -> filter stays active seamlessly!
+        this.srcVideo.srcObject = new MediaStream([newRawTrack]);
+        await this.srcVideo.play().catch(() => {});
+        this.outTrack.enabled = Boolean(enabledFlag);
+        if (oldRaw && oldRaw !== newRawTrack) {
+          try { oldRaw.stop(); } catch (_) {}
+        }
+        return;
+      }
+
+      await this._swapTrackOnTargets(newRawTrack, localStream, getPeers);
+      if (oldRaw && oldRaw !== newRawTrack) {
+        try { oldRaw.stop(); } catch (_) {}
+      }
+    },
+    setEnabled(enabledFlag) {
+      if (this.rawTrack) this.rawTrack.enabled = Boolean(enabledFlag);
+      if (this.outTrack) this.outTrack.enabled = Boolean(enabledFlag);
+    },
+    buildBarHtml(activeId) {
+      return `
+        <div class="tc-filter-strip" id="tcCamFilterStrip">
+          ${CAM_FILTERS.map(
+            (f) => `
+              <button type="button" class="tc-filter-chip ${f.id === (activeId || "none") ? "active" : ""}" data-filter-id="${f.id}">
+                <span class="tc-filter-dot" style="background:${f.swatch}"></span>
+                <span>${f.label}</span>
+              </button>
+            `
+          ).join("")}
+        </div>
+      `;
+    }
   };
 
   function esc(s) {
@@ -59,16 +259,31 @@
     return window.Store || window.AppStore || null;
   }
 
-  // ===== Mixed Audio Call Recorder (Shared for 1-on-1 & Conference) =====
+  // ===== Mixed Audio + Optional Video Call Recorder (1-on-1 & Conference) =====
   let recState = null;
 
-  function startMixedRecording(initialStreams, labelName, onTick) {
+  function drawCover(ctx, videoEl, x, y, w, h) {
+    const vw = videoEl.videoWidth || 0;
+    const vh = videoEl.videoHeight || 0;
+    if (!vw || !vh) return;
+    const scale = Math.max(w / vw, h / vh);
+    const sw = w / scale;
+    const sh = h / scale;
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
+    ctx.drawImage(videoEl, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function startMixedRecording(initialStreams, labelName, onTick, opts = {}) {
     if (recState) return true;
     const streams = (initialStreams || []).filter((s) => s && s.getAudioTracks && s.getAudioTracks().length > 0);
     if (!streams.length) {
       toast("Audio stream ready nahi hai");
       return false;
     }
+    const wantVideo = Boolean(opts && opts.isVideo);
+    const mode = (opts && opts.mode) || "single";
+
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       const ctx = new AC();
@@ -88,7 +303,76 @@
 
       streams.forEach((s, idx) => addStream(`init_${idx}`, s));
 
-      const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", ""];
+      const outStream = new MediaStream();
+      dest.stream.getAudioTracks().forEach((t) => outStream.addTrack(t));
+
+      let vidDrawTimer = null;
+      let vidTrack = null;
+      let hasVideoRec = false;
+
+      if (wantVideo) {
+        try {
+          const isPortrait = window.innerHeight >= window.innerWidth;
+          const rc = document.createElement("canvas");
+          rc.width = isPortrait ? 540 : 960;
+          rc.height = isPortrait ? 960 : 540;
+          const rctx = rc.getContext("2d");
+
+          const paintVideoFrame = () => {
+            rctx.fillStyle = "#0b0e14";
+            rctx.fillRect(0, 0, rc.width, rc.height);
+
+            if (mode === "conference") {
+              const vids = Array.from(document.querySelectorAll("#tcConfOverlay video")).filter(
+                (v) => v.readyState >= 2 && v.videoWidth > 0
+              );
+              if (vids.length) {
+                const cols = vids.length <= 1 ? 1 : 2;
+                const rows = Math.ceil(vids.length / cols);
+                const cw = rc.width / cols;
+                const ch = rc.height / rows;
+                vids.forEach((v, idx) => {
+                  const col = idx % cols;
+                  const row = Math.floor(idx / cols);
+                  drawCover(rctx, v, col * cw + 2, row * ch + 2, cw - 4, ch - 4);
+                });
+              }
+            } else {
+              const remV = document.getElementById("tcRemoteCallVideo");
+              const locV = document.getElementById("tcLocalCallVideo");
+              if (remV && remV.readyState >= 2 && remV.videoWidth > 0) {
+                drawCover(rctx, remV, 0, 0, rc.width, rc.height);
+              }
+              if (locV && locV.readyState >= 2 && locV.videoWidth > 0) {
+                const pw = Math.round(rc.width * 0.28);
+                const ph = Math.round(rc.height * 0.24);
+                const px = rc.width - pw - 16;
+                const py = rc.height - ph - 16;
+                rctx.strokeStyle = "rgba(255,255,255,0.45)";
+                rctx.lineWidth = 3;
+                drawCover(rctx, locV, px, py, pw, ph);
+                rctx.strokeRect(px, py, pw, ph);
+              }
+            }
+          };
+
+          paintVideoFrame();
+          vidDrawTimer = setInterval(paintVideoFrame, 50); // 20fps
+          const cStream = rc.captureStream ? rc.captureStream(20) : null;
+          vidTrack = cStream && cStream.getVideoTracks()[0];
+          if (vidTrack) {
+            outStream.addTrack(vidTrack);
+            hasVideoRec = true;
+          }
+        } catch (_) {
+          if (vidDrawTimer) clearInterval(vidDrawTimer);
+          vidDrawTimer = null;
+        }
+      }
+
+      const mimeCandidates = hasVideoRec
+        ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4", ""]
+        : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", ""];
       let mime = "";
       for (const m of mimeCandidates) {
         if (!m || (window.MediaRecorder && MediaRecorder.isTypeSupported(m))) {
@@ -97,16 +381,20 @@
         }
       }
 
-      const mr = mime ? new MediaRecorder(dest.stream, { mimeType: mime }) : new MediaRecorder(dest.stream);
+      const mr = mime ? new MediaRecorder(outStream, { mimeType: mime }) : new MediaRecorder(outStream);
       const chunks = [];
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
       mr.onstop = () => {
+        if (vidDrawTimer) clearInterval(vidDrawTimer);
+        if (vidTrack) {
+          try { vidTrack.stop(); } catch (_) {}
+        }
         try {
           if (chunks.length > 0) {
-            const blob = new Blob(chunks, { type: mime || "audio/webm" });
-            const ext = (mime || "").includes("mp4") ? "m4a" : "webm";
+            const blob = new Blob(chunks, { type: mime || (hasVideoRec ? "video/webm" : "audio/webm") });
+            const ext = (mime || "").includes("mp4") ? (hasVideoRec ? "mp4" : "m4a") : "webm";
             const d = new Date();
             const pad = (n) => String(n).padStart(2, "0");
             const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
@@ -134,10 +422,10 @@
         if (onTick && recState) onTick(Math.floor((Date.now() - startedAt) / 1000));
       }, 1000);
 
-      recState = { mr, ctx, dest, addStream, timer, startedAt };
-      toast("Call recording started");
+      recState = { mr, ctx, dest, addStream, timer, startedAt, vidDrawTimer, vidTrack };
+      toast(hasVideoRec ? "Video call recording started" : "Call recording started");
       return true;
-    } catch (err) {
+    } catch (_) {
       toast("Recording supported nahi hai is browser par");
       return false;
     }
@@ -148,6 +436,7 @@
     const st = recState;
     recState = null;
     clearInterval(st.timer);
+    if (st.vidDrawTimer) clearInterval(st.vidDrawTimer);
     try {
       if (st.mr && st.mr.state !== "inactive") st.mr.stop();
     } catch (_) {
@@ -171,13 +460,13 @@
     }
   }
 
-  // ===== Conference / Group Call State =====
-  let activeConf = null;      // { roomId, chatId, title, hostId, selfUserId, localStream, peers: Map(uid -> peerObj), muted, onHold, speakerOn, minimized, startedAt, timer }
-  let pendingInvite = null;   // { room, inviter, isGroup, chatId, timeout }
+  // ===== Conference / Group Call State (Audio + Video) =====
+  let activeConf = null;
+  let pendingInvite = null;
   let inviteRingInterval = null;
   let speakingInterval = null;
   let speakCtx = null;
-  const activeGroupCalls = {}; // chatId -> { roomId, chatId, title, participantCount, hostName }
+  const activeGroupCalls = {};
   let pendingContactsCb = null;
 
   function stopInviteRing() {
@@ -212,16 +501,36 @@
     inviteRingInterval = setInterval(beep, 2400);
   }
 
-  async function ensureLocalMic() {
-    if (activeConf && activeConf.localStream) return activeConf.localStream;
+  async function acquireConfMedia(wantVideo, facingMode = "user") {
+    const audioCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    if (wantVideo) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          audio: audioCfg,
+          video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+      } catch (_) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        } catch (__) {
+          toast("Camera available nahi — audio-only join ho raha hai");
+        }
+      }
+    }
     try {
-      return await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false
-      });
+      return await navigator.mediaDevices.getUserMedia({ audio: audioCfg, video: false });
     } catch (_) {
       return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     }
+  }
+
+  function getConfPeersList() {
+    if (!activeConf) return [];
+    const arr = [];
+    activeConf.peers.forEach((p) => {
+      if (p.pc) arr.push(p.pc);
+    });
+    return arr;
   }
 
   function getAudioBin() {
@@ -284,6 +593,26 @@
     }, 180);
   }
 
+  function attachConfVideos() {
+    if (!activeConf || activeConf.callType !== "video") return;
+    const selfVid = document.getElementById("tcConfSelfVideo");
+    if (selfVid && activeConf.localStream && activeConf.localStream.getVideoTracks().length) {
+      if (selfVid.srcObject !== activeConf.localStream) {
+        selfVid.srcObject = activeConf.localStream;
+      }
+      selfVid.play().catch(() => {});
+    }
+    activeConf.peers.forEach((p, uid) => {
+      const pv = document.getElementById(`tcConfPeerVideo_${uid}`);
+      if (pv && p.remoteStream && p.remoteStream.getVideoTracks().length) {
+        if (pv.srcObject !== p.remoteStream) {
+          pv.srcObject = p.remoteStream;
+        }
+        pv.play().catch(() => {});
+      }
+    });
+  }
+
   async function createMeshPeer(peerInfo, shouldOffer) {
     if (!activeConf) return null;
     const uid = Number(peerInfo.id);
@@ -301,9 +630,10 @@
       avatarColor: peerInfo.avatarColor || "linear-gradient(135deg,#334155,#1e293b)",
       muted: Boolean(peerInfo.muted),
       onHold: Boolean(peerInfo.onHold),
+      cameraOff: Boolean(peerInfo.cameraOff),
       pc,
       iceQueue: [],
-      remoteStream: null,
+      remoteStream: new MediaStream(),
       audioEl: null,
       analyser: null
     };
@@ -327,29 +657,43 @@
     };
 
     pc.ontrack = (ev) => {
-      const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
-      peerObj.remoteStream = stream;
-      const bin = getAudioBin();
-      let audio = document.getElementById(`tcConfAudio_${uid}`);
-      if (!audio) {
-        audio = document.createElement("audio");
-        audio.id = `tcConfAudio_${uid}`;
-        audio.autoplay = true;
-        audio.playsInline = true;
-        bin.appendChild(audio);
+      const incoming = (ev.streams && ev.streams[0]) || null;
+      if (incoming) {
+        incoming.getTracks().forEach((tr) => {
+          if (!peerObj.remoteStream.getTracks().includes(tr)) {
+            peerObj.remoteStream.addTrack(tr);
+          }
+        });
+      } else if (ev.track && !peerObj.remoteStream.getTracks().includes(ev.track)) {
+        peerObj.remoteStream.addTrack(ev.track);
       }
-      audio.srcObject = stream;
-      audio.muted = Boolean(activeConf && activeConf.onHold);
-      audio.volume = activeConf && activeConf.speakerOn ? 1.0 : 0.65;
-      audio.play().catch(() => {});
-      peerObj.audioEl = audio;
-      peerObj.analyser = attachSpeakingAnalyser(`peer_${uid}`, stream);
-      attachStreamToActiveRecording(`peer_${uid}`, stream);
+
+      if (ev.track.kind === "audio") {
+        const bin = getAudioBin();
+        let audio = document.getElementById(`tcConfAudio_${uid}`);
+        if (!audio) {
+          audio = document.createElement("audio");
+          audio.id = `tcConfAudio_${uid}`;
+          audio.autoplay = true;
+          audio.playsInline = true;
+          bin.appendChild(audio);
+        }
+        audio.srcObject = peerObj.remoteStream;
+        audio.muted = Boolean(activeConf && activeConf.onHold);
+        audio.volume = activeConf && activeConf.speakerOn ? 1.0 : 0.65;
+        audio.play().catch(() => {});
+        peerObj.audioEl = audio;
+        peerObj.analyser = attachSpeakingAnalyser(`peer_${uid}`, peerObj.remoteStream);
+        attachStreamToActiveRecording(`peer_${uid}`, peerObj.remoteStream);
+      } else if (ev.track.kind === "video") {
+        renderConfUI();
+      }
     };
 
     if (shouldOffer) {
       try {
-        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+        const wantVid = activeConf.callType === "video";
+        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: wantVid });
         await pc.setLocalDescription(offer);
         sendSig({
           type: "call_conf_offer",
@@ -380,6 +724,7 @@
 
   function leaveConference(notifyServer = true, msg = "") {
     if (isMixedRecording()) stopMixedRecording(true);
+    camFilter.stopAll(true);
     if (speakingInterval) {
       clearInterval(speakingInterval);
       speakingInterval = null;
@@ -418,40 +763,89 @@
     if (msg) toast(msg);
   }
 
-  function toggleConfMute() {
+  function syncConfLocalMediaFlags() {
+    if (!activeConf || !activeConf.localStream) return;
+    activeConf.localStream.getAudioTracks().forEach((t) => {
+      t.enabled = !activeConf.muted && !activeConf.onHold;
+    });
+    const vidEnabled = activeConf.callType === "video" && !activeConf.cameraOff && !activeConf.onHold;
+    activeConf.localStream.getVideoTracks().forEach((t) => {
+      t.enabled = vidEnabled;
+    });
+    camFilter.setEnabled(vidEnabled);
+  }
+
+  function broadcastConfState() {
     if (!activeConf) return;
-    activeConf.muted = !activeConf.muted;
-    if (activeConf.localStream) {
-      activeConf.localStream.getAudioTracks().forEach((t) => {
-        t.enabled = !activeConf.muted && !activeConf.onHold;
-      });
-    }
     sendSig({
       type: "call_conf_state",
       roomId: activeConf.roomId,
       muted: activeConf.muted,
-      onHold: activeConf.onHold
+      onHold: activeConf.onHold,
+      cameraOff: activeConf.cameraOff
     });
+  }
+
+  function toggleConfMute() {
+    if (!activeConf) return;
+    activeConf.muted = !activeConf.muted;
+    syncConfLocalMediaFlags();
+    broadcastConfState();
+    renderConfUI();
+  }
+
+  function toggleConfCamera() {
+    if (!activeConf || activeConf.callType !== "video") return;
+    if (!activeConf.localStream || !activeConf.localStream.getVideoTracks().length) {
+      toast("No camera available");
+      return;
+    }
+    activeConf.cameraOff = !activeConf.cameraOff;
+    syncConfLocalMediaFlags();
+    broadcastConfState();
+    renderConfUI();
+  }
+
+  async function flipConfCamera() {
+    if (!activeConf || activeConf.callType !== "video" || !activeConf.localStream) return;
+    const nextMode = activeConf.facingMode === "user" ? "environment" : "user";
+    try {
+      let ns;
+      try {
+        ns = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+      } catch (_) {
+        ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nextMode }, audio: false });
+      }
+      const nt = ns.getVideoTracks()[0];
+      if (!nt) return;
+      const vidEnabled = !activeConf.cameraOff && !activeConf.onHold;
+      await camFilter.replaceCameraTrack(nt, activeConf.localStream, getConfPeersList, vidEnabled);
+      activeConf.facingMode = nextMode;
+      renderConfUI();
+    } catch (_) {
+      toast("Camera switch nahi ho saka");
+    }
+  }
+
+  async function setConfFilter(filterId) {
+    if (!activeConf || activeConf.callType !== "video") return;
+    activeConf.filterId = filterId;
+    const vidEnabled = !activeConf.cameraOff && !activeConf.onHold;
+    await camFilter.apply(filterId, activeConf.localStream, getConfPeersList, vidEnabled);
     renderConfUI();
   }
 
   function toggleConfHold() {
     if (!activeConf) return;
     activeConf.onHold = !activeConf.onHold;
-    if (activeConf.localStream) {
-      activeConf.localStream.getAudioTracks().forEach((t) => {
-        t.enabled = !activeConf.muted && !activeConf.onHold;
-      });
-    }
+    syncConfLocalMediaFlags();
     activeConf.peers.forEach((p) => {
       if (p.audioEl) p.audioEl.muted = activeConf.onHold;
     });
-    sendSig({
-      type: "call_conf_state",
-      roomId: activeConf.roomId,
-      muted: activeConf.muted,
-      onHold: activeConf.onHold
-    });
+    broadcastConfState();
     toast(activeConf.onHold ? "Call put on hold" : "Call resumed");
     renderConfUI();
   }
@@ -477,10 +871,15 @@
     activeConf.peers.forEach((p) => {
       if (p.remoteStream) streams.push(p.remoteStream);
     });
-    startMixedRecording(streams, activeConf.title || "Conference", (sec) => {
-      const el = document.getElementById("tcConfRecBadgeTxt");
-      if (el) el.textContent = `REC ${fmtDur(sec)}`;
-    });
+    startMixedRecording(
+      streams,
+      activeConf.title || (activeConf.callType === "video" ? "VideoConf" : "Conference"),
+      (sec) => {
+        const el = document.getElementById("tcConfRecBadgeTxt");
+        if (el) el.textContent = `REC ${fmtDur(sec)}`;
+      },
+      { isVideo: activeConf.callType === "video", mode: "conference" }
+    );
     renderConfUI();
   }
 
@@ -494,6 +893,7 @@
       return;
     }
 
+    const isVideo = activeConf.callType === "video";
     const totalCount = 1 + activeConf.peers.size;
     const elapsed = fmtDur((Date.now() - activeConf.startedAt) / 1000);
     const recording = isMixedRecording();
@@ -537,15 +937,30 @@
       document.body.appendChild(ov);
     }
 
-    const tileHtml = (uidKey, name, avatarUrl, avatarColor, muted, onHold, isSelf) => {
+    const tileHtml = (uidKey, name, avatarUrl, avatarColor, muted, onHold, camOff, hasVidStream, isSelf) => {
       const av = avatarUrl
         ? `<img src="${esc(avatarUrl)}" alt="" />`
         : `<div class="tc-conf-av-fallback" style="background:${esc(avatarColor || "linear-gradient(135deg,#334155,#1e293b)")}">${esc((name || "?")[0].toUpperCase())}</div>`;
       const badges = [];
       if (onHold) badges.push(`<span class="tc-conf-pill hold">On Hold</span>`);
       else if (muted) badges.push(`<span class="tc-conf-pill muted">Muted</span>`);
+
+      if (isVideo && hasVidStream && !camOff && !onHold && !(activeConf.onHold && !isSelf)) {
+        const vidId = isSelf ? "tcConfSelfVideo" : `tcConfPeerVideo_${uidKey}`;
+        const mirrorCls = isSelf && activeConf.facingMode === "user" ? "mirrored" : "";
+        return `
+          <div class="tc-conf-tile tc-conf-vid-tile" data-uid="${uidKey}">
+            <video id="${vidId}" class="tc-conf-video ${mirrorCls}" autoplay playsinline muted></video>
+            <div class="tc-conf-vid-label">
+              <span>${esc(isSelf ? "You" : name)}</span>
+              ${badges.join("")}
+            </div>
+          </div>
+        `;
+      }
+
       return `
-        <div class="tc-conf-tile ${onHold ? "on-hold" : ""}" data-uid="${uidKey}">
+        <div class="tc-conf-tile ${isVideo ? "tc-conf-vid-tile" : ""} ${onHold ? "on-hold" : ""}" data-uid="${uidKey}">
           <div class="tc-conf-av-ring">${av}</div>
           <div class="tc-conf-tile-name">${esc(isSelf ? "You" : name)}</div>
           <div class="tc-conf-tile-badges">${badges.join("")}</div>
@@ -553,32 +968,62 @@
       `;
     };
 
-    let tiles = tileHtml("self", "You", "", "linear-gradient(135deg,#2563eb,#1d4ed8)", activeConf.muted, activeConf.onHold, true);
+    const selfHasVid = Boolean(activeConf.localStream && activeConf.localStream.getVideoTracks().length > 0);
+    let tiles = tileHtml(
+      "self",
+      "You",
+      "",
+      "linear-gradient(135deg,#2563eb,#1d4ed8)",
+      activeConf.muted,
+      activeConf.onHold,
+      activeConf.cameraOff,
+      selfHasVid,
+      true
+    );
     activeConf.peers.forEach((p, uid) => {
-      tiles += tileHtml(String(uid), p.name, p.avatarUrl, p.avatarColor, p.muted, p.onHold, false);
+      const pHasVid = Boolean(p.remoteStream && p.remoteStream.getVideoTracks().length > 0);
+      tiles += tileHtml(String(uid), p.name, p.avatarUrl, p.avatarColor, p.muted, p.onHold, p.cameraOff, pHasVid, false);
     });
 
-    ov.innerHTML = `
-      <div class="tc-conf-shell">
-        <div class="tc-conf-top">
-          <button type="button" class="tc-vc-min-btn" id="tcConfMinBtn" title="Minimize">${ICONS.minimize}</button>
-          <div class="tc-conf-head-meta">
-            <div class="tc-conf-title">${esc(activeConf.title)}</div>
-            <div class="tc-conf-sub">
-              <span>${totalCount} participant${totalCount > 1 ? "s" : ""}</span>
-              <span>•</span>
-              <span id="tcConfTimerTxt">${activeConf.onHold ? "On Hold" : elapsed}</span>
-            </div>
-            <div class="tc-conf-status-pills">
-              ${activeConf.onHold ? `<span class="tc-call-hold-pill">ON HOLD</span>` : ""}
-              ${recording ? `<span class="tc-call-rec-pill"><span class="dot"></span><span id="tcConfRecBadgeTxt">REC ${fmtDur(getRecordingElapsed())}</span></span>` : ""}
-            </div>
+    const controlsHtml = isVideo
+      ? `
+        ${activeConf.showFilters ? camFilter.buildBarHtml(activeConf.filterId) : ""}
+        <div class="tc-vc-controls tc-vc-controls-grid4">
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.muted ? "active-warn" : ""}" id="tcConfMuteBtn">${activeConf.muted ? ICONS.micOff : ICONS.micOn}</button>
+            <span>${activeConf.muted ? "Unmute" : "Mute"}</span>
           </div>
-          <button type="button" class="tc-vc-min-btn" id="tcConfTopAddBtn" title="Add Member">${ICONS.addUser}</button>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.cameraOff ? "active-warn" : ""}" id="tcConfCamBtn">${activeConf.cameraOff ? ICONS.camOff : ICONS.camOn}</button>
+            <span>${activeConf.cameraOff ? "Cam Off" : "Camera"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn" id="tcConfFlipBtn">${ICONS.flip}</button>
+            <span>Flip</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.filterId && activeConf.filterId !== "none" ? "active-filter" : ""}" id="tcConfFilterBtn">${ICONS.filter}</button>
+            <span>Filter</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${activeConf.onHold ? "active-hold" : ""}" id="tcConfHoldBtn">${ICONS.hold}</button>
+            <span>${activeConf.onHold ? "Resume" : "Hold"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${recording ? "active-rec" : ""}" id="tcConfRecBtn">${ICONS.rec}</button>
+            <span>${recording ? "Stop Rec" : "Record"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn" id="tcConfAddBtn">${ICONS.addUser}</button>
+            <span>Add</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn tc-vc-decline" id="tcConfLeaveBtn">${ICONS.phone}</button>
+            <span>Leave</span>
+          </div>
         </div>
-
-        <div class="tc-conf-grid">${tiles}</div>
-
+      `
+      : `
         <div class="tc-vc-controls tc-vc-controls-grid">
           <div class="tc-vc-btn-col">
             <button type="button" class="tc-vc-round-btn ${activeConf.muted ? "active-warn" : ""}" id="tcConfMuteBtn">${activeConf.muted ? ICONS.micOff : ICONS.micOn}</button>
@@ -605,6 +1050,30 @@
             <span>Leave</span>
           </div>
         </div>
+      `;
+
+    ov.innerHTML = `
+      <div class="tc-conf-shell">
+        <div class="tc-conf-top">
+          <button type="button" class="tc-vc-min-btn" id="tcConfMinBtn" title="Minimize">${ICONS.minimize}</button>
+          <div class="tc-conf-head-meta">
+            <div class="tc-conf-title">${esc(activeConf.title)}</div>
+            <div class="tc-conf-sub">
+              <span>${isVideo ? "Video" : "Voice"} • ${totalCount} participant${totalCount > 1 ? "s" : ""}</span>
+              <span>•</span>
+              <span id="tcConfTimerTxt">${activeConf.onHold ? "On Hold" : elapsed}</span>
+            </div>
+            <div class="tc-conf-status-pills">
+              ${activeConf.onHold ? `<span class="tc-call-hold-pill">ON HOLD</span>` : ""}
+              ${recording ? `<span class="tc-call-rec-pill"><span class="dot"></span><span id="tcConfRecBadgeTxt">REC ${fmtDur(getRecordingElapsed())}</span></span>` : ""}
+            </div>
+          </div>
+          <button type="button" class="tc-vc-min-btn" id="tcConfTopAddBtn" title="Add Member">${ICONS.addUser}</button>
+        </div>
+
+        <div class="tc-conf-grid ${isVideo ? "video-grid" : ""}">${tiles}</div>
+
+        ${controlsHtml}
       </div>
     `;
 
@@ -617,8 +1086,27 @@
     ov.querySelector("#tcConfMuteBtn").onclick = toggleConfMute;
     ov.querySelector("#tcConfHoldBtn").onclick = toggleConfHold;
     ov.querySelector("#tcConfRecBtn").onclick = toggleConfRecord;
-    ov.querySelector("#tcConfSpkBtn").onclick = toggleConfSpeaker;
     ov.querySelector("#tcConfLeaveBtn").onclick = () => leaveConference(true, "Left call");
+
+    const spkBtn = ov.querySelector("#tcConfSpkBtn");
+    const camBtn = ov.querySelector("#tcConfCamBtn");
+    const flipBtn = ov.querySelector("#tcConfFlipBtn");
+    const fltBtn = ov.querySelector("#tcConfFilterBtn");
+    if (spkBtn) spkBtn.onclick = toggleConfSpeaker;
+    if (camBtn) camBtn.onclick = toggleConfCamera;
+    if (flipBtn) flipBtn.onclick = flipConfCamera;
+    if (fltBtn) {
+      fltBtn.onclick = () => {
+        activeConf.showFilters = !activeConf.showFilters;
+        renderConfUI();
+      };
+    }
+
+    ov.querySelectorAll(".tc-filter-chip").forEach((chip) => {
+      chip.onclick = () => setConfFilter(chip.getAttribute("data-filter-id"));
+    });
+
+    attachConfVideos();
   }
 
   // ===== Incoming Conference / Group Invite UI =====
@@ -632,11 +1120,14 @@
 
   function showInviteUI(data) {
     closeInviteUI();
+    const callType = (data.room && data.room.callType) || data.callType || "voice";
+    const isVid = callType === "video";
     pendingInvite = {
       room: data.room,
       inviter: data.inviter || { name: "Someone" },
       isGroup: Boolean(data.isGroup),
       chatId: data.chatId || null,
+      callType,
       timeout: setTimeout(() => closeInviteUI(), 35000)
     };
     playInviteRing();
@@ -645,23 +1136,27 @@
     ov.id = "tcConfInviteOverlay";
     ov.className = "tc-conf-invite-overlay";
     const inv = pendingInvite.inviter;
-    const title = pendingInvite.isGroup ? pendingInvite.room.title : "Conference Voice Call";
+    const title = pendingInvite.isGroup
+      ? pendingInvite.room.title
+      : isVid
+      ? "Video Conference Call"
+      : "Conference Voice Call";
     const sub = pendingInvite.isGroup
-      ? `${inv.name} started a group call (${pendingInvite.room.participantCount || 1} in call)`
-      : `${inv.name} invited you to join a conference call`;
+      ? `${inv.name} started a group ${isVid ? "video" : "voice"} call (${pendingInvite.room.participantCount || 1} in call)`
+      : `${inv.name} invited you to join a ${isVid ? "video" : "voice"} conference call`;
     const av = inv.avatarUrl
       ? `<img src="${esc(inv.avatarUrl)}" alt="" />`
       : `<div class="tc-conf-av-fallback" style="background:${esc(inv.avatarColor || "linear-gradient(135deg,#334155,#1e293b)")}">${esc((title || "?")[0].toUpperCase())}</div>`;
 
     ov.innerHTML = `
       <div class="tc-conf-invite-card">
-        <div class="tc-vc-badge">${pendingInvite.isGroup ? "Group Voice Call" : "Conference Call"}</div>
+        <div class="tc-vc-badge">${pendingInvite.isGroup ? (isVid ? "Group Video Call" : "Group Voice Call") : (isVid ? "Video Conference" : "Conference Call")}</div>
         <div class="tc-conf-invite-av">${av}</div>
         <div class="tc-conf-invite-title">${esc(title)}</div>
         <div class="tc-conf-invite-sub">${esc(sub)}</div>
         <div class="tc-conf-invite-btns">
           <button type="button" class="tc-vc-round-btn tc-vc-decline" id="tcConfInvDecline">${ICONS.phone}</button>
-          <button type="button" class="tc-vc-round-btn tc-vc-accept" id="tcConfInvAccept">${ICONS.phone}</button>
+          <button type="button" class="tc-vc-round-btn tc-vc-accept" id="tcConfInvAccept">${isVid ? ICONS.camOn : ICONS.phone}</button>
         </div>
       </div>
     `;
@@ -677,11 +1172,11 @@
       const invData = pendingInvite;
       closeInviteUI();
       if (!invData) return;
-      await joinRoomById(invData.room.roomId);
+      await joinRoomById(invData.room.roomId, invData.callType);
     };
   }
 
-  async function joinRoomById(roomId) {
+  async function joinRoomById(roomId, callType = "voice") {
     if (activeConf && activeConf.roomId === roomId) {
       activeConf.minimized = false;
       renderConfUI();
@@ -690,12 +1185,15 @@
     if (window.TCVoiceCall && typeof window.TCVoiceCall.getActiveCall === "function" && window.TCVoiceCall.getActiveCall()) {
       window.TCVoiceCall.endCall();
     }
+    const isVid = callType === "video";
     try {
-      const stream = await ensureLocalMic();
+      const stream = await acquireConfMedia(isVid, "user");
+      camFilter.stopAll(false);
       activeConf = {
         roomId,
         chatId: null,
         title: "Connecting...",
+        callType: isVid ? "video" : "voice",
         hostId: 0,
         selfUserId: 0,
         localStream: stream,
@@ -703,19 +1201,23 @@
         peers: new Map(),
         muted: false,
         onHold: false,
+        cameraOff: !isVid || stream.getVideoTracks().length === 0,
+        facingMode: "user",
+        filterId: "none",
+        showFilters: false,
         speakerOn: true,
         minimized: false,
         startedAt: Date.now(),
         timer: null
       };
-      sendSig({ type: "call_conf_join", roomId, muted: false });
+      sendSig({ type: "call_conf_join", roomId, muted: false, cameraOff: activeConf.cameraOff });
       renderConfUI();
     } catch (_) {
-      toast("Microphone permission chahiye call join karne ke liye");
+      toast("Mic/Camera permission chahiye call join karne ke liye");
     }
   }
 
-  async function startOrJoinGroupCall(chat) {
+  async function startOrJoinGroupCall(chat, callType = "voice") {
     if (!chat || !chat.id) return;
     if (activeConf) {
       if (String(activeConf.chatId) === String(chat.id)) {
@@ -730,12 +1232,17 @@
       toast("Pehle mojooda 1-on-1 call end karein");
       return;
     }
+    const existingInfo = activeGroupCalls[String(chat.id)];
+    const finalType = existingInfo && existingInfo.active ? existingInfo.callType || callType : callType;
+    const isVid = finalType === "video";
     try {
-      const stream = await ensureLocalMic();
+      const stream = await acquireConfMedia(isVid, "user");
+      camFilter.stopAll(false);
       activeConf = {
         roomId: "",
         chatId: Number(chat.id),
-        title: chat.name || "Group Voice Call",
+        title: chat.name || (isVid ? "Group Video Call" : "Group Voice Call"),
+        callType: isVid ? "video" : "voice",
         hostId: 0,
         selfUserId: 0,
         localStream: stream,
@@ -743,19 +1250,28 @@
         peers: new Map(),
         muted: false,
         onHold: false,
+        cameraOff: !isVid || stream.getVideoTracks().length === 0,
+        facingMode: "user",
+        filterId: "none",
+        showFilters: false,
         speakerOn: true,
         minimized: false,
         startedAt: Date.now(),
         timer: null
       };
-      sendSig({ type: "call_conf_group_start", chatId: Number(chat.id), title: chat.name || "Group Voice Call" });
+      sendSig({
+        type: "call_conf_group_start",
+        chatId: Number(chat.id),
+        title: activeConf.title,
+        callType: activeConf.callType
+      });
       renderConfUI();
     } catch (_) {
-      toast("Microphone access denied");
+      toast("Mic/Camera access denied");
     }
   }
 
-  // ===== Add Member Picker Modal (1-on-1 Upgrade OR Active Conference) =====
+  // ===== Add Member Picker Modal =====
   function closeAddMemberModal() {
     const el = document.getElementById("tcAddMemberModal");
     if (el) el.remove();
@@ -780,6 +1296,7 @@
   function openAddMemberModal(opts) {
     closeAddMemberModal();
     const mode = (opts && opts.mode) || (activeConf ? "conference" : "upgrade");
+    const upgradeCallType = (opts && opts.callType) || (activeConf ? activeConf.callType : "voice");
     const excludeIds = new Set();
     if (activeConf) {
       if (activeConf.selfUserId) excludeIds.add(Number(activeConf.selfUserId));
@@ -794,7 +1311,7 @@
       <div class="tc-addmem-card">
         <div class="tc-addmem-head">
           <div>
-            <div class="tc-addmem-title">${mode === "upgrade" ? "Add Member (Conference)" : "Invite to Call"}</div>
+            <div class="tc-addmem-title">${mode === "upgrade" ? (upgradeCallType === "video" ? "Add to Video Call" : "Add Member (Conference)") : "Invite to Call"}</div>
             <div class="tc-addmem-sub">Select contacts to ring and add</div>
           </div>
           <button type="button" class="tc-addmem-close" id="tcAddMemClose">&times;</button>
@@ -870,23 +1387,31 @@
         return;
       }
 
-      // Upgrade active 1-on-1 call to a multi-party Conference Room!
+      // Upgrade active 1-on-1 Voice OR Video call to Conference Room!
       const cur = window.TCVoiceCall && window.TCVoiceCall.getActiveCall ? window.TCVoiceCall.getActiveCall() : null;
       if (!cur) return;
       const peerId = Number(cur.targetUserId || 0);
       const fromCallId = cur.callId || "";
       const wasMuted = Boolean(cur.muted);
+      const wasCamOff = Boolean(cur.cameraOff);
+      const cType = cur.callType === "video" ? "video" : "voice";
+      const prevFilter = camFilter.currentId || "none";
+      const prevFacing = cur.facingMode || "user";
 
       try {
-        const stream = await ensureLocalMic();
-        if (wasMuted) stream.getAudioTracks().forEach((t) => (t.enabled = false));
         if (window.TCVoiceCall && typeof window.TCVoiceCall.silentDetachForConference === "function") {
           window.TCVoiceCall.silentDetachForConference();
         }
+        const stream = await acquireConfMedia(cType === "video", prevFacing);
+        if (wasMuted) stream.getAudioTracks().forEach((t) => (t.enabled = false));
+        if (wasCamOff) stream.getVideoTracks().forEach((t) => (t.enabled = false));
+        camFilter.stopAll(false);
+
         activeConf = {
           roomId: "",
           chatId: null,
-          title: "Conference Call",
+          title: cType === "video" ? "Video Conference" : "Conference Call",
+          callType: cType,
           hostId: 0,
           selfUserId: 0,
           localStream: stream,
@@ -894,27 +1419,35 @@
           peers: new Map(),
           muted: wasMuted,
           onHold: false,
+          cameraOff: cType !== "video" || wasCamOff || stream.getVideoTracks().length === 0,
+          facingMode: prevFacing,
+          filterId: prevFilter,
+          showFilters: false,
           speakerOn: true,
           minimized: false,
           startedAt: Date.now(),
           timer: null
         };
+        if (cType === "video" && prevFilter !== "none") {
+          await camFilter.apply(prevFilter, stream, getConfPeersList, !activeConf.cameraOff);
+        }
         sendSig({
           type: "call_conf_create",
-          title: "Conference Call",
+          title: activeConf.title,
+          callType: cType,
           existingPeerId: peerId || null,
           inviteUserIds: ids,
           fromCallId,
-          muted: wasMuted
+          muted: wasMuted,
+          cameraOff: activeConf.cameraOff
         });
-        toast("Upgrading to Conference Call...");
+        toast(cType === "video" ? "Upgrading to Video Conference..." : "Upgrading to Conference Call...");
         renderConfUI();
       } catch (_) {
         toast("Conference upgrade failed");
       }
     };
 
-    // Request fresh contacts from backend (with live fallback)
     pendingContactsCb = (list) => {
       allContacts = list && list.length ? list : getFallbackContactsFromStore();
       renderList(modal.querySelector("#tcAddMemSearch") ? modal.querySelector("#tcAddMemSearch").value : "");
@@ -966,12 +1499,13 @@
     }
 
     const inThisCall = activeConf && String(activeConf.chatId) === String(chat.id);
+    const isVid = info.callType === "video";
     bar.innerHTML = `
       <div class="tc-grp-call-left">
         <span class="tc-conf-live-dot"></span>
         <div>
-          <div class="tc-grp-call-title">Group Voice Call Active</div>
-          <div class="tc-grp-call-sub">${info.participantCount || 1} participant${(info.participantCount || 1) > 1 ? "s" : ""} listening</div>
+          <div class="tc-grp-call-title">${isVid ? "Group Video Call Active" : "Group Voice Call Active"}</div>
+          <div class="tc-grp-call-sub">${info.participantCount || 1} participant${(info.participantCount || 1) > 1 ? "s" : ""} in call</div>
         </div>
       </div>
       <button type="button" class="tc-grp-call-join" id="tcGrpBannerJoinBtn">${inThisCall ? "Open" : "Join"}</button>
@@ -981,7 +1515,7 @@
         activeConf.minimized = false;
         renderConfUI();
       } else {
-        joinRoomById(info.roomId);
+        joinRoomById(info.roomId, info.callType || "voice");
       }
     };
   }
@@ -1033,19 +1567,27 @@
     }
 
     if (data.type === "call_conf_upgraded") {
-      // Peer upgraded our active 1-on-1 call into a Conference room -> seamlessly switch!
       const cur = window.TCVoiceCall && window.TCVoiceCall.getActiveCall ? window.TCVoiceCall.getActiveCall() : null;
       const wasMuted = cur ? Boolean(cur.muted) : false;
+      const wasCamOff = cur ? Boolean(cur.cameraOff) : false;
+      const prevFilter = camFilter.currentId || "none";
+      const prevFacing = (cur && cur.facingMode) || "user";
+      const cType = (data.room && data.room.callType) || (cur && cur.callType) || "voice";
+
       if (window.TCVoiceCall && typeof window.TCVoiceCall.silentDetachForConference === "function") {
         window.TCVoiceCall.silentDetachForConference();
       }
       try {
-        const stream = await ensureLocalMic();
+        const stream = await acquireConfMedia(cType === "video", prevFacing);
         if (wasMuted) stream.getAudioTracks().forEach((t) => (t.enabled = false));
+        if (wasCamOff) stream.getVideoTracks().forEach((t) => (t.enabled = false));
+        camFilter.stopAll(false);
+
         activeConf = {
           roomId: data.room.roomId,
           chatId: data.room.chatId || null,
-          title: data.room.title || "Conference Call",
+          title: data.room.title || (cType === "video" ? "Video Conference" : "Conference Call"),
+          callType: cType,
           hostId: data.room.hostId || 0,
           selfUserId: 0,
           localStream: stream,
@@ -1053,13 +1595,20 @@
           peers: new Map(),
           muted: wasMuted,
           onHold: false,
+          cameraOff: cType !== "video" || wasCamOff || stream.getVideoTracks().length === 0,
+          facingMode: prevFacing,
+          filterId: prevFilter,
+          showFilters: false,
           speakerOn: true,
           minimized: false,
           startedAt: Date.now(),
           timer: null
         };
-        sendSig({ type: "call_conf_join", roomId: data.room.roomId, muted: wasMuted });
-        toast(`${(data.host && data.host.name) || "Peer"} switched to Conference Call`);
+        if (cType === "video" && prevFilter !== "none") {
+          await camFilter.apply(prevFilter, stream, getConfPeersList, !activeConf.cameraOff);
+        }
+        sendSig({ type: "call_conf_join", roomId: data.room.roomId, muted: wasMuted, cameraOff: activeConf.cameraOff });
+        toast(`${(data.host && data.host.name) || "Peer"} switched to ${cType === "video" ? "Video Conference" : "Conference Call"}`);
         renderConfUI();
       } catch (_) {
         toast("Could not join upgraded conference");
@@ -1081,6 +1630,7 @@
       activeConf.roomId = data.room.roomId;
       activeConf.chatId = data.room.chatId || null;
       activeConf.title = data.room.title || activeConf.title;
+      activeConf.callType = data.room.callType || activeConf.callType;
       activeConf.hostId = data.room.hostId || 0;
       activeConf.selfUserId = Number(data.selfUserId || 0);
 
@@ -1097,7 +1647,6 @@
 
       startSpeakingMonitor();
 
-      // New joiner creates WebRTC offers to all existing peers (strictly glare-free!)
       const peers = data.peers || [];
       for (const p of peers) {
         if (Number(p.id) !== activeConf.selfUserId) {
@@ -1134,6 +1683,7 @@
       if (p) {
         p.muted = Boolean(data.muted);
         p.onHold = Boolean(data.onHold);
+        if ("cameraOff" in data) p.cameraOff = Boolean(data.cameraOff);
         renderConfUI();
       }
       return;
@@ -1188,7 +1738,6 @@
     }
   });
 
-  // Sync group banner when switching chats
   document.addEventListener("click", () => setTimeout(syncGroupCallBanner, 120), true);
   setTimeout(() => {
     sendSig({ type: "call_group_check" });
@@ -1206,6 +1755,7 @@
     leaveConference,
     openAddMemberModal,
     syncGroupCallBanner,
+    filter: camFilter,
     recorder: {
       start: startMixedRecording,
       stop: stopMixedRecording,

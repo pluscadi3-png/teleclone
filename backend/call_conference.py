@@ -12,10 +12,12 @@ from backend.ws_manager import ws_manager
 MAX_CONF_PARTICIPANTS = 6
 INVITE_TIMEOUT_SEC = 36
 
-# room_id -> { roomId, chatId, title, hostId, createdAt, participants: {uid: info}, invited: {uid: ts}, everHadPeer: bool }
 ROOMS: Dict[str, dict] = {}
-# group chat_id -> room_id
 GROUP_ROOMS: Dict[int, str] = {}
+
+
+def _norm_call_type(val) -> str:
+    return "video" if str(val or "").lower() == "video" else "voice"
 
 
 def _fetch_user_profile(user_id: int) -> dict:
@@ -52,6 +54,7 @@ def _room_summary(room: dict) -> dict:
         "roomId": room["roomId"],
         "chatId": room["chatId"],
         "title": room["title"],
+        "callType": room.get("callType", "voice"),
         "hostId": room["hostId"],
         "participantCount": len(room["participants"]),
         "participants": list(room["participants"].values()),
@@ -80,6 +83,7 @@ async def _broadcast_group_status(chat_id: Optional[int], room: Optional[dict]):
             "active": True,
             "roomId": room["roomId"],
             "title": room["title"],
+            "callType": room.get("callType", "voice"),
             "participantCount": len(room["participants"]),
             "hostName": host_p["name"] if host_p else "Member",
         }
@@ -89,6 +93,7 @@ async def _broadcast_group_status(chat_id: Optional[int], room: Optional[dict]):
             "chatId": int(chat_id),
             "active": False,
             "roomId": None,
+            "callType": "voice",
             "participantCount": 0,
         }
     await ws_manager.broadcast_to_chat(int(chat_id), event)
@@ -158,6 +163,7 @@ async def send_user_active_group_calls(user_id: int):
                         "active": True,
                         "roomId": rid,
                         "title": room["title"],
+                        "callType": room.get("callType", "voice"),
                         "participantCount": len(room["participants"]),
                         "hostName": host_p["name"] if host_p else "Member",
                     },
@@ -221,7 +227,6 @@ async def _remove_user_from_room(room_id: str, user_id: int):
     _prune_expired_invites(room)
     remaining = list(room["participants"].keys())
 
-    # If 0 users remain, OR only 1 user ("You") remains with nobody still ringing -> end call automatically
     if len(remaining) == 0:
         await _end_room_for_all(room_id, "Call ended")
         return
@@ -275,7 +280,9 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         return
 
     if ev_type == "call_conf_create":
-        title = str(data.get("title") or "Conference Call").strip()[:60]
+        call_type = _norm_call_type(data.get("callType"))
+        default_title = "Video Conference" if call_type == "video" else "Conference Call"
+        title = str(data.get("title") or default_title).strip()[:60]
         existing_peer_id = data.get("existingPeerId")
         invite_ids = data.get("inviteUserIds") or []
         from_call_id = str(data.get("fromCallId") or "")
@@ -284,11 +291,13 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         me = _fetch_user_profile(uid)
         me["muted"] = bool(data.get("muted", False))
         me["onHold"] = False
+        me["cameraOff"] = bool(data.get("cameraOff", call_type != "video"))
 
         room = {
             "roomId": room_id,
             "chatId": None,
             "title": title,
+            "callType": call_type,
             "hostId": uid,
             "createdAt": time.time(),
             "participants": {uid: me},
@@ -307,7 +316,6 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         )
 
         now = time.time()
-        # Seamlessly move existing 1-on-1 peer into this conference room
         if existing_peer_id:
             ep_id = int(existing_peer_id)
             if ep_id != uid and ws_manager.is_online(ep_id):
@@ -322,7 +330,6 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     },
                 )
 
-        # Ring newly added participants
         for raw_tid in invite_ids:
             try:
                 tid = int(raw_tid)
@@ -339,9 +346,11 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                         "room": _room_summary(room),
                         "inviter": me,
                         "isGroup": False,
+                        "callType": call_type,
                     },
                 )
-            asyncio.create_task(notify_incoming_call(tid, f"{me['name']} (Conference)", "voice", None))
+            label = "Video Conference" if call_type == "video" else "Conference"
+            asyncio.create_task(notify_incoming_call(tid, f"{me['name']} ({label})", call_type, None))
 
         if len(room["invited"]) == 0:
             await _end_room_for_all(room_id, "Invited users are offline")
@@ -354,7 +363,9 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         if not chat_id:
             return
         cid = int(chat_id)
-        title = str(data.get("title") or "Group Voice Call").strip()[:60]
+        call_type = _norm_call_type(data.get("callType"))
+        default_title = "Group Video Call" if call_type == "video" else "Group Voice Call"
+        title = str(data.get("title") or default_title).strip()[:60]
         me = _fetch_user_profile(uid)
         me["muted"] = False
         me["onHold"] = False
@@ -370,6 +381,7 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     }
                 )
                 return
+            me["cameraOff"] = room.get("callType") != "video"
             existing_peers = [p for pid, p in room["participants"].items() if pid != uid]
             room["participants"][uid] = me
             room["invited"].pop(uid, None)
@@ -396,11 +408,13 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             await _broadcast_group_status(cid, room)
             return
 
+        me["cameraOff"] = call_type != "video"
         room_id = f"grp_{cid}_{uuid.uuid4().hex[:8]}"
         room = {
             "roomId": room_id,
             "chatId": cid,
             "title": title,
+            "callType": call_type,
             "hostId": uid,
             "createdAt": time.time(),
             "participants": {uid: me},
@@ -420,7 +434,6 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         )
         await _broadcast_group_status(cid, room)
 
-        # Ring online group members
         conn = get_conn()
         try:
             rows = conn.execute(
@@ -431,6 +444,7 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             conn.close()
 
         now = time.time()
+        label = "Group Video Call" if call_type == "video" else "Group Call"
         for r in rows:
             mid = int(r["user_id"])
             if ws_manager.is_online(mid):
@@ -443,9 +457,10 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                         "inviter": me,
                         "isGroup": True,
                         "chatId": cid,
+                        "callType": call_type,
                     },
                 )
-            asyncio.create_task(notify_incoming_call(mid, f"{title} (Group Call)", "voice", cid))
+            asyncio.create_task(notify_incoming_call(mid, f"{title} ({label})", call_type, cid))
 
         _schedule_no_answer_check(room_id, 38.0)
         return
@@ -457,6 +472,7 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             return
         invite_ids = data.get("inviteUserIds") or []
         me = room["participants"][uid]
+        call_type = room.get("callType", "voice")
         now = time.time()
         added_any = False
         for raw_tid in invite_ids:
@@ -479,9 +495,10 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                         "inviter": me,
                         "isGroup": bool(room.get("chatId")),
                         "chatId": room.get("chatId"),
+                        "callType": call_type,
                     },
                 )
-            asyncio.create_task(notify_incoming_call(tid, f"{me['name']} ({room['title']})", "voice", room.get("chatId")))
+            asyncio.create_task(notify_incoming_call(tid, f"{me['name']} ({room['title']})", call_type, room.get("chatId")))
         if added_any:
             _schedule_no_answer_check(room_id, 38.0)
         return
@@ -501,6 +518,7 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         me = _fetch_user_profile(uid)
         me["muted"] = bool(data.get("muted", False))
         me["onHold"] = False
+        me["cameraOff"] = bool(data.get("cameraOff", room.get("callType") != "video"))
 
         existing_peers = [p for pid, p in room["participants"].items() if pid != uid]
         room["participants"][uid] = me
@@ -550,7 +568,6 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     "name": me["name"],
                 },
             )
-            # If everyone invited declined and only 1 participant remains -> auto-end call
             if len(room["participants"]) <= 1 and len(room["invited"]) == 0:
                 await _end_room_for_all(room_id, "Call declined")
         return
@@ -564,6 +581,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             room["participants"][uid]["muted"] = bool(data["muted"])
         if "onHold" in data:
             room["participants"][uid]["onHold"] = bool(data["onHold"])
+        if "cameraOff" in data:
+            room["participants"][uid]["cameraOff"] = bool(data["cameraOff"])
         for pid in list(room["participants"].keys()):
             if pid != uid:
                 await ws_manager.send_to_user(
@@ -574,6 +593,7 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                         "userId": uid,
                         "muted": room["participants"][uid]["muted"],
                         "onHold": room["participants"][uid]["onHold"],
+                        "cameraOff": room["participants"][uid].get("cameraOff", False),
                     },
                 )
         return

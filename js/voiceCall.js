@@ -612,6 +612,7 @@
 
   function endActiveCall(notifyPeer = true, noticeMsg = "", historyStatus = null) {
     if (window.TCConferenceCall && window.TCConferenceCall.recorder && window.TCConferenceCall.recorder.isRecording()) { window.TCConferenceCall.recorder.stop(true); }
+    if (window.TCConferenceCall && window.TCConferenceCall.filter) { window.TCConferenceCall.filter.stopAll(true); }
     const call = activeCall;
     if (!call) return;
     activeCall = null;
@@ -689,6 +690,11 @@
         t.enabled = !activeCall.muted && !activeCall.onHold;
       });
     }
+    if (activeCall.callType === "video" && activeCall.localStream) {
+      const vEn = !activeCall.cameraOff && !activeCall.onHold;
+      activeCall.localStream.getVideoTracks().forEach((t) => { t.enabled = vEn; });
+      if (window.TCConferenceCall && window.TCConferenceCall.filter) window.TCConferenceCall.filter.setEnabled(vEn);
+    }
     const audioEl = document.getElementById("tcRemoteCallAudio");
     if (audioEl) audioEl.muted = Boolean(activeCall.onHold);
     sendSignal({
@@ -723,10 +729,15 @@
     const audioEl = document.getElementById("tcRemoteCallAudio");
     if (audioEl && audioEl.srcObject) streams.push(audioEl.srcObject);
     if (activeCall.remoteStream && !streams.includes(activeCall.remoteStream)) streams.push(activeCall.remoteStream);
-    rec.start(streams, activeCall.peerName || "VoiceCall", (sec) => {
-      const el = document.getElementById("tcVcRecBadgeTxt");
-      if (el) el.textContent = "REC " + formatDuration(sec);
-    });
+    rec.start(
+      streams,
+      activeCall.peerName || (activeCall.callType === "video" ? "VideoCall" : "VoiceCall"),
+      (sec) => {
+        const el = document.getElementById("tcVcRecBadgeTxt");
+        if (el) el.textContent = "REC " + formatDuration(sec);
+      },
+      { isVideo: activeCall.callType === "video", mode: "single" }
+    );
     renderCallUI();
   }
 
@@ -738,9 +749,13 @@
       return;
     }
     activeCall.cameraOff = !activeCall.cameraOff;
+    const vEn = !activeCall.cameraOff && !activeCall.onHold;
     vTracks.forEach((t) => {
-      t.enabled = !activeCall.cameraOff;
+      t.enabled = vEn;
     });
+    if (window.TCConferenceCall && window.TCConferenceCall.filter) {
+      window.TCConferenceCall.filter.setEnabled(vEn);
+    }
     renderCallUI();
   }
 
@@ -767,21 +782,29 @@
       if (!newTrack) return;
       newTrack.enabled = !call.cameraOff;
 
-      // Replace track inside RTCPeerConnection without dropping the call
-      if (call.pc) {
-        const sender = call.pc.getSenders().find((s) => s.track && s.track.kind === "video");
-        if (sender) {
-          await sender.replaceTrack(newTrack);
+      const vEn = !call.cameraOff && !call.onHold;
+      if (window.TCConferenceCall && window.TCConferenceCall.filter && window.TCConferenceCall.filter.currentId !== "none") {
+        await window.TCConferenceCall.filter.replaceCameraTrack(
+          newTrack,
+          call.localStream,
+          () => (call.pc ? [call.pc] : []),
+          vEn
+        );
+      } else {
+        if (call.pc) {
+          const sender = call.pc.getSenders().find((s) => s.track && s.track.kind === "video");
+          if (sender) await sender.replaceTrack(newTrack);
+        }
+        const oldTracks = call.localStream.getVideoTracks();
+        oldTracks.forEach((ot) => {
+          call.localStream.removeTrack(ot);
+          try { ot.stop(); } catch (_) {}
+        });
+        call.localStream.addTrack(newTrack);
+        if (window.TCConferenceCall && window.TCConferenceCall.filter) {
+          window.TCConferenceCall.filter.rawTrack = newTrack;
         }
       }
-
-      // Swap track on localStream and stop old camera track
-      const oldTracks = call.localStream.getVideoTracks();
-      oldTracks.forEach((ot) => {
-        call.localStream.removeTrack(ot);
-        try { ot.stop(); } catch (_) {}
-      });
-      call.localStream.addTrack(newTrack);
       call.facingMode = nextMode;
 
       renderCallUI();
@@ -990,25 +1013,53 @@
         </div>
       `;
     } else if (isVideo) {
+      const isRecVid = Boolean(window.TCConferenceCall && window.TCConferenceCall.recorder && window.TCConferenceCall.recorder.isRecording());
+      const fltObj = window.TCConferenceCall && window.TCConferenceCall.filter;
+      const curFlt = (fltObj && fltObj.currentId) || "none";
       controlsHtml = `
-        <div class="tc-vc-controls tc-vc-video-ctrls">
-          <div class="tc-vc-btn-col">
-            <button type="button" class="tc-vc-round-btn" id="tcVcFlipBtn" aria-label="Flip Camera">
-              ${ICONS.flipCam}
-            </button>
-            <span>Flip</span>
-          </div>
-          <div class="tc-vc-btn-col">
-            <button type="button" class="tc-vc-round-btn ${call.cameraOff ? "active-warn" : ""}" id="tcVcCamBtn" aria-label="Camera">
-              ${call.cameraOff ? ICONS.videoOff : ICONS.videoOn}
-            </button>
-            <span>${call.cameraOff ? "Cam Off" : "Camera"}</span>
-          </div>
+        ${call.showFilters && fltObj ? fltObj.buildBarHtml(curFlt) : ""}
+        <div class="tc-vc-controls tc-vc-video-ctrls tc-vc-controls-grid4">
           <div class="tc-vc-btn-col">
             <button type="button" class="tc-vc-round-btn ${call.muted ? "active-warn" : ""}" id="tcVcMuteBtn" aria-label="Mute">
               ${call.muted ? ICONS.micOff : ICONS.micOn}
             </button>
             <span>${call.muted ? "Unmute" : "Mute"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${call.cameraOff ? "active-warn" : ""}" id="tcVcCamBtn" aria-label="Camera">
+              ${call.cameraOff ? ICONS.camOff : ICONS.camOn}
+            </button>
+            <span>${call.cameraOff ? "Cam Off" : "Camera"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn" id="tcVcFlipBtn" aria-label="Flip Camera">
+              ${ICONS.flip}
+            </button>
+            <span>Flip</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${curFlt !== "none" ? "active-filter" : ""}" id="tcVcFilterBtn" aria-label="Filters">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path><path d="M5 18l.8 2L7.8 21l-2 .8L5 24l-.8-2.2-2-.8 2-.8L5 18z"></path></svg>
+            </button>
+            <span>Filter</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${call.onHold ? "active-hold" : ""}" id="tcVcHoldBtn" aria-label="Hold">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+            </button>
+            <span>${call.onHold ? "Resume" : "Hold"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn ${isRecVid ? "active-rec" : ""}" id="tcVcRecBtn" aria-label="Record">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="12" r="7"></circle></svg>
+            </button>
+            <span>${isRecVid ? "Stop Rec" : "Record"}</span>
+          </div>
+          <div class="tc-vc-btn-col">
+            <button type="button" class="tc-vc-round-btn" id="tcVcAddBtn" aria-label="Add Member">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+            </button>
+            <span>Add</span>
           </div>
           <div class="tc-vc-btn-col">
             <button type="button" class="tc-vc-round-btn tc-vc-decline" id="tcVcEndBtn" aria-label="End Call">
@@ -1129,6 +1180,23 @@
     if (spkBtn) spkBtn.onclick = toggleSpeaker;
     if (camBtn) camBtn.onclick = toggleCamera;
     if (flipBtn) flipBtn.onclick = switchCamera;
+    const filterBtn = ov.querySelector("#tcVcFilterBtn");
+    if (filterBtn) {
+      filterBtn.onclick = () => {
+        if (!activeCall) return;
+        activeCall.showFilters = !activeCall.showFilters;
+        renderCallUI();
+      };
+    }
+    ov.querySelectorAll(".tc-filter-chip").forEach((chip) => {
+      chip.onclick = async () => {
+        if (!activeCall || !window.TCConferenceCall || !window.TCConferenceCall.filter) return;
+        const fid = chip.getAttribute("data-filter-id");
+        const vEn = !activeCall.cameraOff && !activeCall.onHold;
+        await window.TCConferenceCall.filter.apply(fid, activeCall.localStream, () => (activeCall.pc ? [activeCall.pc] : []), vEn);
+        renderCallUI();
+      };
+    });
     if (endBtn) endBtn.onclick = () => endActiveCall(true, "Call ended");
     const holdBtn = ov.querySelector("#tcVcHoldBtn");
     const recBtn = ov.querySelector("#tcVcRecBtn");
@@ -1141,7 +1209,7 @@
         return;
       }
       if (window.TCConferenceCall) {
-        window.TCConferenceCall.openAddMemberModal({ mode: "upgrade", existingPeerId: activeCall.targetUserId });
+        window.TCConferenceCall.openAddMemberModal({ mode: "upgrade", existingPeerId: activeCall.targetUserId, callType: activeCall.callType });
       }
     };
 
@@ -1176,8 +1244,8 @@
       toast("Open a chat first to place a call");
       return;
     }
-    if (chat.type === "group" && callType === "voice" && window.TCConferenceCall) {
-      window.TCConferenceCall.startOrJoinGroupCall(chat);
+    if (chat.type === "group" && (callType === "voice" || callType === "video") && window.TCConferenceCall) {
+      window.TCConferenceCall.startOrJoinGroupCall(chat, callType);
       return;
     }
     if (chat.type !== "personal" || chat.isBot) {

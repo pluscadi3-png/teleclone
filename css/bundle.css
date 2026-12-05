@@ -13294,3 +13294,97 @@ html body .app-container #tc-block-banner {
  bottom: calc(max(var(--tc-safe-bottom, 0px), env(safe-area-inset-bottom, 0px), 48px) + 74px) !important;
  }
 }
+.tc-vc-controls.tc-vc-controls-grid4 {
+ display: grid !important;
+ grid-template-columns: repeat(4, minmax(64px, 82px));
+ gap: 12px 10px;
+ justify-content: center;
+ padding-bottom: 10px;
+}
+.tc-vc-controls.tc-vc-controls-grid4 .tc-vc-round-btn {
+ width: 52px;
+ height: 52px;
+}
+.tc-vc-round-btn.active-filter {
+ background: linear-gradient(135deg, #ec4899, #8b5cf6) !important;
+ color: #fff !important;
+ box-shadow: 0 0 18px rgba(168, 85, 247, 0.5);
+}
+.tc-filter-strip {
+ display: flex;
+ gap: 8px;
+ overflow-x: auto;
+ padding: 8px 12px 12px;
+ margin: 0 auto 6px;
+ max-width: 100%;
+ box-sizing: border-box;
+ scrollbar-width: none;
+ z-index: 20;
+}
+.tc-filter-strip::-webkit-scrollbar { display: none; }
+.tc-filter-chip {
+ flex: 0 0 auto;
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ padding: 6px 12px;
+ border-radius: 999px;
+ border: 1px solid rgba(255, 255, 255, 0.18);
+ background: rgba(15, 19, 28, 0.82);
+ backdrop-filter: blur(8px);
+ color: #e5e7eb;
+ font-size: 12px;
+ font-weight: 600;
+ cursor: pointer;
+}
+.tc-filter-chip.active {
+ background: rgba(139, 92, 246, 0.32);
+ border-color: #c084fc;
+ color: #fff;
+}
+.tc-filter-dot {
+ width: 14px;
+ height: 14px;
+ border-radius: 50%;
+ border: 1.5px solid rgba(255, 255, 255, 0.6);
+ flex-shrink: 0;
+}
+.tc-conf-grid.video-grid {
+ grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+ gap: 10px;
+ align-content: stretch;
+}
+.tc-conf-tile.tc-conf-vid-tile {
+ position: relative;
+ min-height: 185px;
+ padding: 0;
+ overflow: hidden;
+ justify-content: center;
+ background: #0d1118;
+}
+.tc-conf-video {
+ width: 100%;
+ height: 100%;
+ object-fit: cover;
+ display: block;
+}
+.tc-conf-video.mirrored {
+ transform: scaleX(-1);
+}
+.tc-conf-vid-label {
+ position: absolute;
+ left: 8px;
+ right: 8px;
+ bottom: 8px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 6px;
+ padding: 4px 10px;
+ border-radius: 10px;
+ background: rgba(7, 10, 16, 0.68);
+ backdrop-filter: blur(6px);
+ font-size: 12px;
+ font-weight: 600;
+ color: #fff;
+}
