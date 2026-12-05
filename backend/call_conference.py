@@ -1,7 +1,7 @@
 ﻿import asyncio
 import time
 import uuid
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional
 
 from fastapi import WebSocket
 
@@ -10,8 +10,9 @@ from backend.push import notify_incoming_call
 from backend.ws_manager import ws_manager
 
 MAX_CONF_PARTICIPANTS = 6
+INVITE_TIMEOUT_SEC = 36
 
-# room_id -> { roomId, chatId, title, hostId, createdAt, participants: {uid: info}, invited: set(uid) }
+# room_id -> { roomId, chatId, title, hostId, createdAt, participants: {uid: info}, invited: {uid: ts}, everHadPeer: bool }
 ROOMS: Dict[str, dict] = {}
 # group chat_id -> room_id
 GROUP_ROOMS: Dict[int, str] = {}
@@ -57,6 +58,17 @@ def _room_summary(room: dict) -> dict:
     }
 
 
+def _prune_expired_invites(room: dict):
+    now = time.time()
+    inv = room.get("invited")
+    if not isinstance(inv, dict):
+        room["invited"] = {}
+        return
+    expired = [tid for tid, ts in inv.items() if now - ts > INVITE_TIMEOUT_SEC]
+    for tid in expired:
+        inv.pop(tid, None)
+
+
 async def _broadcast_group_status(chat_id: Optional[int], room: Optional[dict]):
     if not chat_id:
         return
@@ -80,6 +92,45 @@ async def _broadcast_group_status(chat_id: Optional[int], room: Optional[dict]):
             "participantCount": 0,
         }
     await ws_manager.broadcast_to_chat(int(chat_id), event)
+
+
+async def _end_room_for_all(room_id: str, reason: str = "Call ended"):
+    room = ROOMS.pop(room_id, None)
+    if not room:
+        return
+    cid = room.get("chatId")
+    if cid and GROUP_ROOMS.get(cid) == room_id:
+        GROUP_ROOMS.pop(cid, None)
+
+    notify_ids = set(room["participants"].keys()) | set((room.get("invited") or {}).keys())
+    for pid in notify_ids:
+        await ws_manager.send_to_user(
+            int(pid),
+            {
+                "type": "call_conf_ended",
+                "roomId": room_id,
+                "reason": reason,
+            },
+        )
+    await _broadcast_group_status(cid, None)
+
+
+def _schedule_no_answer_check(room_id: str, delay: float = 38.0):
+    async def _check():
+        await asyncio.sleep(delay)
+        room = ROOMS.get(room_id)
+        if not room:
+            return
+        _prune_expired_invites(room)
+        if len(room["participants"]) <= 1 and len(room["invited"]) == 0:
+            reason = (
+                "All other participants left the call"
+                if room.get("everHadPeer")
+                else "No one answered the call"
+            )
+            await _end_room_for_all(room_id, reason)
+
+    asyncio.create_task(_check())
 
 
 async def send_user_active_group_calls(user_id: int):
@@ -162,7 +213,17 @@ async def _remove_user_from_room(room_id: str, user_id: int):
         return
 
     del room["participants"][uid]
+    _prune_expired_invites(room)
     remaining = list(room["participants"].keys())
+
+    # If 0 users remain, OR only 1 user ("You") remains with nobody still ringing -> end call automatically
+    if len(remaining) == 0:
+        await _end_room_for_all(room_id, "Call ended")
+        return
+
+    if len(remaining) == 1 and len(room["invited"]) == 0:
+        await _end_room_for_all(room_id, "All other participants left the call")
+        return
 
     for pid in remaining:
         await ws_manager.send_to_user(
@@ -175,23 +236,24 @@ async def _remove_user_from_room(room_id: str, user_id: int):
             },
         )
 
-    if len(remaining) == 0:
-        cid = room.get("chatId")
-        ROOMS.pop(room_id, None)
-        if cid and GROUP_ROOMS.get(cid) == room_id:
-            GROUP_ROOMS.pop(cid, None)
-        await _broadcast_group_status(cid, None)
-    else:
-        if room["hostId"] == uid:
-            room["hostId"] = remaining[0]
-        await _broadcast_group_status(room.get("chatId"), room)
+    if room["hostId"] == uid:
+        room["hostId"] = remaining[0]
+    await _broadcast_group_status(room.get("chatId"), room)
 
 
 async def cleanup_user_conference_rooms(user_id: int):
     uid = int(user_id)
     for rid in list(ROOMS.keys()):
-        if uid in ROOMS.get(rid, {}).get("participants", {}):
+        room = ROOMS.get(rid)
+        if not room:
+            continue
+        if uid in room.get("participants", {}):
             await _remove_user_from_room(rid, uid)
+        elif uid in room.get("invited", {}):
+            room["invited"].pop(uid, None)
+            _prune_expired_invites(room)
+            if len(room["participants"]) <= 1 and len(room["invited"]) == 0:
+                await _end_room_for_all(rid, "Call ended")
 
 
 async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
@@ -225,7 +287,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             "hostId": uid,
             "createdAt": time.time(),
             "participants": {uid: me},
-            "invited": set(),
+            "invited": {},
+            "everHadPeer": False,
         }
         ROOMS[room_id] = room
 
@@ -238,11 +301,12 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             }
         )
 
+        now = time.time()
         # Seamlessly move existing 1-on-1 peer into this conference room
         if existing_peer_id:
             ep_id = int(existing_peer_id)
-            if ep_id != uid:
-                room["invited"].add(ep_id)
+            if ep_id != uid and ws_manager.is_online(ep_id):
+                room["invited"][ep_id] = now
                 await ws_manager.send_to_user(
                     ep_id,
                     {
@@ -261,8 +325,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                 continue
             if tid == uid or (existing_peer_id and tid == int(existing_peer_id)):
                 continue
-            room["invited"].add(tid)
             if ws_manager.is_online(tid):
+                room["invited"][tid] = now
                 await ws_manager.send_to_user(
                     tid,
                     {
@@ -273,6 +337,11 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     },
                 )
             asyncio.create_task(notify_incoming_call(tid, f"{me['name']} (Conference)", "voice", None))
+
+        if len(room["invited"]) == 0:
+            await _end_room_for_all(room_id, "Invited users are offline")
+        else:
+            _schedule_no_answer_check(room_id, 38.0)
         return
 
     if ev_type == "call_conf_group_start":
@@ -298,6 +367,9 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                 return
             existing_peers = [p for pid, p in room["participants"].items() if pid != uid]
             room["participants"][uid] = me
+            room["invited"].pop(uid, None)
+            if len(room["participants"]) >= 2:
+                room["everHadPeer"] = True
             await ws.send_json(
                 {
                     "type": "call_conf_joined",
@@ -327,7 +399,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             "hostId": uid,
             "createdAt": time.time(),
             "participants": {uid: me},
-            "invited": set(),
+            "invited": {},
+            "everHadPeer": False,
         }
         ROOMS[room_id] = room
         GROUP_ROOMS[cid] = room_id
@@ -352,10 +425,11 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         finally:
             conn.close()
 
+        now = time.time()
         for r in rows:
             mid = int(r["user_id"])
-            room["invited"].add(mid)
             if ws_manager.is_online(mid):
+                room["invited"][mid] = now
                 await ws_manager.send_to_user(
                     mid,
                     {
@@ -367,6 +441,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     },
                 )
             asyncio.create_task(notify_incoming_call(mid, f"{title} (Group Call)", "voice", cid))
+
+        _schedule_no_answer_check(room_id, 38.0)
         return
 
     if ev_type == "call_conf_invite":
@@ -376,6 +452,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
             return
         invite_ids = data.get("inviteUserIds") or []
         me = room["participants"][uid]
+        now = time.time()
+        added_any = False
         for raw_tid in invite_ids:
             try:
                 tid = int(raw_tid)
@@ -385,8 +463,9 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                 continue
             if len(room["participants"]) >= MAX_CONF_PARTICIPANTS:
                 break
-            room["invited"].add(tid)
             if ws_manager.is_online(tid):
+                room["invited"][tid] = now
+                added_any = True
                 await ws_manager.send_to_user(
                     tid,
                     {
@@ -398,13 +477,15 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     },
                 )
             asyncio.create_task(notify_incoming_call(tid, f"{me['name']} ({room['title']})", "voice", room.get("chatId")))
+        if added_any:
+            _schedule_no_answer_check(room_id, 38.0)
         return
 
     if ev_type == "call_conf_join":
         room_id = str(data.get("roomId") or "")
         room = ROOMS.get(room_id)
         if not room:
-            await ws.send_json({"type": "call_conf_error", "message": "This call has already ended"})
+            await ws.send_json({"type": "call_conf_ended", "roomId": room_id, "reason": "This call has already ended"})
             return
         if uid not in room["participants"] and len(room["participants"]) >= MAX_CONF_PARTICIPANTS:
             await ws.send_json(
@@ -418,7 +499,9 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
 
         existing_peers = [p for pid, p in room["participants"].items() if pid != uid]
         room["participants"][uid] = me
-        room["invited"].discard(uid)
+        room["invited"].pop(uid, None)
+        if len(room["participants"]) >= 2:
+            room["everHadPeer"] = True
 
         await ws.send_json(
             {
@@ -450,7 +533,8 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
         room_id = str(data.get("roomId") or "")
         room = ROOMS.get(room_id)
         if room:
-            room["invited"].discard(uid)
+            room["invited"].pop(uid, None)
+            _prune_expired_invites(room)
             me = _fetch_user_profile(uid)
             await ws_manager.send_to_user(
                 room["hostId"],
@@ -461,6 +545,9 @@ async def handle_conference_signal(user_id: int, ws: WebSocket, data: dict):
                     "name": me["name"],
                 },
             )
+            # If everyone invited declined and only 1 participant remains -> auto-end call
+            if len(room["participants"]) <= 1 and len(room["invited"]) == 0:
+                await _end_room_for_all(room_id, "Call declined")
         return
 
     if ev_type == "call_conf_state":

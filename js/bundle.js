@@ -21456,6 +21456,17 @@ function renderAttachmentHtml(att, msg) {
       return;
     }
 
+    if (data.type === "call_conf_ended") {
+      if (pendingInvite && pendingInvite.room && (!data.roomId || pendingInvite.room.roomId === data.roomId)) {
+        closeInviteUI();
+      }
+      if (activeConf && (!data.roomId || !activeConf.roomId || activeConf.roomId === data.roomId)) {
+        leaveConference(false, data.reason || "Call ended");
+      }
+      syncGroupCallBanner();
+      return;
+    }
+
     if (data.type === "call_conf_upgraded") {
       // Peer upgraded our active 1-on-1 call into a Conference room -> seamlessly switch!
       const cur = window.TCVoiceCall && window.TCVoiceCall.getActiveCall ? window.TCVoiceCall.getActiveCall() : null;
