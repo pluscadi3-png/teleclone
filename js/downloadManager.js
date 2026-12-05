@@ -184,7 +184,7 @@
       iconSlot.innerHTML =
         '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14"/><polyline points="7 13 12 18 17 13"/></svg>';
       durSlot.textContent = origDur || "Video";
-      sizeSlot.textContent = origSize || "Download";
+      sizeSlot.textContent = origSize || "";
     } else if (task.status === "downloading") {
       btn.classList.add("is-downloading");
       iconSlot.innerHTML =

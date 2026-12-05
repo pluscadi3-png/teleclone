@@ -107,11 +107,14 @@
 
         <div class="tc-tgve-stage" id="tcVeStage">
           <div class="tc-tgve-board" id="tcVeBoard">
-            <video id="tcVeVideo" class="tc-tgve-video" playsinline webkit-playsinline preload="auto" loop></video>
+            <div class="tc-tgve-vid-clip" id="tcVeVidClip">
+              <video id="tcVeVideo" class="tc-tgve-video" playsinline webkit-playsinline preload="auto" loop></video>
+            </div>
             <button type="button" class="tc-tgve-center-play" id="tcVePlayBadge" aria-label="Play / Pause">
               <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><polygon points="7,4 20,12 7,20"/></svg>
             </button>
             <div class="tc-crop-box tc-tgve-crop-box hidden" id="tcVeCropBox">
+              <div class="tc-ve-crop-dims" id="tcVeCropDims"></div>
               <div class="tc-crop-grid">
                 <span></span><span></span><span></span>
                 <span></span><span></span><span></span>
@@ -133,9 +136,11 @@
           <div class="tc-tgve-crop-bar hidden" id="tcVeCropBar">
             <button type="button" class="tc-crop-pill active" data-ratio="free">Free</button>
             <button type="button" class="tc-crop-pill" data-ratio="1">1:1</button>
-            <button type="button" class="tc-crop-pill" data-ratio="1.333333">4:3</button>
-            <button type="button" class="tc-crop-pill" data-ratio="1.777778">16:9</button>
+            <button type="button" class="tc-crop-pill" data-ratio="0.8">4:5</button>
             <button type="button" class="tc-crop-pill" data-ratio="0.5625">9:16</button>
+            <button type="button" class="tc-crop-pill" data-ratio="1.777778">16:9</button>
+            <button type="button" class="tc-crop-pill" data-ratio="1.333333">4:3</button>
+            <button type="button" class="tc-crop-pill tc-tgve-crop-reset" id="tcVeCropReset">Reset</button>
             <button type="button" class="tc-crop-pill tc-tgve-crop-done" id="tcVeCropDone">Done</button>
           </div>
 
@@ -190,6 +195,8 @@
 
       const stage = overlay.querySelector("#tcVeStage");
       const board = overlay.querySelector("#tcVeBoard");
+      const vidClip = overlay.querySelector("#tcVeVidClip");
+      const cropDimsEl = overlay.querySelector("#tcVeCropDims");
       const video = overlay.querySelector("#tcVeVideo");
       const cropBox = overlay.querySelector("#tcVeCropBox");
       const cropBar = overlay.querySelector("#tcVeCropBar");
@@ -292,11 +299,38 @@
         metaLine.textContent = parts.join(", ");
       }
 
+      function hasActiveCropRect() {
+        if (!dispW || !dispH || !crop.w || !crop.h) return false;
+        return crop.x > 1 || crop.y > 1 || crop.w < dispW - 1 || crop.h < dispH - 1;
+      }
+
+      function applyCropPreview() {
+        if (!vidClip) return;
+        const cropped = hasActiveCropRect();
+        if (cropToggleBtn) cropToggleBtn.classList.toggle("has-crop", cropped);
+        if (!cropMode && cropped && dispW > 0 && dispH > 0) {
+          const rightInset = Math.max(0, dispW - crop.x - crop.w);
+          const bottomInset = Math.max(0, dispH - crop.y - crop.h);
+          vidClip.style.clipPath = "inset(" + crop.y + "px " + rightInset + "px " + bottomInset + "px " + crop.x + "px round 8px)";
+        } else {
+          vidClip.style.clipPath = "none";
+        }
+      }
+
       function renderCropBox() {
         cropBox.style.left = crop.x + "px";
         cropBox.style.top = crop.y + "px";
         cropBox.style.width = crop.w + "px";
         cropBox.style.height = crop.h + "px";
+        if (cropDimsEl && dispW > 0 && dispH > 0) {
+          const swapped = rotation % 180 !== 0;
+          const baseW = swapped ? vidH : vidW;
+          const baseH = swapped ? vidW : vidH;
+          const outW = Math.max(2, Math.round((baseW * (crop.w / dispW)) / 2) * 2);
+          const outH = Math.max(2, Math.round((baseH * (crop.h / dispH)) / 2) * 2);
+          cropDimsEl.textContent = outW + " \u00D7 " + outH;
+        }
+        applyCropPreview();
         updateMetaLine();
       }
 
@@ -324,8 +358,9 @@
 
       function layoutVideo(resetCrop, restoreNormCrop) {
         const rect = stage.getBoundingClientRect();
-        const maxW = Math.max(200, rect.width);
-        const maxH = Math.max(200, rect.height);
+        const margin = 36;
+        const maxW = Math.max(180, rect.width - margin);
+        const maxH = Math.max(180, rect.height - margin);
         const swapped = rotation % 180 !== 0;
         const effW = swapped ? vidH : vidW;
         const effH = swapped ? vidW : vidH;
@@ -443,50 +478,88 @@
       }
 
       function onCropPointerDown(e) {
+        if (!cropMode) return;
         const handleEl = e.target.closest(".tc-crop-handle");
         const mode = handleEl ? handleEl.dataset.handle : "move";
         e.preventDefault();
         e.stopPropagation();
-        dragState = { mode, startX: e.clientX, startY: e.clientY, orig: { ...crop } };
+        try {
+          if (e.pointerId !== undefined && cropBox.setPointerCapture) {
+            cropBox.setPointerCapture(e.pointerId);
+          }
+        } catch (_) {}
+        cropBox.classList.add("is-dragging");
+        dragState = { mode, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, orig: { ...crop } };
       }
 
       function onWindowPointerMove(e) {
         if (dragState) {
+          if (dragState.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== dragState.pointerId) return;
           e.preventDefault();
           const dx = e.clientX - dragState.startX;
           const dy = e.clientY - dragState.startY;
           const o = dragState.orig;
+          const right = o.x + o.w;
+          const bottom = o.y + o.h;
+          const minPx = Math.min(56, dispW * 0.4, dispH * 0.4);
           let { x, y, w, h } = o;
           const m = dragState.mode;
 
           if (m === "move") {
-            x = Math.max(0, Math.min(dispW - w, o.x + dx));
-            y = Math.max(0, Math.min(dispH - h, o.y + dy));
-          } else {
-            if (m.includes("e")) w = Math.max(MIN_CROP_PX, Math.min(dispW - o.x, o.w + dx));
-            if (m.includes("s")) h = Math.max(MIN_CROP_PX, Math.min(dispH - o.y, o.h + dy));
+            x = Math.max(0, Math.min(dispW - o.w, o.x + dx));
+            y = Math.max(0, Math.min(dispH - o.h, o.y + dy));
+          } else if (!aspectRatio) {
+            if (m.includes("e")) w = Math.max(minPx, Math.min(dispW - o.x, o.w + dx));
+            if (m.includes("s")) h = Math.max(minPx, Math.min(dispH - o.y, o.h + dy));
             if (m.includes("w")) {
-              const nx = Math.max(0, Math.min(o.x + o.w - MIN_CROP_PX, o.x + dx));
-              w = o.x + o.w - nx;
-              x = nx;
+              x = Math.max(0, Math.min(right - minPx, o.x + dx));
+              w = right - x;
             }
             if (m.includes("n")) {
-              const ny = Math.max(0, Math.min(o.y + o.h - MIN_CROP_PX, o.y + dy));
-              h = o.y + o.h - ny;
-              y = ny;
+              y = Math.max(0, Math.min(bottom - minPx, o.y + dy));
+              h = bottom - y;
             }
-            if (aspectRatio) {
-              if (m === "n" || m === "s") {
-                w = Math.min(dispW - x, Math.max(MIN_CROP_PX, h * aspectRatio));
-                h = w / aspectRatio;
-              } else {
-                h = Math.min(dispH - y, Math.max(MIN_CROP_PX, w / aspectRatio));
-                w = h * aspectRatio;
-              }
-              if (x + w > dispW) { w = dispW - x; h = w / aspectRatio; }
-              if (y + h > dispH) { h = dispH - y; w = h * aspectRatio; }
+          } else {
+            const r = aspectRatio;
+            if (m === "e" || m === "w") {
+              const maxW = m === "e" ? dispW - o.x : right;
+              w = m === "e" ? o.w + dx : o.w - dx;
+              w = Math.max(minPx, Math.min(maxW, w));
+              h = w / r;
+              if (h > dispH) { h = dispH; w = h * r; }
+              if (h < minPx) { h = minPx; w = h * r; }
+              x = m === "w" ? right - w : o.x;
+              const cy = o.y + o.h / 2;
+              y = Math.max(0, Math.min(dispH - h, cy - h / 2));
+            } else if (m === "n" || m === "s") {
+              const maxH = m === "s" ? dispH - o.y : bottom;
+              h = m === "s" ? o.h + dy : o.h - dy;
+              h = Math.max(minPx, Math.min(maxH, h));
+              w = h * r;
+              if (w > dispW) { w = dispW; h = w / r; }
+              if (w < minPx) { w = minPx; h = w / r; }
+              y = m === "n" ? bottom - h : o.y;
+              const cx = o.x + o.w / 2;
+              x = Math.max(0, Math.min(dispW - w, cx - w / 2));
+            } else {
+              const fromW = m.includes("w") ? o.w - dx : o.w + dx;
+              const fromH = m.includes("n") ? o.h - dy : o.h + dy;
+              const maxW = m.includes("w") ? right : dispW - o.x;
+              const maxH = m.includes("n") ? bottom : dispH - o.y;
+              const maxBoxW = Math.min(maxW, maxH * r);
+              const minBoxW = Math.max(minPx, minPx * r);
+              w = Math.abs(dx) >= Math.abs(dy) ? fromW : fromH * r;
+              w = Math.max(Math.min(minBoxW, maxBoxW), Math.min(maxBoxW, w));
+              h = w / r;
+              x = m.includes("w") ? right - w : o.x;
+              y = m.includes("n") ? bottom - h : o.y;
             }
           }
+
+          x = Math.max(0, Math.min(dispW - minPx, x));
+          y = Math.max(0, Math.min(dispH - minPx, y));
+          w = Math.max(minPx, Math.min(dispW - x, w));
+          h = Math.max(minPx, Math.min(dispH - y, h));
           crop = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
           renderCropBox();
           return;
@@ -510,6 +583,14 @@
       }
 
       function onWindowPointerUp() {
+        if (dragState) {
+          try {
+            if (dragState.pointerId !== undefined && cropBox.releasePointerCapture) {
+              cropBox.releasePointerCapture(dragState.pointerId);
+            }
+          } catch (_) {}
+          cropBox.classList.remove("is-dragging");
+        }
         dragState = null;
         if (trimDrag) {
           trimDrag = null;
@@ -581,6 +662,8 @@
         cropBox.classList.toggle("hidden", !cropMode);
         cropBar.classList.toggle("hidden", !cropMode);
         cropToggleBtn.classList.toggle("active", cropMode);
+        stage.classList.toggle("tc-crop-active", cropMode);
+        applyCropPreview();
       }
 
       function resetAll() {
@@ -622,6 +705,16 @@
       muteBtn.addEventListener("click", () => { isMuted = !isMuted; syncMuteUI(); updateMetaLine(); });
       cropToggleBtn.addEventListener("click", () => setCropMode(!cropMode));
       overlay.querySelector("#tcVeCropDone").addEventListener("click", () => setCropMode(false));
+      const cropResetBtn = overlay.querySelector("#tcVeCropReset");
+      if (cropResetBtn) {
+        cropResetBtn.addEventListener("click", () => {
+          aspectRatio = null;
+          overlay.querySelectorAll("#tcVeCropBar [data-ratio]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.ratio === "free");
+          });
+          fitBoxToRatio(null);
+        });
+      }
 
       overlay.querySelectorAll("#tcVeCropBar [data-ratio]").forEach((btn) => {
         btn.addEventListener("click", () => {

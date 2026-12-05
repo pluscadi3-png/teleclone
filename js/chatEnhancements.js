@@ -328,7 +328,7 @@
             <div>Video could not play in this player.</div>
             <div class="tc-mv-err-btns">
               <button type="button" class="tc-mv-btn" id="tcMvRetryBtn">Retry</button>
-              <button type="button" class="tc-mv-btn tc-mv-dl" id="tcMvErrDlBtn">Download</button>
+              <button type="button" class="tc-mv-btn tc-mv-dl" id="tcMvErrDlBtn" title="Download" aria-label="Download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
             </div>
           </div>
         </div>
@@ -346,7 +346,7 @@
         <div class="tc-mv-title">${safeName}</div>
         <div class="tc-mv-actions">
           <button type="button" class="tc-mv-btn tc-mv-dl" id="tcMvDownloadBtn" title="Download">
-            ${ICONS.download}<span>Download</span>
+            ${ICONS.download}
           </button>
           <button type="button" class="tc-mv-btn tc-mv-close" id="tcMvCloseBtn" title="Close">
             ${ICONS.close}
