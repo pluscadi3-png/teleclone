@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_c7b770a6";
+window.__TC_BUILD_VER = "b_3d10ce36";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -2497,10 +2497,59 @@ window.__TC_BUILD_VER = "b_c7b770a6";
       const chat = getActiveChat();
       if (chat) {
         const isBotChat = Boolean(chat.isBot || chat.type === "bot");
+    const isGroupChat = chat.type === "group";
+    const isChannelChat = chat.type === "channel";
+    const hideCalls = isBotChat || isGroupChat || isChannelChat;
     els.statusEl.textContent = isBotChat ? "bot" : (chat.statusText || "online");
-    if (els.callBtn) els.callBtn.style.display = isBotChat ? "none" : "";
+    if (els.callBtn) els.callBtn.style.display = hideCalls ? "none" : "";
     const _hdrVidBtn = document.getElementById("chat-video-call-btn");
-    if (_hdrVidBtn) _hdrVidBtn.style.display = isBotChat ? "none" : "";
+    if (_hdrVidBtn) _hdrVidBtn.style.display = hideCalls ? "none" : "";
+
+    const _wsEl = document.querySelector(".chat-workspace") || document.getElementById("app");
+    if (_wsEl) {
+      _wsEl.classList.toggle("tc-group-chat-active", isGroupChat);
+      _wsEl.classList.toggle("tc-bot-chat-active", isBotChat);
+    }
+
+    // Telegram-style subtle muted icon next to title
+    const _titleEl = document.getElementById("preview-chat-title");
+    if (_titleEl) {
+      let _muteIco = _titleEl.querySelector(".tc-hdr-mute-ico");
+      if (chat.muted) {
+        if (!_muteIco) {
+          _muteIco = document.createElement("span");
+          _muteIco.className = "tc-hdr-mute-ico";
+          _muteIco.title = "Muted";
+          _muteIco.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+          _titleEl.appendChild(_muteIco);
+        }
+      } else if (_muteIco) {
+        _muteIco.remove();
+      }
+    }
+
+    // Group quick-slash [/] button inside composer
+    const _compWrap = document.getElementById("composer-input-wrap");
+    if (_compWrap) {
+      let _slashBtn = document.getElementById("tc-group-slash-btn");
+      if (!_slashBtn && els.attachBtn) {
+        _slashBtn = document.createElement("button");
+        _slashBtn.id = "tc-group-slash-btn";
+        _slashBtn.type = "button";
+        _slashBtn.className = "icon-btn tc-group-slash-btn hidden";
+        _slashBtn.title = "Commands";
+        _slashBtn.setAttribute("aria-label", "Commands");
+        _slashBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><line x1="14.5" y1="8" x2="9.5" y2="16"/></svg>';
+        _slashBtn.addEventListener("click", () => {
+          if (!els.msgInput) return;
+          if (!els.msgInput.value.startsWith("/")) els.msgInput.value = "/" + els.msgInput.value;
+          els.msgInput.focus();
+          els.msgInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        _compWrap.insertBefore(_slashBtn, els.attachBtn);
+      }
+      if (_slashBtn) _slashBtn.classList.toggle("hidden", !isGroupChat);
+    }
         els.statusEl.style.color = "";
       }
     }, 1800);
@@ -2850,6 +2899,22 @@ function renderAttachmentHtml(att, msg) {
     let matchCount = 0;
 
     if (msgs.length === 0) {
+      if (chat._messagesLoaded === false || (chat._messagesLoaded === undefined && String(chat.id || "").match(/^\d+$/))) {
+        const showAv = chat.type === "group";
+        const heights = [108, 72, 66, 118, 66, 98];
+        els.messagesContainer.innerHTML = `
+          <div class="tc-chat-skeleton-wrap" aria-hidden="true">
+            ${heights.map((h, i) => `
+              <div class="tc-skel-row">
+                ${showAv ? '<div class="tc-skel-avatar"></div>' : ""}
+                <div class="tc-skel-bubble" style="height:${h}px;width:${i % 3 === 1 ? "58%" : (i % 2 === 0 ? "68%" : "62%")};"></div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        els.searchCount.textContent = "";
+        return;
+      }
       if (chat.isBot) {
         els.messagesContainer.innerHTML = `
           <div class="bot-intro-card">
@@ -2909,9 +2974,25 @@ function renderAttachmentHtml(att, msg) {
           : "&#10003;"
         : "";
 
+      const _grpColors = ["#ff7675", "#74b9ff", "#55efc4", "#ffeaa7", "#a29bfe", "#fd79a8", "#81ecec", "#fab1a0"];
+      const _sidNum = Math.abs(parseInt(String(msg.senderId || "0").replace(/\D/g, ""), 10) || String(msg.senderName || "").length);
+      const _senderColor = _grpColors[_sidNum % _grpColors.length];
+      const _isGroupIncoming = !isMe && chat.type === "group";
+      const _memberMatch = _isGroupIncoming && Array.isArray(chat.members)
+        ? chat.members.find((m) => String(m.id || m.userId || "") === String(msg.senderId || ""))
+        : null;
+      const _avSrc = msg.senderAvatar || (_memberMatch && (_memberMatch.avatarUrl || _memberMatch.avatar_url || _memberMatch.avatar)) || "";
+      const _avBg = msg.senderAvatarColor || (_memberMatch && (_memberMatch.avatarColor || _memberMatch.avatar_color)) || _senderColor;
+      const _avInitial = escapeHtml((msg.senderName || "U").trim().charAt(0).toUpperCase() || "U");
+      const _groupAvatarHtml = _isGroupIncoming
+        ? `<button type="button" class="msg-group-avatar" data-sender-uid="${escapeHtml(String(msg.senderId || ""))}" data-sender-name="${escapeHtml(msg.senderName || "")}" data-sender-user="${escapeHtml(String(msg.senderUsername || "").replace(/^@/, ""))}" style="background:${escapeHtml(_avBg)}" title="${escapeHtml(msg.senderName || "")}">
+            ${_avSrc ? `<img src="${escapeHtml(_avSrc)}" alt="" loading="lazy" onerror="this.remove()" />` : `<span>${_avInitial}</span>`}
+          </button>`
+        : "";
+
       const chAuthorHtml = isChannel
         ? `<div class="ch-post-author">${escapeHtml(chat.name)}</div>`
-        : (!isMe && chat.type === "group" && msg.senderName ? `<div class="msg-sender-name">${escapeHtml(msg.senderName)}</div>` : "");
+        : (_isGroupIncoming && msg.senderName ? `<div class="msg-sender-name" style="color:${_senderColor}">${escapeHtml(msg.senderName)}</div>` : "");
 
       const chViewsHtml = isChannel
         ? `<span class="ch-post-views">&#128065; ${Number(msg.viewsCount || 1)}</span>`
@@ -2930,7 +3011,8 @@ function renderAttachmentHtml(att, msg) {
         : "";
 
       return `
-        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${isChannel ? "channel-post" : ""} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
+        <div class="msg-row ${isMe ? "outgoing" : "incoming"} ${_isGroupIncoming ? "group-incoming" : ""} ${isChannel ? "channel-post" : ""} ${isMatch ? "highlight" : ""} ${msg.status === "sending" ? "is-sending" : ""} ${msg.status === "failed" ? "is-failed" : ""}" data-msg-id="${msg.id}">
+          ${_groupAvatarHtml}
           <div class="msg-bubble" data-msg-id="${msg.id}">
             ${chAuthorHtml}
             ${forwardHtml}
@@ -3350,6 +3432,20 @@ function renderAttachmentHtml(att, msg) {
 
       // 8. Message Bubble Click -> Open Context Menu (Mobile & Desktop friendly)
       const bubble = e.target.closest(".msg-bubble");
+      const grpAv = e.target.closest(".msg-group-avatar");
+      if (grpAv) {
+        e.stopPropagation();
+        const pp = window.TCPeerProfile;
+        const openFn = pp && (pp.openByMeta || pp.openPeerProfileByMeta || pp.openUser);
+        if (typeof openFn === "function") {
+          openFn({
+            userId: grpAv.dataset.senderUid || "",
+            name: grpAv.dataset.senderName || "User",
+            username: grpAv.dataset.senderUser || ""
+          });
+        }
+        return;
+      }
       if (bubble) {
         e.stopPropagation();
         openMsgContextMenu(bubble.dataset.msgId, e.clientX, e.clientY);

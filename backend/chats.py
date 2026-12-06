@@ -119,8 +119,11 @@ def ensure_member(conn, chat_id: int, user_id: int):
 
 def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
     sender = conn.execute(
-        "SELECT id, name, username, is_bot FROM users WHERE id = ?", (row["sender_id"],)
+        "SELECT * FROM users WHERE id = ?", (row["sender_id"],)
     ).fetchone()
+    _skeys = set(sender.keys()) if sender else set()
+    _s_avatar = (sender["avatar_url"] if "avatar_url" in _skeys else (sender["avatar"] if "avatar" in _skeys else "")) if sender else ""
+    _s_color = (sender["avatar_color"] if "avatar_color" in _skeys else "") if sender else ""
 
     reply_obj = None
     if row["reply_to_id"]:
@@ -161,6 +164,8 @@ def serialize_message(conn, row, viewer_user_id: Optional[int] = None) -> dict:
         "sender": "me" if (viewer_user_id and row["sender_id"] == viewer_user_id) else "them",
         "senderName": sender["name"] if sender else "Unknown",
         "senderUsername": ("@" + sender["username"]) if sender else "",
+        "senderAvatar": _s_avatar or "",
+        "senderAvatarColor": _s_color or "",
         "text": row["text"] or "",
         "time": fmt_time(row["created_at"]),
         "timestamp": row["created_at"] * 1000,
