@@ -156,7 +156,11 @@
     statusResetTimer = setTimeout(() => {
       const chat = getActiveChat();
       if (chat) {
-        els.statusEl.textContent = chat.statusText || "online";
+        const isBotChat = Boolean(chat.isBot || chat.type === "bot");
+    els.statusEl.textContent = isBotChat ? "bot" : (chat.statusText || "online");
+    if (els.callBtn) els.callBtn.style.display = isBotChat ? "none" : "";
+    const _hdrVidBtn = document.getElementById("chat-video-call-btn");
+    if (_hdrVidBtn) _hdrVidBtn.style.display = isBotChat ? "none" : "";
         els.statusEl.style.color = "";
       }
     }, 1800);

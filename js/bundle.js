@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_0ed88797";
+window.__TC_BUILD_VER = "b_c7b770a6";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -2496,7 +2496,11 @@ window.__TC_BUILD_VER = "b_0ed88797";
     statusResetTimer = setTimeout(() => {
       const chat = getActiveChat();
       if (chat) {
-        els.statusEl.textContent = chat.statusText || "online";
+        const isBotChat = Boolean(chat.isBot || chat.type === "bot");
+    els.statusEl.textContent = isBotChat ? "bot" : (chat.statusText || "online");
+    if (els.callBtn) els.callBtn.style.display = isBotChat ? "none" : "";
+    const _hdrVidBtn = document.getElementById("chat-video-call-btn");
+    if (_hdrVidBtn) _hdrVidBtn.style.display = isBotChat ? "none" : "";
         els.statusEl.style.color = "";
       }
     }, 1800);
@@ -8756,7 +8760,7 @@ function renderAttachmentHtml(att, msg) {
       ? `<img src="${esc(state.avatarUrl)}" alt="${esc(state.name)}" class="tc-up-av-img" />`
       : `<div class="tc-up-av-fb" style="background:${esc(state.color)}">${esc((state.name || "U").trim()[0].toUpperCase())}</div>`;
 
-    const statusText = state.isGroupOrChannel
+    const statusText = state.isBot ? "bot" : state.isGroupOrChannel
       ? (state.membersText || (state.chatType === "channel" ? "channel" : "group"))
       : (state.online ? "online" : (state.lastSeen || "last seen recently"));
 
@@ -8770,7 +8774,7 @@ function renderAttachmentHtml(att, msg) {
     if (state.media.length > 0 || state.activeTab === "media") {
       tabs.push({ id: "media", label: "Media", count: state.media.length });
     }
-    if (!state.isGroupOrChannel && (state.posts.length > 0 || state.activeTab === "posts")) {
+    if (!state.isGroupOrChannel && !state.isBot && (state.posts.length > 0 || state.activeTab === "posts")) {
       tabs.push({ id: "posts", label: "Posts", count: state.posts.length });
     }
     if (state.files.length > 0 || state.activeTab === "files") {
@@ -8897,7 +8901,7 @@ function renderAttachmentHtml(att, msg) {
       `;
     }
 
-    const hasInfoRows = Boolean(state.phone || state.username || state.bio);
+    const hasInfoRows = state.isBot ? Boolean(state.username) : Boolean(state.phone || state.username || state.bio);
 
     overlay.innerHTML = `
       <div class="tc-up-container">
@@ -8905,7 +8909,7 @@ function renderAttachmentHtml(att, msg) {
           <button type="button" class="tc-st-float-btn" id="tcUpBackBtn" title="Back">${ICONS.back}</button>
           <button type="button" class="tc-st-float-btn" id="tcUpMoreBtn" title="More">${ICONS.dots}</button>
           <div class="tc-st-more-menu hidden" id="tcUpMoreMenu">
-            ${!state.isGroupOrChannel ? `<button type="button" data-up-more="contact">➕ Add to Contacts</button>` : ""}
+            ${!state.isGroupOrChannel && !state.isBot ? `<button type="button" data-up-more="contact">➕ Add to Contacts</button>` : ""}
             ${state.username ? `<button type="button" data-up-more="copyuser">📋 Copy @${esc(state.username)}</button>` : ""}
             <button type="button" data-up-more="mute">${state.muted ? "🔔 Unmute Notifications" : "🔕 Mute Notifications"}</button>
             ${(_liveC && _liveC.type === "channel" && (_liveC.myRole === "owner" || _liveC.myRole === "admin")) ? `<button type="button" data-up-more="manage-channel">&#9881;&#65039; Manage Channel</button>` : ""}
@@ -8930,6 +8934,7 @@ function renderAttachmentHtml(att, msg) {
             <span class="tc-up-act-ico">${state.muted ? ICONS.bellOff : ICONS.bell}</span>
             <span>${state.muted ? "Unmute" : "Mute"}</span>
           </button>
+          ${!state.isBot ? `
           <button type="button" class="tc-up-act-card" id="tcUpActCall">
             <span class="tc-up-act-ico">${ICONS.call}</span>
             <span>Call</span>
@@ -8938,6 +8943,7 @@ function renderAttachmentHtml(att, msg) {
             <span class="tc-up-act-ico">${ICONS.video}</span>
             <span>Video</span>
           </button>
+          ` : ""}
         </div>
 
         ${
@@ -8945,7 +8951,7 @@ function renderAttachmentHtml(att, msg) {
             ? `
               <div class="tc-up-info-card">
                 ${
-                  state.phone
+                  !state.isBot && state.phone
                     ? `
                       <div class="tc-up-info-row" data-up-copy="${esc(state.phone)}" data-up-lbl="Mobile number">
                         <div class="tc-up-info-left">
@@ -8970,7 +8976,7 @@ function renderAttachmentHtml(att, msg) {
                     : ""
                 }
                 ${
-                  state.bio
+                  !state.isBot && state.bio
                     ? `
                       <div class="tc-up-info-row" data-up-copy="${esc(state.bio)}" data-up-lbl="Bio">
                         <div class="tc-up-info-left">
@@ -9053,8 +9059,8 @@ function renderAttachmentHtml(att, msg) {
 
     overlay.querySelector("#tcUpActMsg").onclick = () => handleOpenMessage(state);
     overlay.querySelector("#tcUpActMute").onclick = () => handleToggleMute(state);
-    overlay.querySelector("#tcUpActCall").onclick = () => handleStartCall(state, "voice");
-    overlay.querySelector("#tcUpActVideo").onclick = () => handleStartCall(state, "video");
+    const _callBtn = overlay.querySelector("#tcUpActCall"); if (_callBtn) _callBtn.onclick = () => handleStartCall(state, "voice");
+    const _vidBtn = overlay.querySelector("#tcUpActVideo"); if (_vidBtn) _vidBtn.onclick = () => handleStartCall(state, "video");
 
     const qrBtn = overlay.querySelector("#tcUpQrInline");
     if (qrBtn) {
@@ -9131,6 +9137,7 @@ function renderAttachmentHtml(att, msg) {
         const info = await apiReq(`/api/chats/${state.chatId}/info`);
         const u = info.user || info.peer || info.chat || info;
         if (u.name) state.name = u.name;
+        if (u.isBot || u.is_bot || u.type === "bot" || info.type === "bot") state.isBot = true;
         if (u.username !== undefined) state.username = String(u.username || "").replace(/^@/, "");
         if (u.phone !== undefined) state.phone = u.phone || "";
         if (u.bio !== undefined || u.about !== undefined || u.description !== undefined) {
@@ -9192,6 +9199,7 @@ function renderAttachmentHtml(att, msg) {
               state.avatarUrl = hit.avatarUrl || hit.avatar_url;
             }
             if (hit.online !== undefined) state.online = Boolean(hit.online);
+            if (hit.isBot || hit.is_bot) state.isBot = true;
             renderPeerProfile();
           }
         } catch (_) {}
@@ -9199,7 +9207,7 @@ function renderAttachmentHtml(att, msg) {
     }
 
     // 4. Other user's public profile posts load karein
-    if (!state.isGroupOrChannel && state.userId) {
+    if (!state.isGroupOrChannel && !state.isBot && state.userId) {
       try {
         const pRes = await apiReq(`/api/users/${state.userId}/posts`);
         if (pRes && Array.isArray(pRes.posts)) {
@@ -9229,6 +9237,7 @@ function renderAttachmentHtml(att, msg) {
       chatId: String(chat.id),
       chatType: chat.type || "personal",
       isGroupOrChannel: isGroup,
+      isBot: Boolean(chat && (chat.isBot || chat.type === "bot")),
       userId: chat.peerUserId || chat.otherUserId || chat.targetUserId || null,
       name: chat.name || "User",
       username: String(chat.username || "").replace(/^@/, ""),
@@ -9276,6 +9285,7 @@ function renderAttachmentHtml(att, msg) {
       chatId: null,
       chatType: "personal",
       isGroupOrChannel: false,
+      isBot: Boolean(username && /bot$/i.test(String(username).replace(/^@/, ""))),
       userId: userId || null,
       name: cleanName || cleanUname || "User",
       username: cleanUname,

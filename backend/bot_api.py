@@ -1,4 +1,5 @@
 import asyncio
+import html
 import json
 import re
 import secrets
@@ -6,10 +7,10 @@ import time
 from typing import Any, List, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from backend.chats import ensure_member, safe_json, serialize_message
+from backend.chats import UPLOAD_DIR, ensure_member, safe_json, serialize_message
 from backend.database import get_conn
 from backend.ws_manager import ws_manager
 
@@ -97,6 +98,7 @@ async def post_message_as_bot(
     inline_keyboard: Optional[list] = None,
     reply_to_id: Optional[int] = None,
     silent: bool = False,
+    attachment: Optional[dict] = None,
 ) -> dict:
     now = int(time.time())
     conn = get_conn()
@@ -106,14 +108,15 @@ async def post_message_as_bot(
             """
             INSERT INTO messages (
                 chat_id, sender_id, text, reply_to_id,
-                inline_keyboard_json, status, silent, created_at
-            ) VALUES (?, ?, ?, ?, ?, 'sent', ?, ?)
+                attachment_json, inline_keyboard_json, status, silent, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'sent', ?, ?)
             """,
             (
                 chat_id,
                 bot_id,
                 text,
                 reply_to_id,
+                json.dumps(attachment) if attachment else None,
                 json.dumps(inline_keyboard) if inline_keyboard else None,
                 1 if silent else 0,
                 now,
@@ -176,7 +179,7 @@ async def dispatch_webhook(url: str, secret: str, update_payload: dict):
     if secret:
         headers["X-TeleClone-Bot-Api-Secret-Token"] = secret
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             await client.post(url, json=update_payload, headers=headers)
     except Exception as err:
         print(f"[Webhook Failed] {url}: {err}")
@@ -203,11 +206,62 @@ async def enqueue_bot_update(bot_row, payload: dict):
 
 
 # ==================== OFFICIAL SERVER-SIDE @BotFather ====================
-async def handle_botfather_message(bf_id: int, chat_id: int, user: dict, text: str):
+async def handle_botfather_message(bf_id: int, chat_id: int, user: dict, text: str, attachment: Optional[dict] = None):
     uid = user["id"]
     trimmed = (text or "").strip()
     lower = trimmed.lower()
     sess = _bf_sessions.get(uid, {})
+
+    if lower == "/setuserpic":
+        _bf_sessions.pop(uid, None)
+        conn = get_conn()
+        try:
+            bots = conn.execute(
+                "SELECT id, name, username FROM users WHERE bot_owner_id = ? AND is_bot = 1 ORDER BY id DESC",
+                (uid,),
+            ).fetchall()
+        finally:
+            conn.close()
+        if not bots:
+            await post_message_as_bot(bf_id, chat_id, "You don't have any bots yet. Send /newbot first.")
+            return
+        kb = [[{"text": f"\U0001f5bc\ufe0f {b['name']} (@{b['username']})", "callback_data": f"bf:setpic:{b['id']}"}] for b in bots]
+        await post_message_as_bot(bf_id, chat_id, "Choose a bot to change its profile photo:", kb)
+        return
+
+    if sess.get("step") == "await_botpic":
+        bot_id = sess["bot_id"]
+        if lower in ("/cancel", "cancel"):
+            _bf_sessions.pop(uid, None)
+            await post_message_as_bot(bf_id, chat_id, "Cancelled.")
+            return
+        new_pic = None
+        if lower == "clear":
+            new_pic = ""
+        elif isinstance(attachment, dict) and attachment.get("src"):
+            att_type = str(attachment.get("type") or "").lower()
+            src_str = str(attachment.get("src") or "")
+            if att_type in ("photo", "image") or re.search(r"\.(jpg|jpeg|png|webp|gif)(\?|$)", src_str, re.I):
+                new_pic = src_str
+        if new_pic is None:
+            await post_message_as_bot(bf_id, chat_id, "Please send a **photo** for your bot's profile picture (or type `clear` to remove, `cancel` to stop).")
+            return
+        conn = get_conn()
+        try:
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            pic_col = "avatar_url" if "avatar_url" in cols else ("avatar" if "avatar" in cols else None)
+            if pic_col:
+                conn.execute(f"UPDATE users SET {pic_col} = ? WHERE id = ? AND bot_owner_id = ?", (new_pic, bot_id, uid))
+                conn.commit()
+        finally:
+            conn.close()
+        _bf_sessions.pop(uid, None)
+        await post_message_as_bot(
+            bf_id,
+            chat_id,
+            "\u2705 Success! Bot profile photo removed." if new_pic == "" else "\u2705 Success! Bot profile photo updated.",
+        )
+        return
 
     if lower == "/cancel":
         _bf_sessions.pop(uid, None)
@@ -480,7 +534,155 @@ async def handle_botfather_callback(bf_id: int, chat_id: int, msg_id: int, user:
 
 
 # ==================== HOOKS CALLED BY chats.py ====================
-async def on_user_message_hook(chat_id: int, msg_id: int, user: dict, text: str):
+def _format_bot_text(text: str, parse_mode: str = "") -> str:
+    txt = str(text or "")
+    pm = str(parse_mode or "").strip().lower()
+    if pm == "html":
+        txt = re.sub(r"<br\s*/?>", "\n", txt, flags=re.I)
+        txt = re.sub(r"</?(?:b|strong)\b[^>]*>", "**", txt, flags=re.I)
+        txt = re.sub(r"</?code\b[^>]*>", "`", txt, flags=re.I)
+        txt = re.sub(r"<[^>]+>", "", txt)
+        txt = html.unescape(txt)
+    return txt
+
+
+def _tg_chat_type(raw_type: str) -> str:
+    t = str(raw_type or "bot").lower()
+    if t in ("bot", "personal", "secret", "saved"):
+        return "private"
+    if t == "channel":
+        return "channel"
+    return "group"
+
+
+def _to_tg_message(msg_payload: dict, chat_id: int, bot_row: dict, raw_chat_type: str = "bot") -> dict:
+    mid = int(msg_payload.get("id") or 0)
+    res = {
+        "message_id": mid,
+        "id": mid,
+        "date": int(time.time()),
+        "from": {
+            "id": int(bot_row["id"]),
+            "is_bot": True,
+            "first_name": bot_row.get("name") or "Bot",
+            "username": str(bot_row.get("username") or "").lstrip("@"),
+        },
+        "chat": {
+            "id": int(chat_id),
+            "type": _tg_chat_type(raw_chat_type),
+        },
+        "text": msg_payload.get("text") or "",
+    }
+    att = msg_payload.get("attachment")
+    if isinstance(att, dict) and att.get("src"):
+        src = str(att["src"])
+        if att.get("type") == "photo":
+            res["photo"] = [{"file_id": src, "file_unique_id": src, "width": 1280, "height": 720}]
+            if msg_payload.get("text"):
+                res["caption"] = msg_payload["text"]
+        elif att.get("type") == "video":
+            res["video"] = {"file_id": src, "file_unique_id": src, "width": 1280, "height": 720, "duration": 1}
+            if msg_payload.get("text"):
+                res["caption"] = msg_payload["text"]
+    return res
+
+
+def _resolve_bot_chat_id(conn, bot_id: int, raw_target: Any, msg_id: Optional[int] = None) -> tuple[int, str]:
+    if msg_id:
+        mrow = conn.execute(
+            "SELECT m.chat_id, c.type FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ? AND m.sender_id = ?",
+            (int(msg_id), bot_id),
+        ).fetchone()
+        if mrow:
+            return int(mrow["chat_id"]), str(mrow["type"] or "bot")
+
+    tid = int(raw_target)
+    direct = conn.execute(
+        """
+        SELECT c.id, c.type FROM chats c
+        JOIN chat_members cm ON cm.chat_id = c.id
+        WHERE c.id = ? AND cm.user_id = ?
+        """,
+        (tid, bot_id),
+    ).fetchone()
+    if direct:
+        return int(direct["id"]), str(direct["type"] or "bot")
+
+    shared = conn.execute(
+        """
+        SELECT c.id, c.type FROM chats c
+        JOIN chat_members m1 ON c.id = m1.chat_id AND m1.user_id = ?
+        JOIN chat_members m2 ON c.id = m2.chat_id AND m2.user_id = ?
+        WHERE c.type = 'bot' LIMIT 1
+        """,
+        (tid, bot_id),
+    ).fetchone()
+    if shared:
+        return int(shared["id"]), str(shared["type"] or "bot")
+
+    raise HTTPException(status_code=400, detail=f"Chat not found for chat_id={tid}")
+
+
+async def _parse_bot_request(request: Request) -> tuple[dict, dict]:
+    params: dict[str, Any] = dict(request.query_params)
+    files: dict[str, Any] = {}
+    ctype = (request.headers.get("content-type") or "").lower()
+
+    if "application/json" in ctype:
+        try:
+            body = await request.json()
+            if isinstance(body, dict):
+                params.update(body)
+        except Exception:
+            pass
+    elif "multipart/form-data" in ctype or "application/x-www-form-urlencoded" in ctype:
+        try:
+            form = await request.form()
+            for k, v in form.multi_items():
+                if hasattr(v, "read") and hasattr(v, "filename"):
+                    files[k] = v
+                else:
+                    params[k] = v
+        except Exception:
+            pass
+    else:
+        raw = await request.body()
+        if raw:
+            try:
+                body = json.loads(raw.decode("utf-8"))
+                if isinstance(body, dict):
+                    params.update(body)
+            except Exception:
+                pass
+
+    for json_field in ("reply_markup", "commands", "reply_parameters"):
+        val = params.get(json_field)
+        if isinstance(val, str) and val.strip():
+            try:
+                params[json_field] = json.loads(val)
+            except Exception:
+                pass
+    return params, files
+
+
+async def _save_bot_upload(up_file, fallback_ext: str) -> str:
+    orig_name = getattr(up_file, "filename", "") or f"bot_media{fallback_ext}"
+    ext = ("." + orig_name.rsplit(".", 1)[-1].lower()) if "." in orig_name else fallback_ext
+    if not re.match(r"^\.[a-z0-9]{1,6}$", ext):
+        ext = fallback_ext
+    fname = f"bot_{int(time.time())}_{secrets.token_hex(6)}{ext}"
+    data = await up_file.read()
+    (UPLOAD_DIR / fname).write_bytes(data)
+    return f"/uploads/{fname}"
+
+
+async def on_user_message_hook(
+    chat_id: int,
+    msg_id: int,
+    user: dict,
+    text: str,
+    attachment: Optional[dict] = None,
+):
     """Checks each message to see if @BotFather or a custom bot is in the chat."""
     conn = get_conn()
     try:
@@ -499,37 +701,69 @@ async def on_user_message_hook(chat_id: int, msg_id: int, user: dict, text: str)
     if not bots:
         return
 
+    raw_chat_type = chat["type"] if chat else "bot"
+    tg_type = _tg_chat_type(raw_chat_type)
+    clean_text = text or ""
+
     for bot in bots:
         if bot["username"].lower() == "botfather":
-            await handle_botfather_message(bot["id"], chat_id, user, text)
+            await handle_botfather_message(bot["id"], chat_id, user, clean_text, attachment)
         else:
-            payload = {
-                "message": {
-                    "message_id": msg_id,
-                    "from": {
-                        "id": user["id"],
-                        "name": user["name"],
-                        "username": user["username"].lstrip("@"),
-                    },
-                    "chat": {
-                        "id": chat_id,
-                        "type": chat["type"] if chat else "bot",
-                        "title": chat["title"] if chat else "",
-                    },
-                    "date": int(time.time()),
-                    "text": text,
-                }
+            msg_obj: dict[str, Any] = {
+                "message_id": int(msg_id),
+                "from": {
+                    "id": int(user["id"]),
+                    "is_bot": False,
+                    "first_name": user.get("name") or "User",
+                    "name": user.get("name") or "User",
+                    "username": str(user.get("username") or "").lstrip("@"),
+                },
+                "chat": {
+                    "id": int(chat_id),
+                    "type": tg_type,
+                    "title": (chat["title"] if chat else "") or "",
+                    "first_name": user.get("name") or "User",
+                },
+                "date": int(time.time()),
             }
-            await enqueue_bot_update(bot, payload)
+
+            att_type = str((attachment or {}).get("type") or "").lower()
+            att_src = str((attachment or {}).get("src") or "")
+            if att_src and (att_type in ("photo", "image") or re.search(r"\.(jpg|jpeg|png|webp|gif)(\?|$)", att_src, re.I)):
+                msg_obj["photo"] = [
+                    {"file_id": att_src, "file_unique_id": att_src, "width": 1280, "height": 720}
+                ]
+                if clean_text:
+                    msg_obj["caption"] = clean_text
+            elif att_src and (att_type == "video" or re.search(r"\.(mp4|mov|webm|mkv|m4v)(\?|$)", att_src, re.I)):
+                msg_obj["video"] = {
+                    "file_id": att_src,
+                    "file_unique_id": att_src,
+                    "width": 1280,
+                    "height": 720,
+                    "duration": 1,
+                }
+                if clean_text:
+                    msg_obj["caption"] = clean_text
+            else:
+                msg_obj["text"] = clean_text
+                cmd_m = re.match(r"^/[a-zA-Z0-9_@]+", clean_text)
+                if cmd_m:
+                    msg_obj["entities"] = [
+                        {"type": "bot_command", "offset": 0, "length": len(cmd_m.group(0))}
+                    ]
+
+            await enqueue_bot_update(bot, {"message": msg_obj})
 
 
 async def on_callback_query_hook(chat_id: int, msg_id: int, user: dict, callback_data: str) -> str:
     conn = get_conn()
     try:
-        msg = conn.execute("SELECT sender_id FROM messages WHERE id = ? AND chat_id = ?", (msg_id, chat_id)).fetchone()
+        msg = conn.execute("SELECT sender_id, text FROM messages WHERE id = ? AND chat_id = ?", (msg_id, chat_id)).fetchone()
         if not msg:
             return ""
         bot = conn.execute("SELECT * FROM users WHERE id = ? AND is_bot = 1", (msg["sender_id"],)).fetchone()
+        chat = conn.execute("SELECT type FROM chats WHERE id = ?", (chat_id,)).fetchone()
     finally:
         conn.close()
 
@@ -543,90 +777,226 @@ async def on_callback_query_hook(chat_id: int, msg_id: int, user: dict, callback
         "callback_query": {
             "id": secrets.token_hex(8),
             "from": {
-                "id": user["id"],
-                "name": user["name"],
-                "username": user["username"].lstrip("@"),
+                "id": int(user["id"]),
+                "is_bot": False,
+                "first_name": user.get("name") or "User",
+                "name": user.get("name") or "User",
+                "username": str(user.get("username") or "").lstrip("@"),
             },
-            "message": {"message_id": msg_id, "chat": {"id": chat_id}},
+            "chat_instance": str(chat_id),
+            "message": {
+                "message_id": int(msg_id),
+                "date": int(time.time()),
+                "from": {
+                    "id": int(bot["id"]),
+                    "is_bot": True,
+                    "first_name": bot["name"] or "Bot",
+                    "username": str(bot["username"] or "").lstrip("@"),
+                },
+                "chat": {
+                    "id": int(chat_id),
+                    "type": _tg_chat_type(chat["type"] if chat else "bot"),
+                },
+                "text": msg["text"] or "",
+            },
             "data": callback_data,
         }
     }
     await enqueue_bot_update(bot, payload)
-    return "Sent to bot..."
+    return ""
 
 
-# ==================== EXTERNAL TELEGRAM-COMPATIBLE HTTP BOT API ====================
-@router.get("/bot{token}/getMe")
+# ==================== EXTERNAL TELEGRAM & PTB-COMPATIBLE HTTP BOT API ====================
+@router.api_route("/bot{token}/getMe", methods=["GET", "POST"])
 def bot_get_me(token: str):
     bot = get_bot_by_token(token)
     return {
         "ok": True,
         "result": {
-            "id": bot["id"],
+            "id": int(bot["id"]),
             "is_bot": True,
-            "name": bot["name"],
-            "username": bot["username"],
+            "first_name": bot["name"] or "Bot",
+            "name": bot["name"] or "Bot",
+            "username": str(bot["username"] or "").lstrip("@"),
+            "can_join_groups": True,
+            "can_read_all_group_messages": True,
+            "supports_inline_queries": False,
             "webhook_url": bot["webhook_url"] or "",
         },
     }
 
 
-@router.post("/bot{token}/sendMessage")
-async def bot_send_message(token: str, body: BotSendMessageReq):
+@router.api_route("/bot{token}/sendMessage", methods=["GET", "POST"])
+async def bot_send_message(token: str, request: Request):
     bot = get_bot_by_token(token)
+    params, _ = await _parse_bot_request(request)
+    if "chat_id" not in params or "text" not in params:
+        raise HTTPException(status_code=400, detail="chat_id and text are required")
+
     conn = get_conn()
     try:
-        ensure_member(conn, body.chat_id, bot["id"])
+        real_chat_id, raw_type = _resolve_bot_chat_id(conn, bot["id"], params["chat_id"])
     finally:
         conn.close()
 
-    kb = extract_inline_keyboard(body.reply_markup)
+    reply_to = params.get("reply_to_message_id")
+    if not reply_to and isinstance(params.get("reply_parameters"), dict):
+        reply_to = params["reply_parameters"].get("message_id")
+    reply_to_id = int(reply_to) if reply_to else None
+
+    text = _format_bot_text(params.get("text", ""), params.get("parse_mode", ""))
+    kb = extract_inline_keyboard(params.get("reply_markup"))
+    silent = str(params.get("disable_notification", "")).lower() in ("true", "1", "yes")
+
     msg = await post_message_as_bot(
         bot_id=bot["id"],
-        chat_id=body.chat_id,
-        text=body.text,
+        chat_id=real_chat_id,
+        text=text,
         inline_keyboard=kb,
-        reply_to_id=body.reply_to_message_id,
-        silent=body.disable_notification,
+        reply_to_id=reply_to_id,
+        silent=silent,
     )
-    return {"ok": True, "result": msg}
+    return {"ok": True, "result": _to_tg_message(msg, real_chat_id, bot, raw_type)}
 
 
-@router.post("/bot{token}/editMessageText")
-async def bot_edit_message(token: str, body: BotEditMessageReq):
+@router.api_route("/bot{token}/sendPhoto", methods=["GET", "POST"])
+async def bot_send_photo(token: str, request: Request):
     bot = get_bot_by_token(token)
-    kb = extract_inline_keyboard(body.reply_markup) if body.reply_markup is not None else "__KEEP__"
-    msg = await edit_message_as_bot(bot["id"], body.chat_id, body.message_id, body.text, kb)
-    return {"ok": True, "result": msg}
+    params, files = await _parse_bot_request(request)
+    if "chat_id" not in params:
+        raise HTTPException(status_code=400, detail="chat_id is required")
 
-
-@router.post("/bot{token}/deleteMessage")
-async def bot_delete_message(token: str, body: BotDeleteMessageReq):
-    bot = get_bot_by_token(token)
     conn = get_conn()
     try:
-        ensure_member(conn, body.chat_id, bot["id"])
-        conn.execute("DELETE FROM messages WHERE id = ? AND chat_id = ?", (body.message_id, body.chat_id))
+        real_chat_id, raw_type = _resolve_bot_chat_id(conn, bot["id"], params["chat_id"])
+    finally:
+        conn.close()
+
+    if "photo" in files:
+        photo_src = await _save_bot_upload(files["photo"], ".jpg")
+    else:
+        photo_src = str(params.get("photo") or "").strip()
+    if not photo_src:
+        raise HTTPException(status_code=400, detail="photo is required")
+
+    caption = _format_bot_text(params.get("caption", ""), params.get("parse_mode", ""))
+    kb = extract_inline_keyboard(params.get("reply_markup"))
+    reply_to = params.get("reply_to_message_id")
+    if not reply_to and isinstance(params.get("reply_parameters"), dict):
+        reply_to = params["reply_parameters"].get("message_id")
+
+    att = {"type": "photo", "src": photo_src, "name": photo_src.rsplit("/", 1)[-1] or "photo.jpg"}
+    msg = await post_message_as_bot(
+        bot_id=bot["id"],
+        chat_id=real_chat_id,
+        text=caption,
+        inline_keyboard=kb,
+        reply_to_id=int(reply_to) if reply_to else None,
+        attachment=att,
+    )
+    return {"ok": True, "result": _to_tg_message(msg, real_chat_id, bot, raw_type)}
+
+
+@router.api_route("/bot{token}/sendVideo", methods=["GET", "POST"])
+async def bot_send_video(token: str, request: Request):
+    bot = get_bot_by_token(token)
+    params, files = await _parse_bot_request(request)
+    if "chat_id" not in params:
+        raise HTTPException(status_code=400, detail="chat_id is required")
+
+    conn = get_conn()
+    try:
+        real_chat_id, raw_type = _resolve_bot_chat_id(conn, bot["id"], params["chat_id"])
+    finally:
+        conn.close()
+
+    if "video" in files:
+        video_src = await _save_bot_upload(files["video"], ".mp4")
+    else:
+        video_src = str(params.get("video") or "").strip()
+    if not video_src:
+        raise HTTPException(status_code=400, detail="video is required")
+
+    caption = _format_bot_text(params.get("caption", ""), params.get("parse_mode", ""))
+    kb = extract_inline_keyboard(params.get("reply_markup"))
+    reply_to = params.get("reply_to_message_id")
+    if not reply_to and isinstance(params.get("reply_parameters"), dict):
+        reply_to = params["reply_parameters"].get("message_id")
+
+    att = {"type": "video", "src": video_src, "name": video_src.rsplit("/", 1)[-1] or "video.mp4"}
+    msg = await post_message_as_bot(
+        bot_id=bot["id"],
+        chat_id=real_chat_id,
+        text=caption,
+        inline_keyboard=kb,
+        reply_to_id=int(reply_to) if reply_to else None,
+        attachment=att,
+    )
+    return {"ok": True, "result": _to_tg_message(msg, real_chat_id, bot, raw_type)}
+
+
+@router.api_route("/bot{token}/editMessageText", methods=["GET", "POST"])
+async def bot_edit_message(token: str, request: Request):
+    bot = get_bot_by_token(token)
+    params, _ = await _parse_bot_request(request)
+    if "chat_id" not in params or "message_id" not in params or "text" not in params:
+        raise HTTPException(status_code=400, detail="chat_id, message_id, and text are required")
+
+    msg_id = int(params["message_id"])
+    conn = get_conn()
+    try:
+        real_chat_id, raw_type = _resolve_bot_chat_id(conn, bot["id"], params["chat_id"], msg_id=msg_id)
+    finally:
+        conn.close()
+
+    text = _format_bot_text(params.get("text", ""), params.get("parse_mode", ""))
+    kb = extract_inline_keyboard(params.get("reply_markup")) if params.get("reply_markup") is not None else "__KEEP__"
+    msg = await edit_message_as_bot(bot["id"], real_chat_id, msg_id, text, kb)
+    return {"ok": True, "result": _to_tg_message(msg, real_chat_id, bot, raw_type)}
+
+
+@router.api_route("/bot{token}/answerCallbackQuery", methods=["GET", "POST"])
+async def bot_answer_callback(token: str, request: Request):
+    get_bot_by_token(token)
+    return {"ok": True, "result": True}
+
+
+@router.api_route("/bot{token}/deleteMessage", methods=["GET", "POST"])
+async def bot_delete_message(token: str, request: Request):
+    bot = get_bot_by_token(token)
+    params, _ = await _parse_bot_request(request)
+    if "chat_id" not in params or "message_id" not in params:
+        raise HTTPException(status_code=400, detail="chat_id and message_id are required")
+
+    msg_id = int(params["message_id"])
+    conn = get_conn()
+    try:
+        real_chat_id, _ = _resolve_bot_chat_id(conn, bot["id"], params["chat_id"], msg_id=msg_id)
+        conn.execute("DELETE FROM messages WHERE id = ? AND chat_id = ?", (msg_id, real_chat_id))
         conn.commit()
     finally:
         conn.close()
 
     await ws_manager.broadcast_to_chat(
-        body.chat_id, {"type": "message_deleted", "chatId": body.chat_id, "msgId": body.message_id}
+        real_chat_id, {"type": "message_deleted", "chatId": real_chat_id, "msgId": msg_id}
     )
     return {"ok": True, "result": True}
 
 
-@router.post("/bot{token}/setMyCommands")
-def bot_set_commands(token: str, body: BotSetCommandsReq):
+@router.api_route("/bot{token}/setMyCommands", methods=["GET", "POST"])
+async def bot_set_commands(token: str, request: Request):
     bot = get_bot_by_token(token)
-    cleaned = [
-        {
-            "command": c.command if c.command.startswith("/") else "/" + c.command,
-            "description": c.description[:120],
-        }
-        for c in body.commands[:30]
-    ]
+    params, _ = await _parse_bot_request(request)
+    raw_cmds = params.get("commands") or []
+    cleaned = []
+    if isinstance(raw_cmds, list):
+        for c in raw_cmds[:30]:
+            if isinstance(c, dict) and c.get("command"):
+                cmd_str = str(c["command"]).strip()
+                cleaned.append({
+                    "command": cmd_str if cmd_str.startswith("/") else "/" + cmd_str,
+                    "description": str(c.get("description") or "")[:120],
+                })
     conn = get_conn()
     try:
         conn.execute("UPDATE users SET bot_commands_json = ? WHERE id = ?", (json.dumps(cleaned), bot["id"]))
@@ -636,23 +1006,26 @@ def bot_set_commands(token: str, body: BotSetCommandsReq):
     return {"ok": True, "result": True}
 
 
-@router.post("/bot{token}/setWebhook")
-def bot_set_webhook(token: str, body: BotSetWebhookReq):
+@router.api_route("/bot{token}/setWebhook", methods=["GET", "POST"])
+async def bot_set_webhook(token: str, request: Request):
     bot = get_bot_by_token(token)
+    params, _ = await _parse_bot_request(request)
+    url = str(params.get("url") or "").strip()
+    secret = str(params.get("secret_token") or "").strip()
     conn = get_conn()
     try:
         conn.execute(
             "UPDATE users SET webhook_url = ?, webhook_secret = ? WHERE id = ?",
-            (body.url.strip(), (body.secret_token or "").strip(), bot["id"]),
+            (url, secret, bot["id"]),
         )
         conn.commit()
     finally:
         conn.close()
-    return {"ok": True, "description": "Webhook was set"}
+    return {"ok": True, "result": True, "description": "Webhook was set"}
 
 
-@router.post("/bot{token}/deleteWebhook")
-def bot_delete_webhook(token: str):
+@router.api_route("/bot{token}/deleteWebhook", methods=["GET", "POST"])
+async def bot_delete_webhook(token: str, request: Request):
     bot = get_bot_by_token(token)
     conn = get_conn()
     try:
@@ -660,18 +1033,17 @@ def bot_delete_webhook(token: str):
         conn.commit()
     finally:
         conn.close()
-    return {"ok": True, "description": "Webhook was deleted"}
+    return {"ok": True, "result": True, "description": "Webhook was deleted"}
 
 
 @router.api_route("/bot{token}/getUpdates", methods=["GET", "POST"])
-async def bot_get_updates(
-    token: str,
-    offset: int = Query(default=0),
-    limit: int = Query(default=50, ge=1, le=100),
-    timeout: int = Query(default=0, ge=0, le=25),
-):
+async def bot_get_updates(token: str, request: Request):
     """Telegram-style Long Polling endpoint for bots without webhooks."""
     bot = get_bot_by_token(token)
+    params, _ = await _parse_bot_request(request)
+    offset = int(params.get("offset") or 0)
+    limit = max(1, min(100, int(params.get("limit") or 50)))
+    timeout = max(0, min(25, int(params.get("timeout") or 0)))
     deadline = time.time() + timeout
 
     while True:
@@ -698,7 +1070,13 @@ async def bot_get_updates(
             conn.close()
 
         if rows or time.time() >= deadline:
-            results = [{"update_id": r["update_id"], **safe_json(r["payload_json"], {})} for r in rows]
-            return {"ok": True, "result": results}
+            updates = []
+            for r in rows:
+                try:
+                    data = json.loads(r["payload_json"])
+                except Exception:
+                    data = {}
+                updates.append({"update_id": r["update_id"], **data})
+            return {"ok": True, "result": updates}
 
-        await asyncio.sleep(0.4)
+        await asyncio.sleep(0.6)
