@@ -971,8 +971,10 @@ async def block_user(target_user_id: int, user: dict = Depends(get_current_user)
         conn.close()
 
     for cid in shared_ids:
-        await ws_manager.broadcast_to_chat(
-            cid, {"type": "block_updated", "chatId": cid, "blockerId": user["id"], "blockedId": target_user_id, "blocked": True}
+        asyncio.create_task(
+            ws_manager.broadcast_to_chat(
+                cid, {"type": "block_updated", "chatId": cid, "blockerId": user["id"], "blockedId": target_user_id, "blocked": True}
+            )
         )
     return {"ok": True, "blocked": True, "targetUserId": target_user_id}
 
@@ -998,8 +1000,10 @@ async def unblock_user(target_user_id: int, user: dict = Depends(get_current_use
         conn.close()
 
     for cid in shared_ids:
-        await ws_manager.broadcast_to_chat(
-            cid, {"type": "block_updated", "chatId": cid, "blockerId": user["id"], "blockedId": target_user_id, "blocked": False}
+        asyncio.create_task(
+            ws_manager.broadcast_to_chat(
+                cid, {"type": "block_updated", "chatId": cid, "blockerId": user["id"], "blockedId": target_user_id, "blocked": False}
+            )
         )
     return {"ok": True, "blocked": False, "targetUserId": target_user_id}
 
@@ -1039,17 +1043,18 @@ async def get_messages(
                     marked_read = cur.rowcount > 0
                 conn.commit()
 
+        _ensure_user_deleted_table(conn)
         cleared_before = int(mem["cleared_before_id"] or 0) if "cleared_before_id" in mem.keys() else 0
         now_ts = int(time.time())
         if beforeId is not None:
             rows = conn.execute(
-                "SELECT * FROM messages WHERE chat_id = ? AND id > ? AND id < ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT ?",
-                (chat_id, cleared_before, int(beforeId), now_ts, limit + 1),
+                "SELECT * FROM messages WHERE chat_id = ? AND id > ? AND id < ? AND (expires_at IS NULL OR expires_at > ?) AND id NOT IN (SELECT msg_id FROM deleted_messages_for_user WHERE user_id = ?) ORDER BY id DESC LIMIT ?",
+                (chat_id, cleared_before, int(beforeId), now_ts, user["id"], limit + 1),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM messages WHERE chat_id = ? AND id > ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY id DESC LIMIT ?",
-                (chat_id, cleared_before, now_ts, limit + 1),
+                "SELECT * FROM messages WHERE chat_id = ? AND id > ? AND (expires_at IS NULL OR expires_at > ?) AND id NOT IN (SELECT msg_id FROM deleted_messages_for_user WHERE user_id = ?) ORDER BY id DESC LIMIT ?",
+                (chat_id, cleared_before, now_ts, user["id"], limit + 1),
             ).fetchall()
 
         has_more = len(rows) > limit
@@ -1211,28 +1216,76 @@ async def edit_message(chat_id: int, msg_id: int, body: EditMessageRequest, user
     return {"ok": True, "message": msg}
 
 
+_USER_DEL_TABLE_READY = False
+
+
+def _ensure_user_deleted_table(conn):
+    global _USER_DEL_TABLE_READY
+    if _USER_DEL_TABLE_READY:
+        return
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS deleted_messages_for_user (
+            user_id INTEGER NOT NULL,
+            msg_id INTEGER NOT NULL,
+            PRIMARY KEY (user_id, msg_id)
+        )
+        """
+    )
+    conn.commit()
+    _USER_DEL_TABLE_READY = True
+
+
 @router.delete("/chats/{chat_id}/messages/{msg_id}")
-async def delete_message(chat_id: int, msg_id: int, user: dict = Depends(get_current_user)):
+async def delete_message(
+    chat_id: int,
+    msg_id: int,
+    forBoth: bool = Query(default=True),
+    user: dict = Depends(get_current_user),
+):
     conn = get_conn()
+    deleted_for_all = False
     try:
+        _ensure_user_deleted_table(conn)
         mem = ensure_member(conn, chat_id, user["id"])
         row = conn.execute("SELECT * FROM messages WHERE id = ? AND chat_id = ?", (msg_id, chat_id)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Message not found")
-        if row["sender_id"] != user["id"] and mem["role"] not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="You do not have permission to delete this message")
 
-        conn.execute("DELETE FROM messages WHERE id = ?", (msg_id,))
-        conn.execute(
-            "UPDATE chats SET pinned_message_id = NULL WHERE id = ? AND pinned_message_id = ?",
-            (chat_id, msg_id),
+        ch = conn.execute("SELECT type FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        chat_type = ch["type"] if ch else "personal"
+        can_delete_all = (
+            row["sender_id"] == user["id"]
+            or mem["role"] in ("owner", "admin")
+            or chat_type in ("personal", "secret", "saved")
         )
+
+        if forBoth and can_delete_all:
+            deleted_for_all = True
+            conn.execute("DELETE FROM messages WHERE id = ?", (msg_id,))
+            conn.execute("DELETE FROM deleted_messages_for_user WHERE msg_id = ?", (msg_id,))
+            conn.execute(
+                "UPDATE chats SET pinned_message_id = NULL WHERE id = ? AND pinned_message_id = ?",
+                (chat_id, msg_id),
+            )
+        else:
+            conn.execute(
+                "INSERT OR IGNORE INTO deleted_messages_for_user (user_id, msg_id) VALUES (?, ?)",
+                (user["id"], msg_id),
+            )
         conn.commit()
     finally:
         conn.close()
 
-    await ws_manager.broadcast_to_chat(chat_id, {"type": "message_deleted", "chatId": chat_id, "msgId": msg_id})
-    return {"ok": True}
+    if deleted_for_all:
+        asyncio.create_task(
+            ws_manager.broadcast_to_chat(chat_id, {"type": "message_deleted", "chatId": chat_id, "msgId": msg_id})
+        )
+    else:
+        asyncio.create_task(
+            ws_manager.send_to_user(user["id"], {"type": "message_deleted", "chatId": chat_id, "msgId": msg_id})
+        )
+    return {"ok": True, "forBoth": deleted_for_all}
 
 
 @router.post("/chats/{chat_id}/messages/{msg_id}/react")

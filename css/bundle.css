@@ -13539,3 +13539,14 @@ html body .app-container #tc-block-banner {
 .tc-vid-dl-size:empty {
  display: none !important;
 }
+#msg-context-menu {
+ overflow-y: auto !important;
+ -webkit-overflow-scrolling: touch;
+ user-select: none !important;
+ -webkit-user-select: none !important;
+ -webkit-touch-callout: none !important;
+ z-index: 9999 !important;
+}
+.msg-bubble {
+ -webkit-touch-callout: none;
+}

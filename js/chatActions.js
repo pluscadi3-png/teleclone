@@ -11,14 +11,24 @@
     const headers = { ...(options.headers || {}) };
     if (token) headers["Authorization"] = "Bearer " + token;
     if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-    const res = await fetch(path, {
-      method: options.method || "GET",
-      headers,
-      body: options.body ? JSON.stringify(options.body) : undefined
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || "Action failed");
-    return data;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tId = ctrl ? setTimeout(() => ctrl.abort(), options.timeoutMs || 10000) : null;
+    try {
+      const res = await fetch(path, {
+        method: options.method || "GET",
+        headers,
+        body: options.body ? JSON.stringify(options.body) : undefined,
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Action failed");
+      return data;
+    } catch (err) {
+      if (err && err.name === "AbortError") throw new Error("Connection slow, please try again");
+      throw err;
+    } finally {
+      if (tId) clearTimeout(tId);
+    }
   }
 
   function getChat(chatId) {
@@ -35,7 +45,7 @@
     return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
-  function showConfirmModal({ title, body, checkLabel, confirmText, onConfirm }) {
+  function showConfirmModal({ title, body, checkLabel, defaultChecked, confirmText, instantClose, onConfirm }) {
     const old = document.getElementById("tc-ca-modal-overlay");
     if (old) old.remove();
 
@@ -48,7 +58,7 @@
         <div class="tc-ca-body">${esc(body)}</div>
         ${checkLabel ? `
           <label class="tc-ca-check">
-            <input type="checkbox" id="tc-ca-for-both" />
+            <input type="checkbox" id="tc-ca-for-both" ${defaultChecked ? "checked" : ""} />
             <span>${esc(checkLabel)}</span>
           </label>
         ` : ""}
@@ -66,17 +76,23 @@
       const cb = ov.querySelector("#tc-ca-for-both");
       const forBoth = Boolean(cb && cb.checked);
       const okBtn = ov.querySelector("#tc-ca-ok");
+      if (instantClose) {
+        close();
+        try { await onConfirm(forBoth); } catch (err) { toast((err && err.message) || "Action failed"); }
+        return;
+      }
       okBtn.disabled = true;
       try {
         await onConfirm(forBoth);
         close();
       } catch (err) {
         okBtn.disabled = false;
-        toast(err.message || "Action failed");
+        toast((err && err.message) || "Action failed");
       }
     };
     document.body.appendChild(ov);
   }
+  window.TCConfirmModal = showConfirmModal;
 
   function closeActiveChatUI() {
     const state = Store.getState();
@@ -142,27 +158,49 @@
     });
   }
 
+  const _blockBusyPeers = new Set();
+
+  function applyBlockStateUI(chat, blocked) {
+    chat.blockedByMe = Boolean(blocked);
+    if (chat.blockedByMe) {
+      chat.online = false;
+      chat.statusText = "blocked";
+    } else {
+      chat.statusText = "last seen recently";
+    }
+    if (String(Store.getState().activeChatId) === String(chat.id)) {
+      const stEl = document.getElementById("preview-chat-status");
+      if (stEl) stEl.textContent = chat.statusText;
+    }
+    syncBlockBanner();
+  }
+
   async function toggleBlock(chatId, skipConfirm = false) {
     const chat = getChat(chatId);
     if (!isPersonalBlockable(chat)) return false;
+    const peerKey = String(chat.peerUserId);
+    if (_blockBusyPeers.has(peerKey)) return Boolean(chat.blockedByMe);
 
-    const doToggle = async () => {
-      const method = chat.blockedByMe ? "DELETE" : "POST";
-      await apiReq(`/api/users/${chat.peerUserId}/block`, { method });
-      chat.blockedByMe = !chat.blockedByMe;
-      if (chat.blockedByMe) {
-        chat.online = false;
-        chat.statusText = "blocked";
-      } else {
-        chat.statusText = "last seen recently";
-      }
-      if (String(Store.getState().activeChatId) === String(chat.id)) {
-        const stEl = document.getElementById("preview-chat-status");
-        if (stEl) stEl.textContent = chat.statusText;
-      }
-      syncBlockBanner();
-      toast(chat.blockedByMe ? `${chat.name} blocked` : `${chat.name} unblocked`);
-      return chat.blockedByMe;
+    const doToggle = () => {
+      const prevBlocked = Boolean(chat.blockedByMe);
+      const nextBlocked = !prevBlocked;
+      const method = nextBlocked ? "POST" : "DELETE";
+
+      // 0ms instant optimistic UI update -> zero hang
+      _blockBusyPeers.add(peerKey);
+      applyBlockStateUI(chat, nextBlocked);
+      toast(nextBlocked ? `${chat.name} blocked` : `${chat.name} unblocked`);
+
+      apiReq(`/api/users/${chat.peerUserId}/block`, { method, timeoutMs: 9000 })
+        .catch((err) => {
+          applyBlockStateUI(chat, prevBlocked);
+          toast((err && err.message) || "Block action failed");
+        })
+        .finally(() => {
+          _blockBusyPeers.delete(peerKey);
+        });
+
+      return nextBlocked;
     };
 
     if (!chat.blockedByMe && !skipConfirm) {
@@ -171,7 +209,8 @@
           title: "Block User",
           body: `Block ${chat.name}? They will not be able to send you messages.`,
           confirmText: "Block User",
-          onConfirm: async () => resolve(await doToggle())
+          instantClose: true,
+          onConfirm: () => resolve(doToggle())
         });
       });
     }

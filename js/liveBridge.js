@@ -742,9 +742,23 @@
       }).catch((e) => window.App && window.App.showToast(e.message));
     };
 
-    Store.deleteMessage = function (chatId, msgId) {
+    Store.deleteMessage = function (chatId, msgId, forBoth = true) {
       const cid = resolveChatId(chatId);
-      api(`/api/chats/${cid}/messages/${msgId}`, { method: "DELETE" }).catch(
+      const chat = Store.getChatById(String(chatId)) || Store.getChatById(String(cid));
+      if (chat && Array.isArray(chat.messages)) {
+        chat.messages = chat.messages.filter((m) => String(m.id) !== String(msgId));
+        if (chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msgId)) {
+          chat.pinnedMessageId = null;
+        }
+        const last = chat.messages[chat.messages.length - 1];
+        if (last) {
+          chat.lastMessage = last.text || (last.attachment ? "Media" : "");
+        } else {
+          chat.lastMessage = "No messages yet";
+        }
+      }
+      const q = forBoth === false ? "?forBoth=false" : "?forBoth=true";
+      api(`/api/chats/${cid}/messages/${msgId}${q}`, { method: "DELETE" }).catch(
         (e) => window.App && window.App.showToast(e.message)
       );
     };

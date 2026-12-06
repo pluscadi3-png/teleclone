@@ -800,15 +800,44 @@ function renderAttachmentHtml(att, msg) {
     const msg = (chat.messages || []).find((m) => m.id === msgId);
     if (!msg) return;
 
+    try {
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.rangeCount) sel.removeAllRanges();
+    } catch (_) {}
+
     contextMsgId = msgId;
-    // Sirf apne text messages edit ho sakte hain
     els.msgCtxEdit.classList.toggle("hidden", msg.sender !== "me" || !msg.text);
 
-    els.msgContextMenu.classList.remove("hidden");
-    const w = els.msgContextMenu.offsetWidth || 225;
-    const h = els.msgContextMenu.offsetHeight || 290;
-    els.msgContextMenu.style.left = `${Math.max(10, Math.min(x, window.innerWidth - w - 10))}px`;
-    els.msgContextMenu.style.top = `${Math.max(10, Math.min(y, window.innerHeight - h - 10))}px`;
+    const menu = els.msgContextMenu;
+    menu.classList.remove("hidden");
+    menu.style.visibility = "hidden";
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+
+    const rect = menu.getBoundingClientRect();
+    const w = rect.width || menu.offsetWidth || 225;
+    const h = rect.height || menu.offsetHeight || 300;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 640;
+    const isMobile = vw <= 768;
+
+    const safeBottom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tc-safe-bottom")) || 0;
+    const comp = document.getElementById("chat-composer") || document.getElementById("tc-block-banner");
+    const compH = comp && !comp.classList.contains("hidden") ? comp.getBoundingClientRect().height : 0;
+    const bottomReserve = isMobile ? Math.max(96, safeBottom + 68, compH + 18) : 20;
+    const topReserve = isMobile ? 74 : 16;
+
+    const left = Math.max(12, Math.min(x, vw - w - 12));
+    let top = y;
+    if (top + h > vh - bottomReserve) {
+      top = y - h - 14;
+    }
+    top = Math.max(topReserve, Math.min(top, vh - h - bottomReserve));
+
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.maxHeight = `${Math.max(180, Math.round(vh - topReserve - bottomReserve))}px`;
+    menu.style.visibility = "visible";
   }
 
   // ==================== EVENT BINDINGS ====================
@@ -1063,10 +1092,28 @@ function renderAttachmentHtml(att, msg) {
           window.TCChatEnhancements.enterSelectMode(msg.id);
         }
       } else if (act === "delete") {
-        Store.deleteMessage(chat.id, msg.id);
-        if (window.App) window.App.renderAll();
-        renderActiveChat(true);
-        toast("Message deleted");
+        const isPersonal = chat.type === "personal" || chat.type === "secret";
+        const isAdmin = chat.myRole === "owner" || chat.myRole === "admin";
+        const canForAll = isPersonal || msg.sender === "me" || isAdmin;
+        const runDelete = (forBoth) => {
+          Store.deleteMessage(chat.id, msg.id, Boolean(forBoth));
+          if (window.App) window.App.renderAll();
+          renderActiveChat(true);
+          toast(forBoth && canForAll ? "Deleted for everyone" : "Deleted for you");
+        };
+        if (chat.type === "saved" || typeof window.TCConfirmModal !== "function") {
+          runDelete(canForAll);
+        } else {
+          window.TCConfirmModal({
+            title: "Delete Message",
+            body: msg.sender === "me" ? "Delete this message?" : `Delete message from ${msg.senderName || chat.name}?`,
+            checkLabel: canForAll ? (isPersonal ? `Also delete for ${chat.name}` : "Delete for everyone") : "",
+            defaultChecked: canForAll,
+            confirmText: "Delete",
+            instantClose: true,
+            onConfirm: (forBoth) => runDelete(forBoth)
+          });
+        }
       }
     });
 
