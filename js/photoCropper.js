@@ -521,5 +521,428 @@
     true
   );
 
-  window.TCPhotoCropper = { open, isCroppableImage };
+
+  // ==================== TELEGRAM-STYLE CIRCULAR AVATAR CROPPER + REALISTIC COVER STUDIO (v108) ====================
+  const AVATAR_COVERS = [
+    { id: "none", label: "Original", swatch: "linear-gradient(135deg,#2a3441,#1b2430)" },
+    { id: "studio", label: "Studio", swatch: "radial-gradient(circle at 35% 25%,rgba(255,255,255,.35),#141c27 78%)" },
+    { id: "darkfade", label: "Dark Fade", swatch: "linear-gradient(180deg,rgba(255,255,255,.12),#070b12 88%)" },
+    { id: "golden", label: "Golden", swatch: "radial-gradient(circle at 80% 18%,rgba(255,196,105,.85),#3a1d0c 82%)" },
+    { id: "softlight", label: "Soft Light", swatch: "radial-gradient(circle at 22% 16%,rgba(255,255,255,.78),#253244 82%)" },
+    { id: "cool", label: "Cool Rim", swatch: "radial-gradient(circle at 18% 20%,rgba(90,190,255,.78),#0c182c 82%)" },
+    { id: "glass", label: "Glass Ring", swatch: "radial-gradient(circle,transparent 55%,rgba(255,255,255,.55) 68%,#131c28 80%)" },
+    { id: "noir", label: "Noir", swatch: "radial-gradient(circle at 50% 30%,#6b7280,#09090b 82%)" }
+  ];
+
+  function renderAvatarToContext(ctx, size, img, st) {
+    const rot = ((st.rotation % 360) + 360) % 360;
+    const natW = img.naturalWidth || img.width || 1;
+    const natH = img.naturalHeight || img.height || 1;
+    const effW = (rot === 90 || rot === 270) ? natH : natW;
+    const effH = (rot === 90 || rot === 270) ? natW : natH;
+    const baseScale = Math.max(size / effW, size / effH);
+    const scale = baseScale * st.zoom;
+
+    const drawnW = effW * scale;
+    const drawnH = effH * scale;
+    const maxPanX = Math.max(0, (drawnW - size) / 2) / size;
+    const maxPanY = Math.max(0, (drawnH - size) / 2) / size;
+    st.panX = Math.max(-maxPanX, Math.min(maxPanX, st.panX));
+    st.panY = Math.max(-maxPanY, Math.min(maxPanY, st.panY));
+
+    const t = st.cover === "none" ? 0 : Math.max(0, Math.min(1, st.coverStrength));
+
+    ctx.save();
+    ctx.fillStyle = "#0e1621";
+    ctx.fillRect(0, 0, size, size);
+
+    try {
+      if (st.cover === "noir" && t > 0) {
+        ctx.filter = `grayscale(${Math.round(t * 100)}%) contrast(${100 + Math.round(t * 16)}%)`;
+      } else if (st.cover === "golden" && t > 0) {
+        ctx.filter = `sepia(${Math.round(t * 20)}%) saturate(${100 + Math.round(t * 18)}%) contrast(${100 + Math.round(t * 6)}%)`;
+      } else if (st.cover === "cool" && t > 0) {
+        ctx.filter = `saturate(${100 + Math.round(t * 8)}%) contrast(${100 + Math.round(t * 9)}%) brightness(${100 + Math.round(t * 3)}%)`;
+      } else if (st.cover === "studio" && t > 0) {
+        ctx.filter = `contrast(${100 + Math.round(t * 10)}%) saturate(${100 + Math.round(t * 6)}%)`;
+      } else {
+        ctx.filter = "none";
+      }
+    } catch (_) {}
+
+    ctx.translate(size / 2 + st.panX * size, size / 2 + st.panY * size);
+    ctx.rotate((rot * Math.PI) / 180);
+    ctx.drawImage(img, (-natW * scale) / 2, (-natH * scale) / 2, natW * scale, natH * scale);
+    ctx.restore();
+
+    if (t <= 0.001) return;
+
+    ctx.save();
+    if (st.cover === "studio") {
+      const topLight = ctx.createRadialGradient(size * 0.35, size * 0.18, size * 0.04, size * 0.35, size * 0.18, size * 0.65);
+      topLight.addColorStop(0, `rgba(255,255,255,${(0.18 * t).toFixed(3)})`);
+      topLight.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = topLight;
+      ctx.fillRect(0, 0, size, size);
+
+      const vig = ctx.createRadialGradient(size * 0.5, size * 0.48, size * 0.28, size * 0.5, size * 0.5, size * 0.54);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, `rgba(4,8,16,${(0.56 * t).toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, size, size);
+    } else if (st.cover === "darkfade") {
+      const grad = ctx.createLinearGradient(0, size * 0.38, 0, size);
+      grad.addColorStop(0, "rgba(5,9,18,0)");
+      grad.addColorStop(0.65, `rgba(5,9,18,${(0.32 * t).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(4,7,14,${(0.76 * t).toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      const vig = ctx.createRadialGradient(size * 0.5, size * 0.46, size * 0.32, size * 0.5, size * 0.5, size * 0.55);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, `rgba(0,0,0,${(0.38 * t).toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, size, size);
+    } else if (st.cover === "golden") {
+      const sun = ctx.createRadialGradient(size * 0.82, size * 0.16, size * 0.03, size * 0.82, size * 0.16, size * 0.72);
+      sun.addColorStop(0, `rgba(255,204,112,${(0.42 * t).toFixed(3)})`);
+      sun.addColorStop(0.45, `rgba(255,152,72,${(0.16 * t).toFixed(3)})`);
+      sun.addColorStop(1, "rgba(255,140,60,0)");
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, size, size);
+
+      const warmShade = ctx.createLinearGradient(0, size * 0.5, 0, size);
+      warmShade.addColorStop(0, "rgba(32,14,4,0)");
+      warmShade.addColorStop(1, `rgba(28,12,4,${(0.46 * t).toFixed(3)})`);
+      ctx.fillStyle = warmShade;
+      ctx.fillRect(0, 0, size, size);
+    } else if (st.cover === "softlight") {
+      const bloom = ctx.createRadialGradient(size * 0.22, size * 0.14, size * 0.02, size * 0.22, size * 0.14, size * 0.72);
+      bloom.addColorStop(0, `rgba(255,255,255,${(0.36 * t).toFixed(3)})`);
+      bloom.addColorStop(0.5, `rgba(220,235,255,${(0.12 * t).toFixed(3)})`);
+      bloom.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = bloom;
+      ctx.fillRect(0, 0, size, size);
+
+      const softBot = ctx.createLinearGradient(0, size * 0.55, 0, size);
+      softBot.addColorStop(0, "rgba(10,16,28,0)");
+      softBot.addColorStop(1, `rgba(10,16,28,${(0.32 * t).toFixed(3)})`);
+      ctx.fillStyle = softBot;
+      ctx.fillRect(0, 0, size, size);
+    } else if (st.cover === "cool") {
+      const rim = ctx.createRadialGradient(size * 0.16, size * 0.18, size * 0.03, size * 0.16, size * 0.18, size * 0.7);
+      rim.addColorStop(0, `rgba(88,188,255,${(0.34 * t).toFixed(3)})`);
+      rim.addColorStop(0.5, `rgba(56,120,235,${(0.12 * t).toFixed(3)})`);
+      rim.addColorStop(1, "rgba(30,80,180,0)");
+      ctx.fillStyle = rim;
+      ctx.fillRect(0, 0, size, size);
+
+      const vig = ctx.createRadialGradient(size * 0.52, size * 0.5, size * 0.28, size * 0.5, size * 0.5, size * 0.54);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, `rgba(6,14,32,${(0.52 * t).toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, size, size);
+    } else if (st.cover === "glass") {
+      const topGloss = ctx.createLinearGradient(0, 0, 0, size * 0.48);
+      topGloss.addColorStop(0, `rgba(255,255,255,${(0.24 * t).toFixed(3)})`);
+      topGloss.addColorStop(0.55, `rgba(255,255,255,${(0.05 * t).toFixed(3)})`);
+      topGloss.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = topGloss;
+      ctx.fillRect(0, 0, size, size);
+
+      const vig = ctx.createRadialGradient(size * 0.5, size * 0.5, size * 0.34, size * 0.5, size * 0.5, size * 0.52);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, `rgba(0,0,0,${(0.36 * t).toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, size, size);
+
+      const ringGrad = ctx.createLinearGradient(0, 0, size, size);
+      ringGrad.addColorStop(0, `rgba(255,255,255,${(0.68 * t).toFixed(3)})`);
+      ringGrad.addColorStop(0.45, `rgba(180,220,255,${(0.22 * t).toFixed(3)})`);
+      ringGrad.addColorStop(1, `rgba(255,255,255,${(0.42 * t).toFixed(3)})`);
+      ctx.strokeStyle = ringGrad;
+      ctx.lineWidth = Math.max(2, size * 0.024);
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size * 0.476, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (st.cover === "noir") {
+      const spot = ctx.createRadialGradient(size * 0.5, size * 0.3, size * 0.05, size * 0.5, size * 0.42, size * 0.58);
+      spot.addColorStop(0, `rgba(255,255,255,${(0.14 * t).toFixed(3)})`);
+      spot.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, size, size);
+
+      const vig = ctx.createRadialGradient(size * 0.5, size * 0.5, size * 0.25, size * 0.5, size * 0.5, size * 0.54);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, `rgba(0,0,0,${(0.68 * t).toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, size, size);
+    }
+    ctx.restore();
+  }
+
+  function openAvatarEditor(file, opts) {
+    opts = opts || {};
+    if (!isCroppableImage(file)) {
+      return Promise.resolve({ file });
+    }
+
+    return new Promise(async (resolve) => {
+      let loaded;
+      try {
+        loaded = await loadImageFromFile(file);
+      } catch (_) {
+        resolve({ file });
+        return;
+      }
+
+      const { img, cleanup: cleanupImg } = loaded;
+      const st = {
+        zoom: 1,
+        rotation: 0,
+        panX: 0,
+        panY: 0,
+        cover: "none",
+        coverStrength: 0.68
+      };
+
+      const old = document.getElementById("tcAvEditOverlay");
+      if (old) old.remove();
+
+      const overlay = document.createElement("div");
+      overlay.id = "tcAvEditOverlay";
+      overlay.className = "tc-av-edit-overlay";
+      overlay.innerHTML = `
+        <div class="tc-av-edit-top">
+          <button type="button" class="tc-av-topbtn" id="tcAvCancel">Cancel</button>
+          <div class="tc-av-title">${opts.title || "Edit Profile Photo"}</div>
+          <button type="button" class="tc-av-topbtn primary" id="tcAvApply">Set Photo</button>
+        </div>
+
+        <div class="tc-av-stage-wrap">
+          <div class="tc-av-circle-stage" id="tcAvStage">
+            <canvas id="tcAvCanvas" class="tc-av-canvas"></canvas>
+            <div class="tc-av-ring-guide" id="tcAvGuide"></div>
+          </div>
+          <div class="tc-av-drag-hint">Drag to reposition • Pinch or slide to zoom</div>
+        </div>
+
+        <div class="tc-av-controls">
+          <div class="tc-av-slider-row">
+            <span class="tc-av-lbl">Zoom</span>
+            <input type="range" id="tcAvZoom" min="1" max="3.5" step="0.01" value="1" />
+            <button type="button" class="tc-av-mini-btn" id="tcAvRotate" title="Rotate 90°">↻ 90°</button>
+            <button type="button" class="tc-av-mini-btn" id="tcAvReset" title="Reset">Reset</button>
+          </div>
+
+          <div class="tc-av-slider-row hidden" id="tcAvStrengthRow">
+            <span class="tc-av-lbl">Cover</span>
+            <input type="range" id="tcAvStrength" min="0.1" max="1" step="0.02" value="0.68" />
+            <span class="tc-av-pct" id="tcAvStrengthPct">68%</span>
+          </div>
+
+          <div class="tc-av-cover-title">Realistic Cover & Lighting</div>
+          <div class="tc-av-covers" id="tcAvCovers">
+            ${AVATAR_COVERS.map((c) => `
+              <button type="button" class="tc-av-cover-chip ${c.id === "none" ? "active" : ""}" data-av-cover="${c.id}">
+                <span class="tc-av-swatch" style="background:${c.swatch}"></span>
+                <span>${c.label}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+
+      const stage = overlay.querySelector("#tcAvStage");
+      const canvas = overlay.querySelector("#tcAvCanvas");
+      const zoomInp = overlay.querySelector("#tcAvZoom");
+      const strRow = overlay.querySelector("#tcAvStrengthRow");
+      const strInp = overlay.querySelector("#tcAvStrength");
+      const strPct = overlay.querySelector("#tcAvStrengthPct");
+      const applyBtn = overlay.querySelector("#tcAvApply");
+
+      let stageSize = 290;
+      let busy = false;
+
+      function drawPreview() {
+        const rect = stage.getBoundingClientRect();
+        stageSize = Math.max(200, Math.round(rect.width || 290));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const px = Math.round(stageSize * dpr);
+        if (canvas.width !== px || canvas.height !== px) {
+          canvas.width = px;
+          canvas.height = px;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderAvatarToContext(ctx, stageSize, img, st);
+      }
+
+      // Pointer / Mouse drag + Touch 2-finger pinch zoom
+      const activePts = new Map();
+      let lastCenter = null;
+      let lastDist = 0;
+
+      function getPairStats() {
+        const pts = Array.from(activePts.values());
+        if (pts.length === 1) {
+          return { cx: pts[0].x, cy: pts[0].y, dist: 0 };
+        }
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        return {
+          cx: (pts[0].x + pts[1].x) / 2,
+          cy: (pts[0].y + pts[1].y) / 2,
+          dist: Math.hypot(dx, dy)
+        };
+      }
+
+      stage.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        stage.setPointerCapture(e.pointerId);
+        activePts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const stats = getPairStats();
+        lastCenter = { x: stats.cx, y: stats.cy };
+        lastDist = stats.dist;
+        stage.classList.add("is-dragging");
+      });
+
+      stage.addEventListener("pointermove", (e) => {
+        if (!activePts.has(e.pointerId)) return;
+        e.preventDefault();
+        activePts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const stats = getPairStats();
+        if (lastCenter) {
+          st.panX += (stats.cx - lastCenter.x) / stageSize;
+          st.panY += (stats.cy - lastCenter.y) / stageSize;
+        }
+        if (activePts.size >= 2 && lastDist > 10 && stats.dist > 10) {
+          st.zoom = Math.max(1, Math.min(3.5, st.zoom * (stats.dist / lastDist)));
+          zoomInp.value = String(st.zoom.toFixed(2));
+        }
+        lastCenter = { x: stats.cx, y: stats.cy };
+        lastDist = stats.dist;
+        drawPreview();
+      });
+
+      function endPointer(e) {
+        activePts.delete(e.pointerId);
+        if (activePts.size === 0) {
+          lastCenter = null;
+          lastDist = 0;
+          stage.classList.remove("is-dragging");
+        } else {
+          const stats = getPairStats();
+          lastCenter = { x: stats.cx, y: stats.cy };
+          lastDist = stats.dist;
+        }
+      }
+      stage.addEventListener("pointerup", endPointer);
+      stage.addEventListener("pointercancel", endPointer);
+
+      stage.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.12 : -0.12;
+        st.zoom = Math.max(1, Math.min(3.5, st.zoom + delta));
+        zoomInp.value = String(st.zoom.toFixed(2));
+        drawPreview();
+      }, { passive: false });
+
+      zoomInp.oninput = () => {
+        st.zoom = Math.max(1, Math.min(3.5, parseFloat(zoomInp.value) || 1));
+        drawPreview();
+      };
+
+      strInp.oninput = () => {
+        st.coverStrength = Math.max(0.1, Math.min(1, parseFloat(strInp.value) || 0.68));
+        strPct.textContent = `${Math.round(st.coverStrength * 100)}%`;
+        drawPreview();
+      };
+
+      overlay.querySelector("#tcAvRotate").onclick = () => {
+        st.rotation = (st.rotation + 90) % 360;
+        st.panX = 0;
+        st.panY = 0;
+        drawPreview();
+      };
+
+      overlay.querySelector("#tcAvReset").onclick = () => {
+        st.zoom = 1;
+        st.rotation = 0;
+        st.panX = 0;
+        st.panY = 0;
+        st.cover = "none";
+        st.coverStrength = 0.68;
+        zoomInp.value = "1";
+        strInp.value = "0.68";
+        strPct.textContent = "68%";
+        strRow.classList.add("hidden");
+        overlay.querySelectorAll("[data-av-cover]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.avCover === "none");
+        });
+        drawPreview();
+      };
+
+      overlay.querySelector("#tcAvCovers").onclick = (e) => {
+        const chip = e.target.closest("[data-av-cover]");
+        if (!chip) return;
+        st.cover = chip.dataset.avCover || "none";
+        overlay.querySelectorAll("[data-av-cover]").forEach((b) => b.classList.remove("active"));
+        chip.classList.add("active");
+        strRow.classList.toggle("hidden", st.cover === "none");
+        drawPreview();
+      };
+
+      function closeEditor(res) {
+        window.removeEventListener("resize", drawPreview);
+        document.removeEventListener("keydown", onKey);
+        overlay.remove();
+        cleanupImg();
+        resolve(res);
+      }
+
+      function onKey(e) {
+        if (e.key === "Escape") closeEditor(null);
+      }
+
+      overlay.querySelector("#tcAvCancel").onclick = () => closeEditor(null);
+
+      applyBtn.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        applyBtn.disabled = true;
+        applyBtn.textContent = "Saving...";
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        try {
+          const outSize = 1024;
+          const outCanvas = document.createElement("canvas");
+          outCanvas.width = outSize;
+          outCanvas.height = outSize;
+          const octx = outCanvas.getContext("2d", { alpha: false });
+          renderAvatarToContext(octx, outSize, img, st);
+
+          const blob = await new Promise((res) => outCanvas.toBlob((b) => res(b), "image/jpeg", 0.9));
+          outCanvas.width = 0;
+          outCanvas.height = 0;
+          if (!blob) {
+            closeEditor({ file, cover: st.cover });
+            return;
+          }
+          const baseName = String(file.name || "avatar").replace(/\.[^.]+$/, "");
+          const outFile = new File([blob], `${baseName}_avatar.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+          closeEditor({ file: outFile, cover: st.cover });
+        } catch (_) {
+          closeEditor({ file, cover: st.cover });
+        }
+      };
+
+      window.addEventListener("resize", drawPreview);
+      document.addEventListener("keydown", onKey);
+      requestAnimationFrame(drawPreview);
+    });
+  }
+
+  window.TCPhotoCropper = { open, openAvatarEditor, isCroppableImage };
 })();

@@ -569,7 +569,8 @@
           </div>
         </div>
 
-        <div class="tc-up-hero">
+        <div class="tc-up-hero ${state.avatarUrl ? "has-real-cover" : ""}">
+          ${state.avatarUrl ? `<div class="tc-up-hero-cover" style="background-image:url('${esc(state.avatarUrl)}')"></div>` : ""}
           <div class="tc-up-avatar" id="tcUpAvatarBtn">${avatarInner}</div>
           <div class="tc-up-name">${esc(state.name)}</div>
           <div class="tc-up-status ${state.online ? "online" : ""}">${esc(statusText)}</div>

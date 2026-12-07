@@ -181,8 +181,13 @@
     input.type = "file";
     input.accept = "image/*";
     input.onchange = async () => {
-      const file = input.files && input.files[0];
+      let file = input.files && input.files[0];
       if (!file) return;
+      if (window.TCPhotoCropper && typeof window.TCPhotoCropper.openAvatarEditor === "function") {
+        const edited = await window.TCPhotoCropper.openAvatarEditor(file, { title: "Crop & Cover Photo" });
+        if (!edited || !edited.file) return;
+        file = edited.file;
+      }
       toast("Uploading photo...");
       try {
         const fd = new FormData();
@@ -669,7 +674,8 @@
           </div>
         </div>
 
-        <div class="tc-pf-hero">
+        <div class="tc-pf-hero ${u.avatarUrl ? "has-real-cover" : ""}">
+          ${u.avatarUrl ? `<div class="tc-pf-hero-cover" style="background-image:url('${esc(u.avatarUrl)}')"></div>` : ""}
           <div class="tc-pf-avatar" id="tcPfAvatarTap">${avatarInner}</div>
           <div class="tc-pf-name">${esc(u.name)}</div>
           <div class="tc-pf-status">${navigator.onLine ? "online" : "offline"}</div>
