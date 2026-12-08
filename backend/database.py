@@ -272,6 +272,19 @@ def init_db():
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_ch_comments_msg ON channel_comments(message_id, id);")
 
+    # Account Settings Extra Columns (v110)
+    user_cols = {r[1] for r in cur.execute("PRAGMA table_info(users)").fetchall()}
+    for col_name, col_def in [
+        ("birthday", "TEXT DEFAULT ''"),
+        ("birthday_privacy", "TEXT DEFAULT 'contacts'"),
+        ("personal_channel_id", "INTEGER"),
+        ("personal_channel_title", "TEXT DEFAULT ''"),
+        ("automation_bot", "TEXT DEFAULT ''"),
+        ("automation_enabled", "INTEGER DEFAULT 0"),
+    ]:
+        if col_name not in user_cols:
+            cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
+
     # Seed Official System @BotFather if missing
     existing_bf = cur.execute(
         "SELECT id FROM users WHERE LOWER(username) = 'botfather'"

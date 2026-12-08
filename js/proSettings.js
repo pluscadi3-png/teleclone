@@ -291,6 +291,12 @@
             bio: u.bio || "",
             avatarUrl: u.avatarUrl || u.avatar_url || "",
             color: u.avatarColor || u.avatar_color || "linear-gradient(135deg,#6366f1,#3b82f6)",
+            birthday: u.birthday || "",
+            birthdayPrivacy: u.birthdayPrivacy || "contacts",
+            personalChannelId: u.personalChannelId || null,
+            personalChannelTitle: u.personalChannelTitle || "",
+            automationBot: u.automationBot || "",
+            automationEnabled: Boolean(u.automationEnabled),
             token
           };
           upsertSavedAccount(currentUser, token);
@@ -1000,90 +1006,514 @@
 
     if (activeSubPage === "account") {
       const saved = getSavedAccounts();
+      const activeTok = getActiveToken();
+      const otherAccounts = saved.filter((a) => a.token !== activeTok);
+      const remainingSlots = Math.max(0, MAX_ACCOUNTS - saved.length);
+
+      const fullParts = String(u.name || "").trim().split(/\s+/).filter(Boolean);
+      const firstNameVal = fullParts[0] || "";
+      const lastNameVal = fullParts.slice(1).join(" ");
+      const bioVal = String(u.bio || "").slice(0, 70);
+      const bioLeft = Math.max(0, 70 - bioVal.length);
+
+      const formatPhonePretty = (ph) => {
+        const s = String(ph || "").trim();
+        const mPk = s.match(/^\+92(\d{3})(\d{7})$/);
+        if (mPk) return `+92 ${mPk[1]} ${mPk[2]}`;
+        return s || "Add phone number";
+      };
+
+      const formatBirthdayPretty = (iso) => {
+        if (!iso) return "";
+        const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return iso;
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const mo = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+        return `${parseInt(m[3], 10)} ${mo} ${m[1]}`;
+      };
+
+      const bdayPriv = u.birthdayPrivacy || "contacts";
+      const bdayPrivText =
+        bdayPriv === "everybody"
+          ? "Everybody can see your birthday."
+          : bdayPriv === "nobody"
+          ? "Nobody can see your birthday."
+          : "Only your contacts can see your birthday.";
+
+      const bdayPretty = formatBirthdayPretty(u.birthday);
+      const autoBotClean = String(u.automationBot || "").replace(/^@/, "");
+      const chTitle = u.personalChannelTitle || "";
+
+      const getAccInitials = (nm) => {
+        const pts = String(nm || "U").trim().split(/\s+/).filter(Boolean);
+        return (pts.length >= 2 ? pts[0][0] + pts[1][0] : (pts[0] || "U").slice(0, 2)).toUpperCase();
+      };
+
       panel.innerHTML = `
-        <div class="tc-st-root">
-          ${renderSubHeader("Account")}
-          <div class="tc-st-card tc-st-form-card">
-            <label class="tc-st-lbl">Display Name</label>
-            <input id="tcAccName" class="tc-st-input" type="text" maxlength="64" value="${esc(u.name)}" />
-
-            <label class="tc-st-lbl">Username</label>
-            <input id="tcAccUsername" class="tc-st-input" type="text" maxlength="32" placeholder="username" value="${esc(u.username)}" />
-
-            <label class="tc-st-lbl">Bio</label>
-            <textarea id="tcAccBio" class="tc-st-input tc-st-textarea" maxlength="160" placeholder="Add a few words about yourself...">${esc(u.bio)}</textarea>
-
-            <label class="tc-st-lbl">Phone Number</label>
-            <div class="tc-st-readonly" id="tcAccPhoneCopy">${esc(u.phone || "Not linked")} <span>Tap to copy</span></div>
-
-            <button type="button" class="tc-st-primary-btn" id="tcAccSaveBtn">Save Changes</button>
+        <div class="tc-st-root tc-acc-oled-root">
+          <div class="tc-acc-head-wrap">
+            ${renderSubHeader("Account")}
+            <button type="button" class="tc-acc-save-fab hidden" id="tcAccQuickSave" title="Save changes">✓</button>
           </div>
 
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label"><span>Logged-in Accounts (${saved.length}/${MAX_ACCOUNTS})</span></div>
-            ${saved
+          <!-- 1. Your Name -->
+          <div class="tc-acc-card">
+            <div class="tc-acc-sec-lbl">Your name</div>
+            <input id="tcAccFirstName" class="tc-acc-field" type="text" maxlength="32" placeholder="First name" value="${esc(firstNameVal)}" />
+            <div class="tc-acc-divider"></div>
+            <input id="tcAccLastName" class="tc-acc-field" type="text" maxlength="32" placeholder="Last name (optional)" value="${esc(lastNameVal)}" />
+          </div>
+
+          <!-- 2. Bio (70 chars) -->
+          <div class="tc-acc-card tc-acc-bio-card">
+            <input id="tcAccBio" class="tc-acc-field tc-acc-bio-inp" type="text" maxlength="70" placeholder="Bio" value="${esc(bioVal)}" />
+            <span class="tc-acc-bio-count" id="tcAccBioCount">${bioLeft}</span>
+          </div>
+          <div class="tc-acc-caption">A few words about you.</div>
+
+          <!-- 3. Your Info -->
+          <div class="tc-acc-card">
+            <div class="tc-acc-sec-lbl">Your Info</div>
+
+            <button type="button" class="tc-acc-row" id="tcAccPhoneRow">
+              <span class="tc-acc-ico green">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">${esc(formatPhonePretty(u.phone))}</span>
+                <span class="tc-acc-row-sub">Tap to change phone number</span>
+              </span>
+            </button>
+
+            <button type="button" class="tc-acc-row" id="tcAccUsernameRow">
+              <span class="tc-acc-ico orange">
+                <span style="font-size:18px;font-weight:800;line-height:1;">@</span>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">${u.username ? "@" + esc(u.username) : "None"}</span>
+                <span class="tc-acc-row-sub">Username</span>
+              </span>
+            </button>
+
+            <button type="button" class="tc-acc-row" id="tcAccBirthdayRow">
+              <span class="tc-acc-ico blue">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 6a2 2 0 0 0 2-2c0-.38-.1-.73-.29-1.03L12 0l-1.71 2.97c-.19.3-.29.65-.29 1.03 0 1.1.9 2 2 2zm4.6 9.99-1.07-1.07-1.08 1.07c-1.3 1.3-3.58 1.31-4.89 0l-1.07-1.07-1.09 1.07C6.75 16.64 5.88 17 4.96 17c-.73 0-1.4-.23-1.96-.61V21c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-4.61c-.56.38-1.23.61-1.96.61-.92 0-1.79-.36-2.44-1.01zM18 9h-5V7h-2v2H6c-1.66 0-3 1.34-3 3v1.54c0 1.08.88 1.96 1.96 1.96.52 0 1.02-.2 1.38-.57l2.14-2.13 2.13 2.13c.74.74 2.03.74 2.77 0l2.14-2.13 2.13 2.13c.37.37.86.57 1.38.57 1.08 0 1.96-.88 1.96-1.96V12C21 10.34 19.66 9 18 9z"/></svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">${bdayPretty ? esc(bdayPretty) : "Add Birthday"}</span>
+                ${bdayPretty ? `<span class="tc-acc-row-sub">Date of Birth</span>` : ""}
+              </span>
+            </button>
+          </div>
+          <div class="tc-acc-caption">
+            ${esc(bdayPrivText)}
+            <button type="button" class="tc-acc-inline-link" id="tcAccBdayPrivBtn">Change &rsaquo;</button>
+          </div>
+
+          <!-- 4. Personal Channel & Chat Automation -->
+          <div class="tc-acc-card">
+            <button type="button" class="tc-acc-row" id="tcAccChannelRow">
+              <span class="tc-acc-ico orange">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z"/></svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">Personal channel</span>
+              </span>
+              <span class="tc-acc-row-right">${chTitle ? esc(chTitle) : "Add"}</span>
+            </button>
+
+            <button type="button" class="tc-acc-row" id="tcAccAutoRow">
+              <span class="tc-acc-ico purple">
+                <span class="tc-acc-ai-glyph">✦Ai</span>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">
+                  Chat Automation
+                  <span class="tc-acc-new-pill">NEW</span>
+                </span>
+              </span>
+              ${u.automationEnabled && autoBotClean ? `<span class="tc-acc-row-right">@${esc(autoBotClean)}</span>` : ""}
+            </button>
+          </div>
+          <div class="tc-acc-caption">Add a bot to answer messages on your behalf.</div>
+
+          <!-- 5. Multi-Account Switcher -->
+          <div class="tc-acc-card">
+            <button type="button" class="tc-acc-row ${remainingSlots === 0 ? "is-dim" : ""}" id="tcAccAddRow">
+              <span class="tc-acc-add-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title green-txt">Add Account</span>
+              </span>
+            </button>
+
+            ${otherAccounts
               .map((a) => {
-                const isMe = a.token === getActiveToken();
+                const avHtml = a.avatarUrl
+                  ? `<img src="${esc(a.avatarUrl)}" alt="" onerror="this.remove()" />`
+                  : `<span>${esc(getAccInitials(a.name))}</span>`;
+                const unreadNum = Number(a.unreadCount || 0);
                 return `
-                  <div class="tc-st-manage-acc">
-                    <div>
-                      <div style="font-weight:600;font-size:14.5px;">${esc(a.name)} ${isMe ? `<span class="tc-st-active-pill">Active</span>` : ""}</div>
-                      <div style="font-size:12px;color:#8e94a5;">${esc(a.phone || "@" + a.username)}</div>
-                    </div>
-                    <button type="button" class="tc-st-danger-sm" data-rm-acc="${esc(a.id)}" data-rm-active="${isMe ? "1" : "0"}">${isMe ? "Log Out" : "Remove"}</button>
-                  </div>
+                  <button type="button" class="tc-acc-row tc-acc-other-row" data-acc-switch="${esc(a.token)}">
+                    <span class="tc-acc-mini-av" style="background:${esc(a.color || "linear-gradient(135deg,#f59e0b,#ea580c)")}">${avHtml}</span>
+                    <span class="tc-acc-row-body">
+                      <span class="tc-acc-row-title">${esc(a.name || "Account")}</span>
+                    </span>
+                    <span class="tc-acc-switch-right">
+                      ${unreadNum > 0 ? `<span class="tc-acc-unread-pill">${unreadNum}</span>` : ""}
+                      <span class="tc-acc-chev">&rsaquo;</span>
+                    </span>
+                  </button>
                 `;
               })
               .join("")}
           </div>
+          <div class="tc-acc-caption">
+            ${
+              remainingSlots > 0
+                ? `You can add ${remainingSlots} additional account${remainingSlots === 1 ? "" : "s"}. <span class="tc-acc-green-hi">Up to ${MAX_ACCOUNTS} accounts</span> supported.`
+                : `All <span class="tc-acc-green-hi">${MAX_ACCOUNTS} account slots</span> are active.`
+            }
+          </div>
+
+          <!-- 6. Log Out -->
+          <div class="tc-acc-card tc-acc-logout-card">
+            <button type="button" class="tc-acc-row tc-acc-logout-row" id="tcAccLogoutBtn">
+              <span class="tc-acc-logout-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title danger-txt">Log Out</span>
+              </span>
+            </button>
+          </div>
         </div>
       `;
 
-      panel.querySelector("#tcAccPhoneCopy").onclick = () => {
-        if (!u.phone) return;
-        navigator.clipboard?.writeText(u.phone).catch(() => {});
-        toast("Phone number copied");
+      // Shared profile saver helper
+      const saveAccountPatch = async (patchObj, successMsg = "Account updated!") => {
+        const res = await apiReq("/api/auth/profile", {
+          method: "PUT",
+          body: patchObj
+        });
+        if (res && res.user) {
+          const nu = res.user;
+          currentUser = {
+            ...currentUser,
+            name: nu.name || currentUser.name,
+            username: String(nu.username || "").replace(/^@/, ""),
+            phone: nu.phone !== undefined ? nu.phone : currentUser.phone,
+            bio: nu.bio !== undefined ? nu.bio : currentUser.bio,
+            birthday: nu.birthday !== undefined ? nu.birthday : currentUser.birthday,
+            birthdayPrivacy: nu.birthdayPrivacy || currentUser.birthdayPrivacy || "contacts",
+            personalChannelId: nu.personalChannelId !== undefined ? nu.personalChannelId : currentUser.personalChannelId,
+            personalChannelTitle: nu.personalChannelTitle !== undefined ? nu.personalChannelTitle : currentUser.personalChannelTitle,
+            automationBot: nu.automationBot !== undefined ? nu.automationBot : currentUser.automationBot,
+            automationEnabled: nu.automationEnabled !== undefined ? Boolean(nu.automationEnabled) : currentUser.automationEnabled
+          };
+          upsertSavedAccount(currentUser, getActiveToken());
+        }
+        toast(successMsg);
+        if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
+        renderSettingsView();
       };
 
-      panel.querySelector("#tcAccSaveBtn").onclick = async () => {
-        const btn = panel.querySelector("#tcAccSaveBtn");
-        const name = panel.querySelector("#tcAccName").value.trim();
-        const username = panel.querySelector("#tcAccUsername").value.trim().replace(/^@/, "");
-        const bio = panel.querySelector("#tcAccBio").value.trim();
-        if (!name) {
-          toast("Name cannot be empty");
+      const openAccountSheet = (title, bodyHtml, onBind) => {
+        const old = document.getElementById("tcAccSheetModal");
+        if (old) old.remove();
+        const ov = document.createElement("div");
+        ov.id = "tcAccSheetModal";
+        ov.className = "tc-acc-sheet-backdrop";
+        ov.innerHTML = `
+          <div class="tc-acc-sheet">
+            <div class="tc-acc-sheet-head">
+              <h4>${esc(title)}</h4>
+              <button type="button" class="tc-acc-sheet-x" data-acc-x>&times;</button>
+            </div>
+            <div class="tc-acc-sheet-body">${bodyHtml}</div>
+          </div>
+        `;
+        const closeSheet = () => ov.remove();
+        ov.onclick = (e) => { if (e.target === ov) closeSheet(); };
+        ov.querySelector("[data-acc-x]").onclick = closeSheet;
+        document.body.appendChild(ov);
+        if (typeof onBind === "function") onBind(ov, closeSheet);
+      };
+
+      // Name + Bio live counter & Quick Save button
+      const fnInp = panel.querySelector("#tcAccFirstName");
+      const lnInp = panel.querySelector("#tcAccLastName");
+      const bioInp = panel.querySelector("#tcAccBio");
+      const bioCnt = panel.querySelector("#tcAccBioCount");
+      const saveFab = panel.querySelector("#tcAccQuickSave");
+
+      const checkDirty = () => {
+        const combined = [fnInp.value.trim(), lnInp.value.trim()].filter(Boolean).join(" ");
+        const dirty = combined !== String(u.name || "").trim() || bioInp.value.trim() !== bioVal.trim();
+        saveFab.classList.toggle("hidden", !dirty);
+      };
+
+      const commitNameBio = async () => {
+        const combined = [fnInp.value.trim(), lnInp.value.trim()].filter(Boolean).join(" ");
+        if (!combined) {
+          toast("First name cannot be empty");
           return;
         }
-        btn.disabled = true;
-        btn.textContent = "Saving...";
+        saveFab.disabled = true;
         try {
-          const res = await apiReq("/api/auth/profile", {
-            method: "PUT",
-            body: { name, username, bio }
-          });
-          if (res && res.user) {
-            currentUser = {
-              ...currentUser,
-              name: res.user.name || name,
-              username: String(res.user.username || username).replace(/^@/, ""),
-              bio: res.user.bio !== undefined ? res.user.bio : bio
-            };
-            upsertSavedAccount(currentUser, getActiveToken());
-          }
-          toast("Profile updated!");
-          if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
-          activeSubPage = null;
-          renderSettingsView();
+          await saveAccountPatch({ name: combined, bio: bioInp.value.trim().slice(0, 70) }, "Profile saved!");
         } catch (err) {
           toast(err.message || "Update failed");
-          btn.disabled = false;
-          btn.textContent = "Save Changes";
+          saveFab.disabled = false;
         }
       };
 
-      panel.querySelectorAll("[data-rm-acc]").forEach((btn) => {
-        btn.onclick = () => removeOrLogoutAccount(btn.dataset.rmAcc, btn.dataset.rmActive === "1");
+      fnInp.oninput = checkDirty;
+      lnInp.oninput = checkDirty;
+      bioInp.oninput = () => {
+        bioCnt.textContent = String(Math.max(0, 70 - bioInp.value.length));
+        checkDirty();
+      };
+      [fnInp, lnInp, bioInp].forEach((inp) => {
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (!saveFab.classList.contains("hidden")) commitNameBio();
+          }
+        });
       });
+      saveFab.onclick = commitNameBio;
+
+      // Phone Number Modal
+      panel.querySelector("#tcAccPhoneRow").onclick = () => {
+        openAccountSheet(
+          "Change Phone Number",
+          `
+            <div class="tc-acc-sheet-hint">Enter your phone number with country code (e.g. +923001234567).</div>
+            <input type="tel" id="tcAccEditPhone" class="tc-acc-sheet-inp" value="${esc(u.phone || "")}" placeholder="+92 300 1234567" />
+            <div class="tc-acc-sheet-acts">
+              ${u.phone ? `<button type="button" class="tc-acc-sbtn ghost" id="tcAccCopyPhone">Copy</button>` : ""}
+              <button type="button" class="tc-acc-sbtn primary" id="tcAccSavePhone">Save Number</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            const cp = ov.querySelector("#tcAccCopyPhone");
+            if (cp) cp.onclick = () => { navigator.clipboard?.writeText(u.phone).catch(() => {}); toast("Phone copied!"); };
+            ov.querySelector("#tcAccSavePhone").onclick = async () => {
+              const val = ov.querySelector("#tcAccEditPhone").value.trim();
+              if (!val) { toast("Enter a valid phone number"); return; }
+              try {
+                await saveAccountPatch({ phone: val }, "Phone number updated!");
+                closeSheet();
+              } catch (err) { toast(err.message || "Could not update phone"); }
+            };
+          }
+        );
+      };
+
+      // Username Modal
+      panel.querySelector("#tcAccUsernameRow").onclick = () => {
+        openAccountSheet(
+          "Username",
+          `
+            <div class="tc-acc-sheet-hint">Choose a unique @username (4–32 letters, numbers, or underscore).</div>
+            <input type="text" id="tcAccEditUname" class="tc-acc-sheet-inp" maxlength="32" value="${esc(u.username || "")}" placeholder="username" />
+            <div class="tc-acc-sheet-acts">
+              ${u.username ? `<button type="button" class="tc-acc-sbtn ghost" id="tcAccCopyUname">Copy @</button>` : ""}
+              <button type="button" class="tc-acc-sbtn primary" id="tcAccSaveUname">Save Username</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            const cp = ov.querySelector("#tcAccCopyUname");
+            if (cp) cp.onclick = () => { navigator.clipboard?.writeText("@" + u.username).catch(() => {}); toast("Username copied!"); };
+            ov.querySelector("#tcAccSaveUname").onclick = async () => {
+              const val = ov.querySelector("#tcAccEditUname").value.trim().replace(/^@/, "");
+              if (val.length < 4) { toast("Username must be at least 4 characters"); return; }
+              try {
+                await saveAccountPatch({ username: val }, "Username updated!");
+                closeSheet();
+              } catch (err) { toast(err.message || "Could not update username"); }
+            };
+          }
+        );
+      };
+
+      // Birthday Picker Modal
+      panel.querySelector("#tcAccBirthdayRow").onclick = () => {
+        openAccountSheet(
+          "Date of Birth",
+          `
+            <div class="tc-acc-sheet-hint">Select your birthday to show on your profile.</div>
+            <input type="date" id="tcAccEditBday" class="tc-acc-sheet-inp" value="${esc(u.birthday || "")}" />
+            <div class="tc-acc-sheet-acts">
+              ${u.birthday ? `<button type="button" class="tc-acc-sbtn danger" id="tcAccClearBday">Remove</button>` : ""}
+              <button type="button" class="tc-acc-sbtn primary" id="tcAccSaveBday">Save Birthday</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            const clr = ov.querySelector("#tcAccClearBday");
+            if (clr) clr.onclick = async () => {
+              try { await saveAccountPatch({ birthday: "" }, "Birthday removed"); closeSheet(); }
+              catch (err) { toast(err.message); }
+            };
+            ov.querySelector("#tcAccSaveBday").onclick = async () => {
+              const val = ov.querySelector("#tcAccEditBday").value;
+              if (!val) { toast("Please pick a date"); return; }
+              try { await saveAccountPatch({ birthday: val }, "Birthday saved!"); closeSheet(); }
+              catch (err) { toast(err.message); }
+            };
+          }
+        );
+      };
+
+      // Birthday Privacy Modal
+      panel.querySelector("#tcAccBdayPrivBtn").onclick = () => {
+        openAccountSheet(
+          "Who can see my birthday?",
+          `
+            <div class="tc-acc-opt-list">
+              ${[
+                { id: "everybody", label: "Everybody" },
+                { id: "contacts", label: "My Contacts" },
+                { id: "nobody", label: "Nobody" }
+              ]
+                .map(
+                  (opt) => `
+                    <button type="button" class="tc-acc-opt-btn ${bdayPriv === opt.id ? "active" : ""}" data-bpriv="${opt.id}">
+                      <span>${opt.label}</span>
+                      <span>${bdayPriv === opt.id ? "✓" : ""}</span>
+                    </button>
+                  `
+                )
+                .join("")}
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-bpriv]").forEach((btn) => {
+              btn.onclick = async () => {
+                try {
+                  await saveAccountPatch({ birthdayPrivacy: btn.dataset.bpriv }, "Birthday privacy updated!");
+                  closeSheet();
+                } catch (err) { toast(err.message); }
+              };
+            });
+          }
+        );
+      };
+
+      // Personal Channel Modal
+      panel.querySelector("#tcAccChannelRow").onclick = () => {
+        const allChats = (window.Store && Store.getState().chats) || [];
+        const myChannels = allChats.filter((c) => c.type === "channel");
+        openAccountSheet(
+          "Personal Channel",
+          `
+            <div class="tc-acc-sheet-hint">Link a channel to display directly on your profile page.</div>
+            <div class="tc-acc-opt-list">
+              ${
+                myChannels.length
+                  ? myChannels
+                      .map((ch) => {
+                        const sel = String(u.personalChannelId || "") === String(ch.id);
+                        return `
+                          <button type="button" class="tc-acc-opt-btn ${sel ? "active" : ""}" data-pch-id="${esc(ch.id)}" data-pch-name="${esc(ch.name)}">
+                            <span>${esc(ch.name)}</span>
+                            <span>${sel ? "✓" : "Select"}</span>
+                          </button>
+                        `;
+                      })
+                      .join("")
+                  : `<div class="tc-acc-sheet-hint" style="text-align:center;padding:12px 0;">You don't have any channels yet. Create a channel from the Chats menu first.</div>`
+              }
+            </div>
+            ${
+              u.personalChannelId
+                ? `<div class="tc-acc-sheet-acts" style="margin-top:10px;"><button type="button" class="tc-acc-sbtn danger" id="tcAccRmCh">Unlink Channel</button></div>`
+                : ""
+            }
+          `,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-pch-id]").forEach((btn) => {
+              btn.onclick = async () => {
+                try {
+                  await saveAccountPatch(
+                    { personalChannelId: Number(btn.dataset.pchId), personalChannelTitle: btn.dataset.pchName },
+                    "Personal channel linked!"
+                  );
+                  closeSheet();
+                } catch (err) { toast(err.message); }
+              };
+            });
+            const rm = ov.querySelector("#tcAccRmCh");
+            if (rm) rm.onclick = async () => {
+              try {
+                await saveAccountPatch({ personalChannelId: 0, personalChannelTitle: "" }, "Personal channel removed");
+                closeSheet();
+              } catch (err) { toast(err.message); }
+            };
+          }
+        );
+      };
+
+      // Chat Automation Modal
+      panel.querySelector("#tcAccAutoRow").onclick = () => {
+        const allChats = (window.Store && Store.getState().chats) || [];
+        const myBots = allChats.filter((c) => c.type === "bot" || c.isBot);
+        openAccountSheet(
+          "Chat Automation",
+          `
+            <div class="tc-acc-sheet-hint">Connect a bot to automatically reply to incoming messages on your behalf.</div>
+            <label class="tc-acc-chk-row">
+              <span>Enable Chat Automation</span>
+              <input type="checkbox" id="tcAccAutoToggle" ${u.automationEnabled ? "checked" : ""} />
+            </label>
+            <input type="text" id="tcAccAutoBotInp" class="tc-acc-sheet-inp" value="${esc(autoBotClean ? "@" + autoBotClean : "")}" placeholder="@your_helper_bot" />
+            ${
+              myBots.length
+                ? `<div class="tc-acc-bot-pills">${myBots
+                    .slice(0, 6)
+                    .map((b) => `<button type="button" class="tc-acc-bot-pill" data-pick-bot="${esc(String(b.username || b.name).replace(/^@/, ""))}">@${esc(String(b.username || b.name).replace(/^@/, ""))}</button>`)
+                    .join("")}</div>`
+                : ""
+            }
+            <div class="tc-acc-sheet-acts" style="margin-top:12px;">
+              <button type="button" class="tc-acc-sbtn primary" id="tcAccSaveAuto">Save Automation</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            const inp = ov.querySelector("#tcAccAutoBotInp");
+            ov.querySelectorAll("[data-pick-bot]").forEach((pbtn) => {
+              pbtn.onclick = () => { inp.value = "@" + pbtn.dataset.pickBot; };
+            });
+            ov.querySelector("#tcAccSaveAuto").onclick = async () => {
+              const enabled = ov.querySelector("#tcAccAutoToggle").checked;
+              const bot = inp.value.trim();
+              if (enabled && !bot) { toast("Please enter or pick a @bot username"); return; }
+              try {
+                await saveAccountPatch(
+                  { automationEnabled: enabled, automationBot: bot },
+                  enabled ? "Chat Automation enabled!" : "Chat Automation saved"
+                );
+                closeSheet();
+              } catch (err) { toast(err.message); }
+            };
+          }
+        );
+      };
+
+      // Add Account, Switch Account & Log Out
+      panel.querySelector("#tcAccAddRow").onclick = () => openAddAccountModal();
+      panel.querySelectorAll("[data-acc-switch]").forEach((row) => {
+        row.onclick = () => {
+          const acc = saved.find((a) => a.token === row.dataset.accSwitch);
+          if (acc) switchToAccount(acc);
+        };
+      });
+      panel.querySelector("#tcAccLogoutBtn").onclick = () => {
+        if (!confirm("Log out of this account?")) return;
+        removeOrLogoutAccount(u.id, true);
+      };
     } else if (activeSubPage === "chat") {
       const hasCustomWp = Boolean(localStorage.getItem(WALLPAPER_IMG_KEY));
       panel.innerHTML = `

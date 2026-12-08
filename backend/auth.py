@@ -45,6 +45,13 @@ class ProfileUpdateRequest(BaseModel):
     name: Optional[str] = None
     username: Optional[str] = None
     bio: Optional[str] = None
+    phone: Optional[str] = None
+    birthday: Optional[str] = None
+    birthdayPrivacy: Optional[str] = None
+    personalChannelId: Optional[int] = None
+    personalChannelTitle: Optional[str] = None
+    automationBot: Optional[str] = None
+    automationEnabled: Optional[bool] = None
 
 
 # ==================== HELPERS ====================
@@ -69,10 +76,41 @@ def make_initials(name: str) -> str:
     return "".join(parts).upper()[:2] or "U"
 
 
+def _urow(row, key: str, default=""):
+    try:
+        return row[key] if (key in row.keys() and row[key] is not None) else default
+    except Exception:
+        return default
+
+
+def ensure_account_extra_columns(conn):
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        for col_name, col_def in [
+            ("birthday", "TEXT DEFAULT ''"),
+            ("birthday_privacy", "TEXT DEFAULT 'contacts'"),
+            ("personal_channel_id", "INTEGER"),
+            ("personal_channel_title", "TEXT DEFAULT ''"),
+            ("automation_bot", "TEXT DEFAULT ''"),
+            ("automation_enabled", "INTEGER DEFAULT 0"),
+        ]:
+            if col_name not in cols:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
+        conn.commit()
+    except Exception:
+        pass
+
+
 def serialize_user(row) -> dict:
     return {
         "id": row["id"],
         "phone": row["phone"] or "",
+        "birthday": _urow(row, "birthday", ""),
+        "birthdayPrivacy": _urow(row, "birthday_privacy", "contacts") or "contacts",
+        "personalChannelId": _urow(row, "personal_channel_id", None),
+        "personalChannelTitle": _urow(row, "personal_channel_title", ""),
+        "automationBot": _urow(row, "automation_bot", ""),
+        "automationEnabled": bool(_urow(row, "automation_enabled", 0)),
         "username": "@" + row["username"].lstrip("@"),
         "name": row["name"],
         "initials": make_initials(row["name"]),
@@ -303,27 +341,91 @@ class PrivacyUpdateRequest(BaseModel):
 def update_profile(body: ProfileUpdateRequest, user: dict = Depends(get_current_user)):
     conn = get_conn()
     try:
-        new_name = (body.name if body.name is not None else user.get("name") or "").strip()[:64]
+        ensure_account_extra_columns(conn)
+        cur_row = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        if not cur_row:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        new_name = (body.name if body.name is not None else (cur_row["name"] or "")).strip()[:64]
         if not new_name:
             raise HTTPException(status_code=400, detail="Name cannot be empty")
 
         if body.username is not None and body.username.strip():
             new_username = clean_username(body.username)
         else:
-            new_username = str(user.get("username") or "").lstrip("@")
+            new_username = str(cur_row["username"] or "").lstrip("@")
 
-        taken = conn.execute(
-            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
-            (new_username, user["id"]),
-        ).fetchone()
-        if taken:
-            raise HTTPException(status_code=409, detail="This @username is already taken")
+        if new_username:
+            taken = conn.execute(
+                "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
+                (new_username, user["id"]),
+            ).fetchone()
+            if taken:
+                raise HTTPException(status_code=409, detail="This @username is already taken")
 
-        new_bio = (body.bio if body.bio is not None else user.get("bio") or "").strip()[:200]
+        new_phone = cur_row["phone"]
+        if body.phone is not None:
+            raw_phone = body.phone.strip()
+            if raw_phone:
+                new_phone = normalize_phone(raw_phone)
+                p_taken = conn.execute(
+                    "SELECT id FROM users WHERE phone = ? AND id != ?",
+                    (new_phone, user["id"]),
+                ).fetchone()
+                if p_taken:
+                    raise HTTPException(status_code=409, detail="This phone number is already linked to another account")
+
+        new_bio = (body.bio if body.bio is not None else (cur_row["bio"] or "")).strip()[:70]
+        new_bday = (body.birthday.strip()[:20] if body.birthday is not None else _urow(cur_row, "birthday", ""))
+
+        raw_bpriv = (body.birthdayPrivacy if body.birthdayPrivacy is not None else _urow(cur_row, "birthday_privacy", "contacts")).strip().lower()
+        new_bpriv = raw_bpriv if raw_bpriv in ("everybody", "contacts", "nobody") else "contacts"
+
+        new_ch_id = _urow(cur_row, "personal_channel_id", None)
+        new_ch_title = _urow(cur_row, "personal_channel_title", "")
+        if body.personalChannelId is not None:
+            if int(body.personalChannelId) <= 0:
+                new_ch_id = None
+                new_ch_title = ""
+            else:
+                new_ch_id = int(body.personalChannelId)
+                new_ch_title = (body.personalChannelTitle or "").strip()[:80]
+        elif body.personalChannelTitle is not None:
+            new_ch_title = body.personalChannelTitle.strip()[:80]
+
+        new_auto_bot = (
+            re.sub(r"[^a-zA-Z0-9_@]", "", body.automationBot.strip())[:40]
+            if body.automationBot is not None
+            else _urow(cur_row, "automation_bot", "")
+        )
+        new_auto_en = (
+            (1 if body.automationEnabled else 0)
+            if body.automationEnabled is not None
+            else (1 if _urow(cur_row, "automation_enabled", 0) else 0)
+        )
 
         conn.execute(
-            "UPDATE users SET name = ?, username = ?, bio = ? WHERE id = ?",
-            (new_name, new_username, new_bio, user["id"]),
+            """
+            UPDATE users
+            SET name = ?, username = ?, phone = ?, bio = ?,
+                birthday = ?, birthday_privacy = ?,
+                personal_channel_id = ?, personal_channel_title = ?,
+                automation_bot = ?, automation_enabled = ?
+            WHERE id = ?
+            """,
+            (
+                new_name,
+                new_username,
+                new_phone,
+                new_bio,
+                new_bday,
+                new_bpriv,
+                new_ch_id,
+                new_ch_title,
+                new_auto_bot,
+                new_auto_en,
+                user["id"],
+            ),
         )
         conn.commit()
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
