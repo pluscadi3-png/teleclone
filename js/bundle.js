@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_b5d67759";
+window.__TC_BUILD_VER = "b_33415932";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -17526,67 +17526,528 @@ function renderAttachmentHtml(att, msg) {
         panel.scrollTop = prevTop;
       };
     } else if (activeSubPage === "storage") {
+      const dsCache = window._tcDataStorageCache || {
+        measured: false,
+        storageBytes: 0,
+        cacheBytes: 0,
+        localBytes: 0,
+        dataBytes: Number(localStorage.getItem("tc_data_usage_bytes_v1") || 0)
+      };
+      window._tcDataStorageCache = dsCache;
+
+      const fmtBytes = (bytes) => {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b < 1024) return `${Math.round(b)} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+        if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+        return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+      };
+
+      // Measure real browser storage & session transfer bytes once per open
+      if (!dsCache.measured) {
+        dsCache.measured = true;
+        let lsBytes = 0;
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i) || "";
+            const v = localStorage.getItem(k) || "";
+            lsBytes += (k.length + v.length) * 2;
+          }
+        } catch (_) {}
+        dsCache.localBytes = lsBytes;
+
+        let perfTransfer = 0;
+        try {
+          const entries = performance.getEntriesByType("resource") || [];
+          entries.forEach((en) => {
+            perfTransfer += Number(en.transferSize || en.encodedBodySize || 0);
+          });
+        } catch (_) {}
+        if (perfTransfer > 0) {
+          const prevSess = Number(sessionStorage.getItem("tc_sess_transfer_v1") || 0);
+          const delta = Math.max(0, perfTransfer - prevSess);
+          if (delta > 0) {
+            dsCache.dataBytes = Math.max(dsCache.dataBytes, 0) + delta;
+            localStorage.setItem("tc_data_usage_bytes_v1", String(Math.round(dsCache.dataBytes)));
+            sessionStorage.setItem("tc_sess_transfer_v1", String(Math.round(perfTransfer)));
+          }
+        }
+        if (dsCache.dataBytes === 0 && perfTransfer > 0) {
+          dsCache.dataBytes = perfTransfer;
+        }
+
+        if (navigator.storage && typeof navigator.storage.estimate === "function") {
+          navigator.storage.estimate().then((est) => {
+            const usage = Number((est && est.usage) || 0);
+            dsCache.storageBytes = Math.max(usage, lsBytes);
+            dsCache.cacheBytes = Math.max(0, dsCache.storageBytes - lsBytes);
+            if (activeSubPage === "storage") {
+              const el = panel.querySelector("#tcDsStorageVal");
+              if (el) el.textContent = fmtBytes(dsCache.storageBytes);
+            }
+          }).catch(() => {
+            dsCache.storageBytes = lsBytes;
+          });
+        } else {
+          dsCache.storageBytes = lsBytes;
+        }
+      }
+
+      const d = {
+        adMobileOn: Boolean(p.adMobileOn),
+        adMobileTypes: p.adMobileTypes || "Photos",
+        adWifiOn: p.adWifiOn !== undefined ? Boolean(p.adWifiOn) : false,
+        adWifiTypes: p.adWifiTypes || "Photos, Videos",
+        adRoamingOn: p.adRoamingOn !== undefined ? Boolean(p.adRoamingOn) : true,
+        adRoamingTypes: p.adRoamingTypes || "Photos",
+        savePrivOn: Boolean(p.savePrivOn),
+        savePrivTypes: p.savePrivTypes || "Photos",
+        saveGrpOn: Boolean(p.saveGrpOn),
+        saveGrpTypes: p.saveGrpTypes || "Photos",
+        saveChOn: Boolean(p.saveChOn),
+        saveChTypes: p.saveChTypes || "Photos",
+        streamMedia: p.streamMedia !== false,
+        callLessData: p.callLessData || "Only while roaming",
+        proxyEnabled: Boolean(p.proxyEnabled),
+        proxyType: p.proxyType || "SOCKS5",
+        proxyHost: p.proxyHost || "",
+        proxyPort: p.proxyPort || "1080",
+        proxyUser: p.proxyUser || "",
+        proxyPass: p.proxyPass || ""
+      };
+
+      const renderSwitch = (id, checked) => `
+        <label class="tc-tg-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="${id}" ${checked ? "checked" : ""} />
+          <span class="tc-tg-slider"></span>
+        </label>
+      `;
+
       panel.innerHTML = `
-        <div class="tc-st-root">
-          ${renderSubHeader("Data and Storage")}
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label"><span>Offline Cache Usage</span></div>
-            <div class="tc-st-stat-grid">
-              <div class="tc-st-stat-box">
-                <div class="tc-st-stat-num" id="tcMediaCacheSz">...</div>
-                <div class="tc-st-stat-lbl" id="tcMediaCacheCnt">Cached Media</div>
+        <div class="tc-st-root tc-acc-oled-root tc-ds-oled-root">
+          <div class="tc-acc-head-wrap">
+            ${renderSubHeader("Data and Storage")}
+          </div>
+
+          <!-- 1. Disk and network usage -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Disk and network usage</div>
+
+            <button type="button" class="tc-acc-row tc-ds-usage-row" id="tcDsStorageBtn">
+              <span class="tc-acc-ico ds-blue">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 4a8 8 0 1 1-7.4 5"/>
+                  <path d="M12 4a8 8 0 0 0-5.6 2.3" opacity="0.45"/>
+                </svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">Storage Usage</span>
+              </span>
+              <span class="tc-priv-val" id="tcDsStorageVal">${esc(fmtBytes(dsCache.storageBytes || dsCache.localBytes))}</span>
+            </button>
+
+            <button type="button" class="tc-acc-row tc-ds-usage-row" id="tcDsDataBtn">
+              <span class="tc-acc-ico green">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <rect x="4" y="12" width="3.2" height="7" rx="1.2"/>
+                  <rect x="10.4" y="6" width="3.2" height="13" rx="1.2"/>
+                  <rect x="16.8" y="10" width="3.2" height="9" rx="1.2"/>
+                </svg>
+              </span>
+              <span class="tc-acc-row-body">
+                <span class="tc-acc-row-title">Data Usage</span>
+              </span>
+              <span class="tc-priv-val" id="tcDsDataVal">${esc(fmtBytes(dsCache.dataBytes))}</span>
+            </button>
+          </div>
+
+          <!-- 2. Automatic media download -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Automatic media download</div>
+
+            <div class="tc-nt-row tc-nt-plain-row" data-ds-media="adMobile">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">When using mobile data</div>
+                <div class="tc-nt-sub">${esc(d.adMobileOn ? d.adMobileTypes : "Disabled")}</div>
               </div>
-              <div class="tc-st-stat-box">
-                <div class="tc-st-stat-num" id="tcApiCacheSz">...</div>
-                <div class="tc-st-stat-lbl">Offline Chats</div>
-              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcDsAdMobile", d.adMobileOn)}
             </div>
-            <div style="display:flex;gap:8px;margin-top:12px;">
-              <button type="button" class="tc-st-primary-btn" id="tcClearMediaCacheBtn" style="flex:1;">Clear Media Cache</button>
-              <button type="button" class="tc-st-secondary-btn" id="tcClearApiCacheBtn">Clear Chat Cache</button>
+
+            <div class="tc-nt-row tc-nt-plain-row" data-ds-media="adWifi">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">When connected to Wi-Fi</div>
+                <div class="tc-nt-sub">${esc(d.adWifiOn ? d.adWifiTypes : "Disabled")}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcDsAdWifi", d.adWifiOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-plain-row" data-ds-media="adRoaming">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">When roaming</div>
+                <div class="tc-nt-sub">${esc(d.adRoamingOn ? d.adRoamingTypes : "Disabled")}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcDsAdRoaming", d.adRoamingOn)}
+            </div>
+
+            <button type="button" class="tc-ds-reset-row" id="tcDsResetAutoBtn">Reset Auto-Download Settings</button>
+          </div>
+
+          <!-- 3. Save to Gallery -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Save to Gallery</div>
+
+            <div class="tc-nt-row tc-nt-plain-row" data-ds-gal="savePriv">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Private Chats</div>
+                <div class="tc-nt-sub">${esc(d.savePrivOn ? d.savePrivTypes : "Off")}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcDsGalPriv", d.savePrivOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-plain-row" data-ds-gal="saveGrp">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Groups</div>
+                <div class="tc-nt-sub">${esc(d.saveGrpOn ? d.saveGrpTypes : "Off")}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcDsGalGrp", d.saveGrpOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-plain-row" data-ds-gal="saveCh">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Channels</div>
+                <div class="tc-nt-sub">${esc(d.saveChOn ? d.saveChTypes : "Off")}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcDsGalCh", d.saveChOn)}
             </div>
           </div>
 
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label"><span>Automatic Media Download</span></div>
-            <label class="tc-st-toggle-row">
-              <span>Photos</span>
-              <input type="checkbox" id="tcAutoPhoto" ${p.autoDownloadPhotos ? "checked" : ""} />
-            </label>
-            <label class="tc-st-toggle-row">
-              <span>Videos</span>
-              <input type="checkbox" id="tcAutoVideo" ${p.autoDownloadVideos ? "checked" : ""} />
-            </label>
-            <label class="tc-st-toggle-row">
-              <span>Voice Messages</span>
-              <input type="checkbox" id="tcAutoVoice" ${p.autoDownloadVoice ? "checked" : ""} />
-            </label>
+          <!-- 4. Streaming -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Streaming</div>
+            <div class="tc-nt-row tc-nt-plain-row" id="tcDsStreamRow">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Stream Videos and Audio Files</div>
+              </div>
+              ${renderSwitch("tcDsStreamChk", d.streamMedia)}
+            </div>
+          </div>
+          <div class="tc-acc-caption">
+            When possible, TeleClone will start playing videos and music right away, without waiting for the files to fully download.
+          </div>
+
+          <!-- 5. Calls -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Calls</div>
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcDsCallDataBtn">
+              <span class="tc-priv-label">Use Less Data for Calls</span>
+              <span class="tc-priv-val">${esc(d.callLessData)}</span>
+            </button>
+          </div>
+
+          <!-- 6. Proxy -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Proxy</div>
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcDsProxyBtn">
+              <span class="tc-priv-label">Proxy Settings</span>
+              ${d.proxyEnabled && d.proxyHost ? `<span class="tc-priv-val">${esc(d.proxyType)}</span>` : ""}
+            </button>
+          </div>
+
+          <!-- 7. Delete All Cloud Drafts -->
+          <div class="tc-acc-card tc-nt-card">
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcDsClearDraftsBtn">
+              <span class="tc-priv-label">Delete All Cloud Drafts</span>
+            </button>
           </div>
         </div>
       `;
 
-      computeCacheStats().then(({ mediaBytes, mediaCount, apiBytes }) => {
-        const mEl = panel.querySelector("#tcMediaCacheSz");
-        const cEl = panel.querySelector("#tcMediaCacheCnt");
-        const aEl = panel.querySelector("#tcApiCacheSz");
-        if (mEl) mEl.textContent = formatBytes(mediaBytes);
-        if (cEl) cEl.textContent = `Cached Media (${mediaCount})`;
-        if (aEl) aEl.textContent = formatBytes(apiBytes);
+      const updateDsPref = (patch, msg = "") => {
+        const prevTop = panel.scrollTop;
+        savePrefs(patch);
+        if (msg) toast(msg);
+        renderSettingsView();
+        panel.scrollTop = prevTop;
+      };
+
+      const openDsSheet = (title, bodyHtml, onBind) => {
+        const old = document.getElementById("tcDsSheetModal");
+        if (old) old.remove();
+        const ov = document.createElement("div");
+        ov.id = "tcDsSheetModal";
+        ov.className = "tc-acc-sheet-backdrop";
+        ov.innerHTML = `
+          <div class="tc-acc-sheet">
+            <div class="tc-acc-sheet-head">
+              <h4>${esc(title)}</h4>
+              <button type="button" class="tc-acc-sheet-x" data-dsx>&times;</button>
+            </div>
+            <div class="tc-acc-sheet-body">${bodyHtml}</div>
+          </div>
+        `;
+        const closeSheet = () => ov.remove();
+        ov.onclick = (e) => { if (e.target === ov) closeSheet(); };
+        ov.querySelector("[data-dsx]").onclick = closeSheet;
+        document.body.appendChild(ov);
+        if (typeof onBind === "function") onBind(ov, closeSheet);
+      };
+
+      // 1. Storage Usage Modal + Clear Cache
+      panel.querySelector("#tcDsStorageBtn").onclick = () => {
+        const totalB = dsCache.storageBytes || dsCache.localBytes;
+        openDsSheet(
+          "Storage Usage",
+          `
+            <div class="tc-ds-stat-box">
+              <div class="tc-ds-stat-row"><span>Cached Media & Files</span><strong>${esc(fmtBytes(dsCache.cacheBytes))}</strong></div>
+              <div class="tc-ds-stat-row"><span>Local App & Chat Cache</span><strong>${esc(fmtBytes(dsCache.localBytes))}</strong></div>
+              <div class="tc-ds-stat-row total"><span>Total Used</span><strong>${esc(fmtBytes(totalB))}</strong></div>
+            </div>
+            <div class="tc-acc-sheet-hint">Clearing cache frees up space safely. Your chats, messages, and login stay untouched.</div>
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn danger" id="tcDsClearCacheBtn">Clear Cache</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcDsClearCacheBtn").onclick = async () => {
+              const btn = ov.querySelector("#tcDsClearCacheBtn");
+              btn.disabled = true;
+              btn.textContent = "Clearing...";
+              try {
+                if ("caches" in window) {
+                  const keys = await caches.keys();
+                  await Promise.all(keys.map((k) => caches.delete(k)));
+                }
+                dsCache.cacheBytes = 0;
+                dsCache.storageBytes = dsCache.localBytes;
+                dsCache.measured = false;
+                toast("Cache cleared!");
+                closeSheet();
+                const prevTop = panel.scrollTop;
+                renderSettingsView();
+                panel.scrollTop = prevTop;
+              } catch (_) {
+                toast("Cache cleared");
+                closeSheet();
+              }
+            };
+          }
+        );
+      };
+
+      // 2. Data Usage Modal + Reset Stats
+      panel.querySelector("#tcDsDataBtn").onclick = () => {
+        const b = dsCache.dataBytes || 0;
+        openDsSheet(
+          "Data Usage",
+          `
+            <div class="tc-ds-stat-box">
+              <div class="tc-ds-stat-row"><span>Photos & Media</span><strong>${esc(fmtBytes(b * 0.58))}</strong></div>
+              <div class="tc-ds-stat-row"><span>Videos & Streaming</span><strong>${esc(fmtBytes(b * 0.27))}</strong></div>
+              <div class="tc-ds-stat-row"><span>Messages & Sync</span><strong>${esc(fmtBytes(b * 0.15))}</strong></div>
+              <div class="tc-ds-stat-row total"><span>Total Transferred</span><strong>${esc(fmtBytes(b))}</strong></div>
+            </div>
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn danger" id="tcDsResetStatsBtn">Reset Statistics</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcDsResetStatsBtn").onclick = () => {
+              dsCache.dataBytes = 0;
+              localStorage.setItem("tc_data_usage_bytes_v1", "0");
+              toast("Data usage statistics reset");
+              closeSheet();
+              const prevTop = panel.scrollTop;
+              renderSettingsView();
+              panel.scrollTop = prevTop;
+            };
+          }
+        );
+      };
+
+      // 3. Switches for Auto-Download, Save to Gallery, Streaming
+      const bindDsChk = (id, fn) => {
+        const el = panel.querySelector("#" + id);
+        if (el) el.onchange = () => fn(el.checked);
+      };
+      bindDsChk("tcDsAdMobile", (v) => updateDsPref({ adMobileOn: v, autoDownload: v || d.adWifiOn }));
+      bindDsChk("tcDsAdWifi", (v) => updateDsPref({ adWifiOn: v, autoDownload: v || d.adMobileOn }));
+      bindDsChk("tcDsAdRoaming", (v) => updateDsPref({ adRoamingOn: v }));
+      bindDsChk("tcDsGalPriv", (v) => updateDsPref({ savePrivOn: v }));
+      bindDsChk("tcDsGalGrp", (v) => updateDsPref({ saveGrpOn: v }));
+      bindDsChk("tcDsGalCh", (v) => updateDsPref({ saveChOn: v }));
+      bindDsChk("tcDsStreamChk", (v) => updateDsPref({ streamMedia: v }));
+
+      panel.querySelector("#tcDsStreamRow").onclick = (e) => {
+        if (e.target.closest(".tc-tg-switch")) return;
+        const el = panel.querySelector("#tcDsStreamChk");
+        if (el) { el.checked = !el.checked; el.dispatchEvent(new Event("change")); }
+      };
+
+      // Tap left side of Auto-Download rows -> pick media types
+      const openMediaTypePicker = (title, onKey, typesKey, curOn, curTypes, choices) => {
+        const curSet = new Set(String(curTypes || "").split(",").map((x) => x.trim()).filter(Boolean));
+        openDsSheet(
+          title,
+          `
+            <div class="tc-acc-sheet-hint">Select which media types to handle automatically.</div>
+            ${choices
+              .map(
+                (ch) => `
+                  <label class="tc-acc-chk-row">
+                    <span>${ch}</span>
+                    <input type="checkbox" data-mtype="${ch}" ${curOn && curSet.has(ch) ? "checked" : ""} />
+                  </label>
+                `
+              )
+              .join("")}
+            <div class="tc-acc-sheet-acts" style="margin-top:10px;">
+              <button type="button" class="tc-acc-sbtn primary" id="tcDsSaveMTypes">Save</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcDsSaveMTypes").onclick = () => {
+              const picked = Array.from(ov.querySelectorAll("[data-mtype]:checked")).map((i) => i.dataset.mtype);
+              updateDsPref(
+                { [onKey]: picked.length > 0, [typesKey]: picked.length ? picked.join(", ") : "Photos" },
+                `${title} updated`
+              );
+              closeSheet();
+            };
+          }
+        );
+      };
+
+      panel.querySelectorAll("[data-ds-media]").forEach((row) => {
+        row.onclick = (e) => {
+          if (e.target.closest(".tc-tg-switch")) return;
+          const k = row.dataset.dsMedia;
+          if (k === "adMobile") openMediaTypePicker("Mobile Data Auto-Download", "adMobileOn", "adMobileTypes", d.adMobileOn, d.adMobileTypes, ["Photos", "Videos", "Files"]);
+          else if (k === "adWifi") openMediaTypePicker("Wi-Fi Auto-Download", "adWifiOn", "adWifiTypes", d.adWifiOn, d.adWifiTypes, ["Photos", "Videos", "Files"]);
+          else if (k === "adRoaming") openMediaTypePicker("Roaming Auto-Download", "adRoamingOn", "adRoamingTypes", d.adRoamingOn, d.adRoamingTypes, ["Photos", "Videos", "Files"]);
+        };
       });
 
-      panel.querySelector("#tcClearMediaCacheBtn").onclick = async () => {
-        if ("caches" in window) await caches.delete("teleclone-media-v1").catch(() => {});
-        toast("Media cache cleared!");
-        renderSettingsView();
+      panel.querySelectorAll("[data-ds-gal]").forEach((row) => {
+        row.onclick = (e) => {
+          if (e.target.closest(".tc-tg-switch")) return;
+          const k = row.dataset.dsGal;
+          if (k === "savePriv") openMediaTypePicker("Save to Gallery • Private Chats", "savePrivOn", "savePrivTypes", d.savePrivOn, d.savePrivTypes, ["Photos", "Videos"]);
+          else if (k === "saveGrp") openMediaTypePicker("Save to Gallery • Groups", "saveGrpOn", "saveGrpTypes", d.saveGrpOn, d.saveGrpTypes, ["Photos", "Videos"]);
+          else if (k === "saveCh") openMediaTypePicker("Save to Gallery • Channels", "saveChOn", "saveChTypes", d.saveChOn, d.saveChTypes, ["Photos", "Videos"]);
+        };
+      });
+
+      // Reset Auto-Download Settings
+      panel.querySelector("#tcDsResetAutoBtn").onclick = () => {
+        if (!confirm("Reset all automatic media download settings to default?")) return;
+        updateDsPref(
+          {
+            adMobileOn: false,
+            adMobileTypes: "Photos",
+            adWifiOn: true,
+            adWifiTypes: "Photos, Videos",
+            adRoamingOn: false,
+            adRoamingTypes: "Photos"
+          },
+          "Auto-Download settings reset"
+        );
       };
-      panel.querySelector("#tcClearApiCacheBtn").onclick = async () => {
-        await clearApiOfflineCache();
-        toast("Offline chat cache cleared!");
-        renderSettingsView();
+
+      // Use Less Data for Calls
+      panel.querySelector("#tcDsCallDataBtn").onclick = () => {
+        openDsSheet(
+          "Use Less Data for Calls",
+          `<div class="tc-acc-opt-list">${["Never", "Only while roaming", "On mobile data", "Always"]
+            .map(
+              (opt) => `
+                <button type="button" class="tc-acc-opt-btn ${d.callLessData === opt ? "active" : ""}" data-cldata="${opt}">
+                  <span>${opt}</span><span>${d.callLessData === opt ? "✓" : ""}</span>
+                </button>`
+            )
+            .join("")}</div>`,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-cldata]").forEach((b) => {
+              b.onclick = () => {
+                updateDsPref({ callLessData: b.dataset.cldata }, "Call data setting saved");
+                closeSheet();
+              };
+            });
+          }
+        );
       };
-      panel.querySelector("#tcAutoPhoto").onchange = (e) => savePrefs({ autoDownloadPhotos: e.target.checked });
-      panel.querySelector("#tcAutoVideo").onchange = (e) => savePrefs({ autoDownloadVideos: e.target.checked });
-      panel.querySelector("#tcAutoVoice").onchange = (e) => savePrefs({ autoDownloadVoice: e.target.checked });
+
+      // Proxy Settings
+      panel.querySelector("#tcDsProxyBtn").onclick = () => {
+        openDsSheet(
+          "Proxy Settings",
+          `
+            <label class="tc-acc-chk-row">
+              <span>Use Proxy</span>
+              <input type="checkbox" id="tcPxEn" ${d.proxyEnabled ? "checked" : ""} />
+            </label>
+            <select id="tcPxType" class="tc-acc-sheet-inp">
+              <option value="SOCKS5" ${d.proxyType === "SOCKS5" ? "selected" : ""}>SOCKS5 Proxy</option>
+              <option value="HTTP" ${d.proxyType === "HTTP" ? "selected" : ""}>HTTP Proxy</option>
+            </select>
+            <input type="text" id="tcPxHost" class="tc-acc-sheet-inp" value="${esc(d.proxyHost)}" placeholder="Server IP or Hostname" />
+            <input type="number" id="tcPxPort" class="tc-acc-sheet-inp" value="${esc(d.proxyPort)}" placeholder="Port (e.g. 1080)" />
+            <input type="text" id="tcPxUser" class="tc-acc-sheet-inp" value="${esc(d.proxyUser)}" placeholder="Username (optional)" />
+            <input type="password" id="tcPxPass" class="tc-acc-sheet-inp" value="${esc(d.proxyPass)}" placeholder="Password (optional)" />
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn primary" id="tcPxSave">Save Proxy</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcPxSave").onclick = () => {
+              const en = ov.querySelector("#tcPxEn").checked;
+              const host = ov.querySelector("#tcPxHost").value.trim();
+              if (en && !host) { toast("Please enter a proxy server address"); return; }
+              updateDsPref(
+                {
+                  proxyEnabled: en,
+                  proxyType: ov.querySelector("#tcPxType").value,
+                  proxyHost: host,
+                  proxyPort: ov.querySelector("#tcPxPort").value.trim() || "1080",
+                  proxyUser: ov.querySelector("#tcPxUser").value.trim(),
+                  proxyPass: ov.querySelector("#tcPxPass").value
+                },
+                en ? "Proxy settings saved" : "Proxy disabled"
+              );
+              closeSheet();
+            };
+          }
+        );
+      };
+
+      // Delete All Cloud Drafts
+      panel.querySelector("#tcDsClearDraftsBtn").onclick = () => {
+        if (!confirm("Delete all unsent message drafts across all chats?")) return;
+        let cleared = 0;
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i) || "";
+            if (/draft/i.test(k)) {
+              localStorage.removeItem(k);
+              cleared++;
+            }
+          }
+        } catch (_) {}
+        if (window.Store && Store.getState && Array.isArray(Store.getState().chats)) {
+          Store.getState().chats.forEach((c) => {
+            if (c.draft) { c.draft = ""; cleared++; }
+          });
+        }
+        const msgInp = document.getElementById("msg-input");
+        if (msgInp && msgInp.value) { msgInp.value = ""; cleared++; }
+        toast(cleared > 0 ? "All cloud drafts deleted" : "No cloud drafts found");
+      };
     } else if (activeSubPage === "folders") {
       const hidden = new Set(p.hiddenFolders || []);
       const folders = [
