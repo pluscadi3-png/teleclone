@@ -633,16 +633,18 @@
           triggerAvatarHydrate();
           return;
         }
-        if (!isHydratingAvatars) scheduleHydrate();
-      }, 160);
+        if (!isHydratingAvatars && !document.hidden) scheduleHydrate();
+      }, 280);
     };
     const observer = new MutationObserver(triggerAvatarHydrate);
     observer.observe(document.body, { childList: true, subtree: true });
 
     window.addEventListener("focus", refreshAvatarMap);
     refreshAvatarMap();
-    // Har 5 second par fresh avatars sync kar lein (agar koi aur user DP badle)
-    setInterval(refreshAvatarMap, 5000);
+    // Har 30 second par fresh avatars sync kar lein (sirf jab tab visible ho)
+    setInterval(() => {
+      if (!document.hidden && !window._tcIsScrolling) refreshAvatarMap();
+    }, 30000);
   }
   // ==================== 8. FULL-SIZE PROFILE PHOTO VIEWER + DOWNLOAD ====================
   async function downloadProfileImage(url, label) {

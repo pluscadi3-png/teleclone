@@ -1,11 +1,11 @@
-const SHELL_CACHE = "teleclone-shell-b_4b2a2ee7";
+const SHELL_CACHE = "teleclone-shell-b_d9a55c9e";
 const API_CACHE = "teleclone-api-v2";
 const MEDIA_CACHE = "teleclone-media-v1";
 const MAX_MEDIA_CACHE_ITEMS = 180;
 const PRECACHE_URLS = [
   "/",
-  "/css/bundle.css?v=b_4b2a2ee7",
-  "/js/bundle.js?v=b_4b2a2ee7",
+  "/css/bundle.css?v=b_d9a55c9e",
+  "/js/bundle.js?v=b_d9a55c9e",
   "/logo.png"
 ];
 

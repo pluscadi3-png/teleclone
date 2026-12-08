@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_4b2a2ee7";
+window.__TC_BUILD_VER = "b_d9a55c9e";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -1364,59 +1364,231 @@ window.__TC_BUILD_VER = "b_4b2a2ee7";
   function renderChatList() {
     const state = Store.getState();
     const chats = getFilteredChats();
+    const listEl = els.chatList;
+    if (!listEl) return;
 
     if (chats.length === 0) {
-      els.chatList.innerHTML = `
-        <div class="chat-list-empty">
-          ${state.searchQuery ? "No matching chats or @bots found." : "No chats in this folder."}
-        </div>
-      `;
+      const emptyMsg = state.searchQuery ? "No matching chats or @bots found." : "No chats in this folder.";
+      const emptySig = `EMPTY|${emptyMsg}`;
+      if (listEl.dataset.tcListSig === emptySig && listEl.querySelector(".chat-list-empty")) {
+        return;
+      }
+      listEl.querySelectorAll(":scope > .chat-item").forEach((n) => n.remove());
+      listEl.dataset.tcListSig = emptySig;
+      let emptyEl = listEl.querySelector(":scope > .chat-list-empty");
+      if (!emptyEl) {
+        const skel = listEl.querySelector("#tcChatsSkeleton");
+        if (skel) skel.remove();
+        emptyEl = document.createElement("div");
+        emptyEl.className = "chat-list-empty";
+        listEl.appendChild(emptyEl);
+      }
+      if (emptyEl.textContent !== emptyMsg) emptyEl.textContent = emptyMsg;
       return;
     }
 
-    els.chatList.innerHTML = chats
-      .map((chat) => {
-        const isActive = state.activeChatId === chat.id;
-        const senderPrefix = chat.lastSender
-          ? `<span class="msg-sender">${escapeHtml(chat.lastSender)}: </span>`
-          : "";
+    const activeIdStr = state.activeChatId != null ? String(state.activeChatId) : "";
+    const viewingArchFlag = state.viewingArchive ? 1 : 0;
 
-        return `
-        <div class="chat-item ${isActive ? "active" : ""}" data-chat-id="${escapeHtml(chat.id)}">
-          <div class="chat-avatar-wrap">
-            <div class="avatar avatar-md" style="background:${chat.avatarColor}">
-              ${escapeHtml(chat.initials)}
-            </div>
-            ${chat.online ? '<span class="online-indicator"></span>' : ""}
+    // Full list signature check -> skip DOM completely if nothing changed
+    const listSig =
+      `${activeIdStr}|${viewingArchFlag}|` +
+      chats
+        .map((c) =>
+          [
+            c.id,
+            c.name || "",
+            c.initials || "",
+            c.avatarColor || "",
+            c.avatarUrl || "",
+            c.online ? 1 : 0,
+            c.isBot ? 1 : 0,
+            c.verified ? 1 : 0,
+            c.muted ? 1 : 0,
+            c.pinned ? 1 : 0,
+            c.unreadCount || 0,
+            c.lastTime || "",
+            c.lastSender || "",
+            c.lastMessage || ""
+          ].join("~")
+        )
+        .join("||");
+
+    const existingRows = Array.from(listEl.querySelectorAll(":scope > .chat-item[data-chat-id]"));
+    if (listEl.dataset.tcListSig === listSig && existingRows.length === chats.length) {
+      return;
+    }
+    listEl.dataset.tcListSig = listSig;
+
+    // Remove loading skeleton or empty placeholder without touching injected banners
+    const skel = listEl.querySelector("#tcChatsSkeleton");
+    if (skel) skel.remove();
+    const emptyEl = listEl.querySelector(":scope > .chat-list-empty");
+    if (emptyEl) emptyEl.remove();
+
+    const rowMap = new Map();
+    existingRows.forEach((r) => rowMap.set(String(r.dataset.chatId), r));
+    const validIds = new Set(chats.map((c) => String(c.id)));
+    existingRows.forEach((r) => {
+      if (!validIds.has(String(r.dataset.chatId))) r.remove();
+    });
+
+    const patchRow = (row, chat, isActive) => {
+      if (row.classList.contains("active") !== isActive) {
+        row.classList.toggle("active", isActive);
+      }
+
+      const rowSig = [
+        chat.name || "",
+        chat.initials || "",
+        chat.avatarColor || "",
+        chat.avatarUrl || "",
+        chat.online ? 1 : 0,
+        chat.isBot ? 1 : 0,
+        chat.verified ? 1 : 0,
+        chat.muted ? 1 : 0,
+        chat.pinned && !state.viewingArchive ? 1 : 0,
+        chat.unreadCount || 0,
+        chat.lastTime || "",
+        chat.lastSender || "",
+        chat.lastMessage || ""
+      ].join("|");
+
+      if (row.dataset.tcRowSig === rowSig) return;
+      row.dataset.tcRowSig = rowSig;
+
+      // 1. Avatar (preserve existing <img> so profile photos never flash)
+      const avWrap = row.querySelector(".chat-avatar-wrap");
+      const avEl = avWrap && avWrap.querySelector(".avatar");
+      if (avEl) {
+        if (chat.avatarColor && avEl.style.background !== chat.avatarColor) {
+          avEl.style.background = chat.avatarColor;
+        }
+        const avUrl = chat.avatarUrl || "";
+        const curImg = avEl.querySelector("img");
+        if (avUrl) {
+          if (!curImg || curImg.getAttribute("src") !== avUrl) {
+            avEl.innerHTML = `<img src="${escapeHtml(avUrl)}" alt="" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+          }
+        } else if (!curImg) {
+          const nextInit = chat.initials || "";
+          if (avEl.textContent !== nextInit) avEl.textContent = nextInit;
+        }
+      }
+
+      // 2. Online dot
+      if (avWrap) {
+        const dot = avWrap.querySelector(".online-indicator");
+        if (chat.online && !dot) {
+          const span = document.createElement("span");
+          span.className = "online-indicator";
+          avWrap.appendChild(span);
+        } else if (!chat.online && dot) {
+          dot.remove();
+        }
+      }
+
+      // 3. Name + badges
+      const nameWrap = row.querySelector(".chat-name-wrap");
+      if (nameWrap) {
+        const nameSig = `${chat.name || ""}|${chat.isBot ? 1 : 0}|${chat.verified ? 1 : 0}|${chat.muted ? 1 : 0}`;
+        if (nameWrap.dataset.tcNameSig !== nameSig) {
+          nameWrap.dataset.tcNameSig = nameSig;
+          nameWrap.innerHTML = `
+            <span class="chat-name">${escapeHtml(chat.name)}</span>
+            ${chat.isBot ? '<span class="bot-badge">BOT</span>' : ""}
+            ${chat.verified ? '<span class="verified-badge" title="Verified">✔</span>' : ""}
+            ${chat.muted ? '<span class="mute-icon" title="Muted">🔇</span>' : ""}
+          `;
+        }
+      }
+
+      // 4. Time
+      const timeEl = row.querySelector(".chat-time");
+      const nextTime = chat.lastTime || "";
+      if (timeEl && timeEl.textContent !== nextTime) {
+        timeEl.textContent = nextTime;
+      }
+
+      // 5. Last message
+      const msgEl = row.querySelector(".chat-last-msg");
+      if (msgEl) {
+        const msgSig = `${chat.lastSender || ""}|${chat.lastMessage || ""}`;
+        if (msgEl.dataset.tcMsgSig !== msgSig) {
+          msgEl.dataset.tcMsgSig = msgSig;
+          const senderPrefix = chat.lastSender
+            ? `<span class="msg-sender">${escapeHtml(chat.lastSender)}: </span>`
+            : "";
+          msgEl.innerHTML = `${senderPrefix}${escapeHtml(chat.lastMessage)}`;
+        }
+      }
+
+      // 6. Pin & unread badge
+      const metaEl = row.querySelector(".chat-meta-right");
+      if (metaEl) {
+        const showPin = Boolean(chat.pinned && !state.viewingArchive);
+        const unread = Number(chat.unreadCount || 0);
+        const metaSig = `${showPin ? 1 : 0}|${unread}|${chat.muted ? 1 : 0}`;
+        if (metaEl.dataset.tcMetaSig !== metaSig) {
+          metaEl.dataset.tcMetaSig = metaSig;
+          metaEl.innerHTML = `
+            ${showPin ? '<span class="pin-icon" title="Pinned">📌</span>' : ""}
+            ${unread > 0 ? `<span class="badge ${chat.muted ? "badge-muted" : ""}">${unread}</span>` : ""}
+          `;
+        }
+      }
+    };
+
+    const createRow = (chat, isActive) => {
+      const el = document.createElement("div");
+      el.className = `chat-item${isActive ? " active" : ""}`;
+      el.dataset.chatId = String(chat.id);
+      el.innerHTML = `
+        <div class="chat-avatar-wrap">
+          <div class="avatar avatar-md" style="background:${chat.avatarColor}"></div>
+        </div>
+        <div class="chat-content">
+          <div class="chat-top-row">
+            <div class="chat-name-wrap"></div>
+            <span class="chat-time"></span>
           </div>
-
-          <div class="chat-content">
-            <div class="chat-top-row">
-              <div class="chat-name-wrap">
-                <span class="chat-name">${escapeHtml(chat.name)}</span>
-                ${chat.isBot ? '<span class="bot-badge">BOT</span>' : ""}
-                ${chat.verified ? '<span class="verified-badge" title="Verified">✔</span>' : ""}
-                ${chat.muted ? '<span class="mute-icon" title="Muted">🔇</span>' : ""}
-              </div>
-              <span class="chat-time">${escapeHtml(chat.lastTime)}</span>
-            </div>
-
-            <div class="chat-bottom-row">
-              <div class="chat-last-msg">${senderPrefix}${escapeHtml(chat.lastMessage)}</div>
-              <div class="chat-meta-right">
-                ${chat.pinned && !state.viewingArchive ? '<span class="pin-icon" title="Pinned">📌</span>' : ""}
-                ${
-                  chat.unreadCount > 0
-                    ? `<span class="badge ${chat.muted ? "badge-muted" : ""}">${chat.unreadCount}</span>`
-                    : ""
-                }
-              </div>
-            </div>
+          <div class="chat-bottom-row">
+            <div class="chat-last-msg"></div>
+            <div class="chat-meta-right"></div>
           </div>
         </div>
       `;
-      })
-      .join("");
+      patchRow(el, chat, isActive);
+      return el;
+    };
+
+    // Reconcile order in-place without moving untouched nodes or disturbing top banners
+    let cursor = null;
+    chats.forEach((chat, idx) => {
+      const cid = String(chat.id);
+      const isActive = activeIdStr === cid;
+      let row = rowMap.get(cid);
+      if (row) {
+        patchRow(row, chat, isActive);
+      } else {
+        row = createRow(chat, isActive);
+      }
+
+      if (idx === 0) {
+        const firstChatRow = listEl.querySelector(":scope > .chat-item");
+        if (firstChatRow && firstChatRow !== row) {
+          listEl.insertBefore(row, firstChatRow);
+        } else if (row.parentNode !== listEl) {
+          listEl.appendChild(row);
+        }
+      } else {
+        const expectedNext = cursor.nextElementSibling;
+        if (expectedNext !== row) {
+          listEl.insertBefore(row, expectedNext);
+        }
+      }
+      cursor = row;
+    });
   }
 
   // ==================== RIGHT WORKSPACE PREVIEW (MODULE 2 HOOK) ====================
@@ -11204,16 +11376,18 @@ function renderAttachmentHtml(att, msg) {
           triggerAvatarHydrate();
           return;
         }
-        if (!isHydratingAvatars) scheduleHydrate();
-      }, 160);
+        if (!isHydratingAvatars && !document.hidden) scheduleHydrate();
+      }, 280);
     };
     const observer = new MutationObserver(triggerAvatarHydrate);
     observer.observe(document.body, { childList: true, subtree: true });
 
     window.addEventListener("focus", refreshAvatarMap);
     refreshAvatarMap();
-    // Har 5 second par fresh avatars sync kar lein (agar koi aur user DP badle)
-    setInterval(refreshAvatarMap, 5000);
+    // Har 30 second par fresh avatars sync kar lein (sirf jab tab visible ho)
+    setInterval(() => {
+      if (!document.hidden && !window._tcIsScrolling) refreshAvatarMap();
+    }, 30000);
   }
   // ==================== 8. FULL-SIZE PROFILE PHOTO VIEWER + DOWNLOAD ====================
   async function downloadProfileImage(url, label) {
