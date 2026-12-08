@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_552493d5";
+window.__TC_BUILD_VER = "b_d5674b76";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -9046,7 +9046,7 @@ function renderAttachmentHtml(att, msg) {
       `;
     }
 
-    const hasInfoRows = state.isBot ? Boolean(state.username) : Boolean(state.phone || state.username || state.bio);
+    const hasInfoRows = state.isBot ? Boolean(state.username) : Boolean(state.phone || state.username || state.bio || state.birthday || state.personalChannelId);
 
     overlay.innerHTML = `
       <div class="tc-up-container">
@@ -9133,6 +9133,39 @@ function renderAttachmentHtml(att, msg) {
                     `
                     : ""
                 }
+                ${
+                  !state.isBot && !state.isGroupOrChannel && state.birthday
+                    ? `
+                      <div class="tc-up-info-row" data-up-copy="${esc(state.birthday)}" data-up-lbl="Birthday">
+                        <div class="tc-up-info-left">
+                          <div class="tc-up-info-val">🎂 ${esc(
+                            (() => {
+                              const m = String(state.birthday).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                              if (!m) return state.birthday;
+                              const mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+                              return parseInt(m[3], 10) + " " + mo + " " + m[1];
+                            })()
+                          )}</div>
+                          <div class="tc-up-info-lbl">Birthday</div>
+                        </div>
+                      </div>
+                    `
+                    : ""
+                }
+                ${
+                  !state.isBot && !state.isGroupOrChannel && state.personalChannelId && state.personalChannelTitle
+                    ? `
+                      <button type="button" class="tc-up-info-row tc-pf-ch-row" id="tcUpOpenPersonalCh" data-up-pch="${esc(state.personalChannelId)}">
+                        <span class="tc-pf-ch-ico">📢</span>
+                        <span class="tc-pf-ch-body">
+                          <span class="tc-up-info-val">${esc(state.personalChannelTitle)}</span>
+                          <span class="tc-up-info-lbl">Personal Channel</span>
+                        </span>
+                        <span class="tc-pf-ch-chev">&rsaquo;</span>
+                      </button>
+                    `
+                    : ""
+                }
               </div>
             `
             : ""
@@ -9216,6 +9249,27 @@ function renderAttachmentHtml(att, msg) {
       };
     }
 
+    const upPchBtn = overlay.querySelector("#tcUpOpenPersonalCh");
+    if (upPchBtn) {
+      upPchBtn.onclick = async () => {
+        const cid = String(upPchBtn.dataset.upPch || "");
+        if (!cid) return;
+        const exists = window.Store && Store.getChatById && Store.getChatById(cid);
+        if (!exists) {
+          try {
+            await apiReq(`/api/chats/${cid}/join`, { method: "POST" });
+            if (window.LiveBridge && typeof window.LiveBridge.refreshChats === "function") {
+              await window.LiveBridge.refreshChats();
+            }
+          } catch (_) {}
+        }
+        closePeerProfile();
+        if (window.App && typeof window.App.openChat === "function") {
+          window.App.openChat(cid);
+        }
+      };
+    }
+
     overlay.querySelectorAll("[data-up-copy]").forEach((el) => {
       el.onclick = () => {
         navigator.clipboard?.writeText(el.dataset.upCopy).catch(() => {});
@@ -9289,13 +9343,18 @@ function renderAttachmentHtml(att, msg) {
         if (u.bio !== undefined || u.about !== undefined || u.description !== undefined) {
           state.bio = u.bio || u.about || u.description || "";
         }
-        if (u.avatarUrl || u.avatar_url || u.avatar) {
+        if (!state.isGroupOrChannel && (u.avatarUrl !== undefined || u.avatar_url !== undefined || u.avatar !== undefined)) {
+          state.avatarUrl = u.avatarUrl || u.avatar_url || u.avatar || "";
+        } else if (u.avatarUrl || u.avatar_url || u.avatar) {
           state.avatarUrl = u.avatarUrl || u.avatar_url || u.avatar;
         }
         if (u.online !== undefined) state.online = Boolean(u.online);
-        if (u.lastSeen || u.statusText || u.status) {
-          state.lastSeen = u.lastSeen || u.statusText || u.status;
+        if (u.lastSeen || u.last_seen || u.statusText || u.status) {
+          state.lastSeen = u.lastSeen || u.last_seen || u.statusText || u.status;
         }
+        state.birthday = u.birthday || "";
+        state.personalChannelId = u.personalChannelId || u.personal_channel_id || null;
+        state.personalChannelTitle = u.personalChannelTitle || u.personal_channel_title || "";
         if (!state.userId) {
           state.userId = u.userId || u.user_id || u.peerUserId || u.otherUserId || null;
         }
@@ -9389,6 +9448,9 @@ function renderAttachmentHtml(att, msg) {
       username: String(chat.username || "").replace(/^@/, ""),
       phone: chat.phone || "",
       bio: chat.bio || chat.description || "",
+      birthday: "",
+      personalChannelId: null,
+      personalChannelTitle: "",
       avatarUrl: chat.avatarUrl || "",
       color: chat.color || "linear-gradient(135deg,#334155,#1e293b)",
       online: Boolean(chat.online),
@@ -9437,6 +9499,9 @@ function renderAttachmentHtml(att, msg) {
       username: cleanUname,
       phone: "",
       bio: "",
+      birthday: "",
+      personalChannelId: null,
+      personalChannelTitle: "",
       avatarUrl: "",
       color: "linear-gradient(135deg,#334155,#1e293b)",
       online: false,
@@ -18698,6 +18763,9 @@ function renderAttachmentHtml(att, msg) {
           username: String(u.username || "").replace(/^@/, ""),
           phone: u.phone || "",
           bio: u.bio || "",
+          birthday: u.birthday || "",
+          personalChannelId: u.personalChannelId || null,
+          personalChannelTitle: u.personalChannelTitle || "",
           avatarUrl: u.avatarUrl || u.avatar_url || "",
           color: u.avatarColor || u.avatar_color || "linear-gradient(135deg,#6366f1,#3b82f6)"
         };
@@ -19266,6 +19334,37 @@ function renderAttachmentHtml(att, msg) {
               `
               : ""
           }
+          ${
+            u.birthday
+              ? `
+                <div class="tc-pf-info-row" data-copy-val="${esc(u.birthday)}" data-copy-lbl="Birthday">
+                  <div class="tc-pf-info-val">🎂 ${esc(
+                    (() => {
+                      const m = String(u.birthday).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                      if (!m) return u.birthday;
+                      const mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+                      return parseInt(m[3], 10) + " " + mo + " " + m[1];
+                    })()
+                  )}</div>
+                  <div class="tc-pf-info-lbl">Birthday</div>
+                </div>
+              `
+              : ""
+          }
+          ${
+            u.personalChannelId && u.personalChannelTitle
+              ? `
+                <button type="button" class="tc-pf-info-row tc-pf-ch-row" id="tcPfOpenPersonalCh" data-pch-id="${esc(u.personalChannelId)}">
+                  <span class="tc-pf-ch-ico">📢</span>
+                  <span class="tc-pf-ch-body">
+                    <span class="tc-pf-info-val">${esc(u.personalChannelTitle)}</span>
+                    <span class="tc-pf-info-lbl">Personal Channel</span>
+                  </span>
+                  <span class="tc-pf-ch-chev">&rsaquo;</span>
+                </button>
+              `
+              : ""
+          }
         </div>
 
         <div class="tc-pf-tabs-wrap">
@@ -19321,6 +19420,19 @@ function renderAttachmentHtml(att, msg) {
       if (window.TCProSettings) window.TCProSettings.openSettings();
       else document.querySelector('.bottom-nav-item[data-btab="settings"]')?.click();
     };
+
+    const pchBtn = panel.querySelector("#tcPfOpenPersonalCh");
+    if (pchBtn) {
+      pchBtn.onclick = () => {
+        const cid = String(pchBtn.dataset.pchId || "");
+        if (!cid) return;
+        const chatsTab = document.querySelector('.bottom-nav-item[data-tab="chats"], [data-nav-tab="chats"]');
+        if (chatsTab) chatsTab.click();
+        if (window.App && typeof window.App.openChat === "function") {
+          window.App.openChat(cid);
+        }
+      };
+    }
 
     panel.querySelectorAll(".tc-pf-info-row[data-copy-val]").forEach((row) => {
       row.onclick = () => {

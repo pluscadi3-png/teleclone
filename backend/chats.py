@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from pydantic import BaseModel
 
 from backend.auth import get_current_user, make_initials
-from .auth import get_current_user, can_view_phone 
+from .auth import get_current_user, can_view_phone, can_view_privacy_field, get_privacy_flags_for_viewer 
 from backend.database import get_conn
 from backend.ws_manager import ws_manager
 from backend.push import notify_chat_message
@@ -228,11 +228,12 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
             name = f"🔒 {peer['name']}" if chat_type == "secret" else peer["name"]
             username = "@" + peer["username"].lstrip("@")
             avatar_color = peer["avatar_color"]
-            avatar_url = peer["avatar_url"] if "avatar_url" in peer.keys() and peer["avatar_url"] else ""
-            description = peer["bio"] or ""
             is_bot = bool(peer["is_bot"])
             verified = bool(peer["verified"])
-            online = ws_manager.is_online(peer["id"])
+            pflags = get_privacy_flags_for_viewer(conn, peer["id"], user_id, is_bot=is_bot)
+            avatar_url = (peer["avatar_url"] if "avatar_url" in peer.keys() and peer["avatar_url"] else "") if pflags["profilePhoto"] else ""
+            description = (peer["bio"] or "") if pflags["bio"] else ""
+            online = ws_manager.is_online(peer["id"]) if pflags["lastSeen"] else False
             if is_bot:
                 status_text = "bot"
                 bot_commands = safe_json(peer["bot_commands_json"], [])
@@ -246,9 +247,11 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
                     status_text = "blocked"
                 elif blocked_me:
                     online = False
+                    avatar_url = ""
+                    description = ""
                     status_text = "last seen a long time ago"
                 else:
-                    status_text = "online" if online else "last seen recently"
+                    status_text = ("online" if online else "last seen recently") if pflags["lastSeen"] else "last seen recently"
     else:
         # Group or Channel
         avatar_url = chat["avatar_url"] if "avatar_url" in chat.keys() and chat["avatar_url"] else ""
@@ -280,7 +283,7 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
                 "color": r["avatar_color"],
                 "role": r["role"].capitalize(),
                 "isBot": bool(r["is_bot"]),
-                "avatarUrl": r["avatar_url"] or "",
+                "avatarUrl": (r["avatar_url"] or "") if can_view_privacy_field(conn, r["id"], user_id, "profilePhotoPrivacy", is_bot=bool(r["is_bot"])) else "",
             }
             for r in m_rows
         ]
@@ -478,11 +481,12 @@ def serialize_chats_bulk(conn, user_id: int) -> list:
                 name = f"\U0001F512 {peer['name']}" if chat_type == "secret" else peer["name"]
                 username = "@" + peer["username"].lstrip("@")
                 avatar_color = peer["avatar_color"]
-                avatar_url = peer["avatar_url"] if "avatar_url" in p_keys and peer["avatar_url"] else ""
-                description = peer["bio"] or ""
                 is_bot = bool(peer["is_bot"])
                 verified = bool(peer["verified"])
-                online = ws_manager.is_online(peer["id"])
+                pflags = get_privacy_flags_for_viewer(conn, peer["id"], user_id, is_bot=is_bot)
+                avatar_url = (peer["avatar_url"] if "avatar_url" in p_keys and peer["avatar_url"] else "") if pflags["profilePhoto"] else ""
+                description = (peer["bio"] or "") if pflags["bio"] else ""
+                online = ws_manager.is_online(peer["id"]) if pflags["lastSeen"] else False
                 if is_bot:
                     status_text = "bot"
                     bot_commands = safe_json(peer["bot_commands_json"], [])
@@ -496,9 +500,11 @@ def serialize_chats_bulk(conn, user_id: int) -> list:
                         status_text = "blocked"
                     elif blocked_me:
                         online = False
+                        avatar_url = ""
+                        description = ""
                         status_text = "last seen a long time ago"
                     else:
-                        status_text = "online" if online else "last seen recently"
+                        status_text = ("online" if online else "last seen recently") if pflags["lastSeen"] else "last seen recently"
         else:
             avatar_url = chat["avatar_url"] if "avatar_url" in chat_keys and chat["avatar_url"] else ""
             online_count = sum(1 for r in c_members if ws_manager.is_online(r["id"]))
@@ -516,7 +522,7 @@ def serialize_chats_bulk(conn, user_id: int) -> list:
                     "color": r["avatar_color"],
                     "role": (r["_cm_role"] or "member").capitalize(),
                     "isBot": bool(r["is_bot"]),
-                    "avatarUrl": (r["avatar_url"] if "avatar_url" in r.keys() and r["avatar_url"] else ""),
+                    "avatarUrl": (r["avatar_url"] if "avatar_url" in r.keys() and r["avatar_url"] else "") if can_view_privacy_field(conn, r["id"], user_id, "profilePhotoPrivacy", is_bot=bool(r["is_bot"])) else "",
                 }
                 for r in c_members
             ]
@@ -603,9 +609,11 @@ def global_search(q: str = Query(default="", min_length=1), user: dict = Depends
     term = f"%{q.strip().lstrip('@')}%"
     conn = get_conn()
     try:
+        ucols_s = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        av_col_s = ", avatar_url" if "avatar_url" in ucols_s else ""
         u_rows = conn.execute(
-            """
-            SELECT id, name, username, bio, avatar_color, is_bot, verified
+            f"""
+            SELECT id, name, username, bio, avatar_color, is_bot, verified{av_col_s}
             FROM users
             WHERE id != ? AND (username LIKE ? OR name LIKE ? OR phone LIKE ?)
             LIMIT 20
@@ -623,23 +631,22 @@ def global_search(q: str = Query(default="", min_length=1), user: dict = Depends
             (term, term),
         ).fetchall()
 
-        users = [
-            {
+        users = []
+        for u in u_rows:
+            pf_s = get_privacy_flags_for_viewer(conn, u["id"], user["id"], is_bot=bool(u["is_bot"]))
+            u_av = (u["avatar_url"] if "avatar_url" in u.keys() and u["avatar_url"] else "") if pf_s["profilePhoto"] else ""
+            users.append({
                 "id": u["id"],
                 "name": u["name"],
                 "username": "@" + u["username"].lstrip("@"),
                 "initials": "🤖" if u["username"].lower() == "botfather" else make_initials(u["name"]),
-                "bio": u["bio"] or "",
+                "bio": (u["bio"] or "") if pf_s["bio"] else "",
                 "avatarColor": u["avatar_color"],
-                
-            
-                
+                "avatarUrl": u_av,
                 "isBot": bool(u["is_bot"]),
                 "verified": bool(u["verified"]),
-                "online": ws_manager.is_online(u["id"]),
-            }
-            for u in u_rows
-        ]
+                "online": ws_manager.is_online(u["id"]) if pf_s["lastSeen"] else False,
+            })
         channels = [
             {
                 "id": c["id"],
@@ -740,6 +747,10 @@ async def create_group(body: CreateGroupRequest, user: dict = Depends(get_curren
                 continue
             u = conn.execute("SELECT id, is_bot FROM users WHERE id = ?", (mid,)).fetchone()
             if u:
+                if not u["is_bot"]:
+                    is_blk = conn.execute("SELECT 1 FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?", (mid, user["id"])).fetchone()
+                    if is_blk or not can_view_privacy_field(conn, mid, user["id"], "invitesPrivacy"):
+                        continue
                 role = "admin" if u["is_bot"] else "member"
                 cur.execute(
                     "INSERT OR IGNORE INTO chat_members (chat_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
@@ -828,6 +839,17 @@ async def add_member(chat_id: int, body: AddMemberRequest, user: dict = Depends(
 
         if not target:
             raise HTTPException(status_code=404, detail="User or bot not found")
+
+        if not target["is_bot"] and int(target["id"]) != int(user["id"]):
+            is_blk = conn.execute(
+                "SELECT 1 FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?",
+                (target["id"], user["id"]),
+            ).fetchone()
+            if is_blk or not can_view_privacy_field(conn, target["id"], user["id"], "invitesPrivacy"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="This user's privacy settings prevent you from adding them to groups",
+                )
 
         role = "admin" if target["is_bot"] else "member"
         conn.execute(
@@ -1654,15 +1676,39 @@ def get_chat_info(chat_id: int, user: dict = Depends(get_current_user)):
                                 break
             if u_row:
                 u = dict(u_row)
+                is_bot_u = bool(u.get("is_bot", 0))
+                pf = get_privacy_flags_for_viewer(conn, u.get("id"), user["id"], is_bot=is_bot_u)
+                blocked_me_u = bool(
+                    conn.execute(
+                        "SELECT 1 FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?",
+                        (u.get("id"), user["id"]),
+                    ).fetchone()
+                )
+                is_on_u = ws_manager.is_online(u.get("id")) if (pf["lastSeen"] and not blocked_me_u) else False
+                if blocked_me_u:
+                    ls_txt = "last seen a long time ago"
+                elif is_bot_u:
+                    ls_txt = "bot"
+                elif not pf["lastSeen"]:
+                    ls_txt = "last seen recently"
+                else:
+                    ls_txt = "online" if is_on_u else (u.get("last_seen") or u.get("status") or "last seen recently")
+                vis_av = (u.get("avatar_url") or u.get("avatar") or "") if (pf["profilePhoto"] and not blocked_me_u) else ""
                 other_user = {
                     "id": u.get("id"),
                     "name": u.get("display_name") or u.get("name") or u.get("full_name") or u.get("username") or "User",
                     "username": u.get("username") or "",
-                    "phone": u["phone"] if can_view_phone(conn, u["id"], user["id"]) else "",
-                    "bio": u.get("bio") or u.get("about") or "",
-                    "avatar": u.get("avatar_url") or u.get("avatar") or "",
-                    "last_seen": u.get("last_seen") or u.get("status") or "",
-                    "is_bot": bool(u.get("is_bot", 0)),
+                    "phone": (u.get("phone") or "") if (pf["phone"] and not blocked_me_u) else "",
+                    "bio": (u.get("bio") or u.get("about") or "") if (pf["bio"] and not blocked_me_u) else "",
+                    "avatar": vis_av,
+                    "avatarUrl": vis_av,
+                    "online": is_on_u,
+                    "last_seen": ls_txt,
+                    "lastSeen": ls_txt,
+                    "birthday": (u.get("birthday") or "") if (pf["birthday"] and not blocked_me_u) else "",
+                    "personalChannelId": u.get("personal_channel_id") if not blocked_me_u else None,
+                    "personalChannelTitle": (u.get("personal_channel_title") or "") if not blocked_me_u else "",
+                    "is_bot": is_bot_u,
                 }
 
         return {

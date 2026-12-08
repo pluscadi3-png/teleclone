@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.auth import decode_token, router as auth_router
+from backend.auth import can_view_privacy_field, decode_token, router as auth_router
 from backend.bot_api import (
     on_callback_query_hook,
     on_user_message_hook,
@@ -187,6 +187,32 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
 
                 target_id = int(target_id)
                 if ev_type == "call_offer":
+                    conn = get_conn()
+                    call_blocked_reason = ""
+                    try:
+                        blk_row = conn.execute(
+                            "SELECT 1 FROM blocked_users WHERE blocker_id = ? AND blocked_id = ?",
+                            (target_id, user_id),
+                        ).fetchone()
+                        if blk_row:
+                            call_blocked_reason = "This user has blocked you"
+                        elif not can_view_privacy_field(conn, target_id, user_id, "callsPrivacy"):
+                            call_blocked_reason = "This user's privacy settings do not allow calls"
+                    finally:
+                        conn.close()
+
+                    if call_blocked_reason:
+                        await ws.send_json(
+                            {
+                                "type": "call_reject",
+                                "callId": data.get("callId"),
+                                "targetUserId": target_id,
+                                "reason": "privacy",
+                                "message": call_blocked_reason,
+                            }
+                        )
+                        continue
+
                     conn = get_conn()
                     try:
                         upsert_call_log(

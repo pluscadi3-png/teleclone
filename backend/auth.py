@@ -1243,3 +1243,69 @@ def update_privacy(body: PrivacyUpdateRequest, user: dict = Depends(get_current_
         }
     finally:
         conn.close()
+
+
+def _is_in_user_contacts(conn, owner_user_id: int, viewer_user_id: int) -> bool:
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM contacts WHERE user_id = ? AND contact_user_id = ? LIMIT 1",
+            (int(owner_user_id), int(viewer_user_id)),
+        ).fetchone()
+        return bool(row)
+    except Exception:
+        return False
+
+
+def get_privacy_flags_for_viewer(conn, target_user_id: int, viewer_user_id: int, is_bot: bool = False) -> dict:
+    all_open = {
+        "phone": True,
+        "lastSeen": True,
+        "profilePhoto": True,
+        "bio": True,
+        "birthday": True,
+        "calls": True,
+        "invites": True,
+        "messages": True,
+        "voiceMsg": True,
+    }
+    if not target_user_id or is_bot or int(target_user_id) == int(viewer_user_id):
+        return all_open
+
+    settings = _load_privacy_settings(conn, int(target_user_id))
+    contact_checked = None
+
+    def check_rule(key: str) -> bool:
+        nonlocal contact_checked
+        rule = str(settings.get(key, "everybody") or "everybody").strip().lower()
+        if rule == "nobody":
+            return False
+        if rule == "contacts":
+            if contact_checked is None:
+                contact_checked = _is_in_user_contacts(conn, target_user_id, viewer_user_id)
+            return contact_checked
+        return True
+
+    return {
+        "phone": check_rule("phonePrivacy"),
+        "lastSeen": check_rule("lastSeenPrivacy"),
+        "profilePhoto": check_rule("profilePhotoPrivacy"),
+        "bio": check_rule("bioPrivacy"),
+        "birthday": check_rule("birthdayPrivacy"),
+        "calls": check_rule("callsPrivacy"),
+        "invites": check_rule("invitesPrivacy"),
+        "messages": check_rule("messagesPrivacy"),
+        "voiceMsg": check_rule("voiceMsgPrivacy"),
+    }
+
+
+def can_view_privacy_field(conn, target_user_id: int, viewer_user_id: int, field_key: str, is_bot: bool = False) -> bool:
+    if not target_user_id or is_bot or int(target_user_id) == int(viewer_user_id):
+        return True
+    settings = _load_privacy_settings(conn, int(target_user_id))
+    rule = str(settings.get(field_key, "everybody") or "everybody").strip().lower()
+    if rule == "nobody":
+        return False
+    if rule == "contacts":
+        return _is_in_user_contacts(conn, target_user_id, viewer_user_id)
+    return True
+

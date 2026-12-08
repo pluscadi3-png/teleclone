@@ -159,6 +159,9 @@
           username: String(u.username || "").replace(/^@/, ""),
           phone: u.phone || "",
           bio: u.bio || "",
+          birthday: u.birthday || "",
+          personalChannelId: u.personalChannelId || null,
+          personalChannelTitle: u.personalChannelTitle || "",
           avatarUrl: u.avatarUrl || u.avatar_url || "",
           color: u.avatarColor || u.avatar_color || "linear-gradient(135deg,#6366f1,#3b82f6)"
         };
@@ -727,6 +730,37 @@
               `
               : ""
           }
+          ${
+            u.birthday
+              ? `
+                <div class="tc-pf-info-row" data-copy-val="${esc(u.birthday)}" data-copy-lbl="Birthday">
+                  <div class="tc-pf-info-val">🎂 ${esc(
+                    (() => {
+                      const m = String(u.birthday).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                      if (!m) return u.birthday;
+                      const mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+                      return parseInt(m[3], 10) + " " + mo + " " + m[1];
+                    })()
+                  )}</div>
+                  <div class="tc-pf-info-lbl">Birthday</div>
+                </div>
+              `
+              : ""
+          }
+          ${
+            u.personalChannelId && u.personalChannelTitle
+              ? `
+                <button type="button" class="tc-pf-info-row tc-pf-ch-row" id="tcPfOpenPersonalCh" data-pch-id="${esc(u.personalChannelId)}">
+                  <span class="tc-pf-ch-ico">📢</span>
+                  <span class="tc-pf-ch-body">
+                    <span class="tc-pf-info-val">${esc(u.personalChannelTitle)}</span>
+                    <span class="tc-pf-info-lbl">Personal Channel</span>
+                  </span>
+                  <span class="tc-pf-ch-chev">&rsaquo;</span>
+                </button>
+              `
+              : ""
+          }
         </div>
 
         <div class="tc-pf-tabs-wrap">
@@ -782,6 +816,19 @@
       if (window.TCProSettings) window.TCProSettings.openSettings();
       else document.querySelector('.bottom-nav-item[data-btab="settings"]')?.click();
     };
+
+    const pchBtn = panel.querySelector("#tcPfOpenPersonalCh");
+    if (pchBtn) {
+      pchBtn.onclick = () => {
+        const cid = String(pchBtn.dataset.pchId || "");
+        if (!cid) return;
+        const chatsTab = document.querySelector('.bottom-nav-item[data-tab="chats"], [data-nav-tab="chats"]');
+        if (chatsTab) chatsTab.click();
+        if (window.App && typeof window.App.openChat === "function") {
+          window.App.openChat(cid);
+        }
+      };
+    }
 
     panel.querySelectorAll(".tc-pf-info-row[data-copy-val]").forEach((row) => {
       row.onclick = () => {

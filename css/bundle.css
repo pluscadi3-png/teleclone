@@ -14661,3 +14661,40 @@ body.tc-power-save * {
  animation-iteration-count: 1 !important;
  transition-duration: 0.01ms !important;
 }
+.tc-pf-ch-row {
+ width: 100%;
+ display: flex !important;
+ align-items: center;
+ gap: 12px;
+ border: none;
+ background: transparent;
+ text-align: left;
+ cursor: pointer;
+}
+.tc-pf-ch-row:hover,
+.tc-pf-ch-row:active {
+ background: rgba(255, 255, 255, 0.045);
+}
+.tc-pf-ch-ico {
+ width: 34px;
+ height: 34px;
+ border-radius: 10px;
+ background: linear-gradient(135deg, #f59e0b, #ea580c);
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ font-size: 16px;
+ flex-shrink: 0;
+}
+.tc-pf-ch-body {
+ flex: 1;
+ min-width: 0;
+ display: flex;
+ flex-direction: column;
+}
+.tc-pf-ch-chev {
+ color: #8b8d94;
+ font-size: 20px;
+ line-height: 1;
+ flex-shrink: 0;
+}
