@@ -814,6 +814,10 @@
     els.mobileBackBtn.addEventListener("click", () => {
       els.app.classList.remove("mobile-chat-open");
       Store.getState().activeChatId = null;
+      document.querySelectorAll("#chat-list .chat-item.active").forEach((r) => r.classList.remove("active"));
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
       renderChatList();
     });
 

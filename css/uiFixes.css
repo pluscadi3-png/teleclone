@@ -13714,3 +13714,38 @@ html[data-theme="light"] body {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
+
+
+/* TC_NO_STICKY_HOVER_V123 */
+/* Prevent mobile browsers from sticking :hover highlight on tapped chat rows after returning back */
+@media (hover: none), (pointer: coarse) {
+  .chat-item:hover,
+  .chat-item:focus,
+  .tc-ct-row:hover,
+  .tab-row-item:hover {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+  .chat-item:active,
+  .tc-ct-row:active {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+  }
+  html[data-theme="light"] .chat-item:active,
+  html[data-theme="light"] .tc-ct-row:active {
+    background-color: rgba(15, 23, 42, 0.06) !important;
+  }
+}
+
+/* On mobile view, never show a persistent .active highlight bar when chat list is open */
+@media (max-width: 900px) {
+  .app-container:not(.mobile-chat-open) .chat-item.active,
+  .app-container:not(.mobile-chat-open) .chat-item:hover {
+    background-color: transparent !important;
+    background: transparent !important;
+    color: inherit !important;
+  }
+  .app-container:not(.mobile-chat-open) .chat-item.active .chat-time,
+  .app-container:not(.mobile-chat-open) .chat-item.active .chat-last-msg {
+    color: var(--text-secondary) !important;
+  }
+}

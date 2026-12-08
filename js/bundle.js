@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_d9a55c9e";
+window.__TC_BUILD_VER = "b_f0983dca";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -1911,6 +1911,10 @@ window.__TC_BUILD_VER = "b_d9a55c9e";
     els.mobileBackBtn.addEventListener("click", () => {
       els.app.classList.remove("mobile-chat-open");
       Store.getState().activeChatId = null;
+      document.querySelectorAll("#chat-list .chat-item.active").forEach((r) => r.classList.remove("active"));
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
       renderChatList();
     });
 
@@ -25718,9 +25722,12 @@ function renderAttachmentHtml(att, msg) {
     }
 
     // 2. Fallback: active mobile chat panel class
-    const openShell = document.querySelector(".app-container.chat-open, .app-shell.chat-open, body.chat-open");
+    const openShell = document.querySelector(".app-container.mobile-chat-open, .app-container.chat-open, .app-shell.chat-open, body.chat-open");
     if (openShell) {
-      openShell.classList.remove("chat-open");
+      openShell.classList.remove("mobile-chat-open", "chat-open");
+      if (window.Store && Store.getState) Store.getState().activeChatId = null;
+      document.querySelectorAll("#chat-list .chat-item.active").forEach((r) => r.classList.remove("active"));
+      if (window.App && typeof window.App.renderChatList === "function") window.App.renderChatList();
       return true;
     }
 

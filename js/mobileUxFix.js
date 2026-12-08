@@ -283,9 +283,12 @@
     }
 
     // 2. Fallback: active mobile chat panel class
-    const openShell = document.querySelector(".app-container.chat-open, .app-shell.chat-open, body.chat-open");
+    const openShell = document.querySelector(".app-container.mobile-chat-open, .app-container.chat-open, .app-shell.chat-open, body.chat-open");
     if (openShell) {
-      openShell.classList.remove("chat-open");
+      openShell.classList.remove("mobile-chat-open", "chat-open");
+      if (window.Store && Store.getState) Store.getState().activeChatId = null;
+      document.querySelectorAll("#chat-list .chat-item.active").forEach((r) => r.classList.remove("active"));
+      if (window.App && typeof window.App.renderChatList === "function") window.App.renderChatList();
       return true;
     }
 
