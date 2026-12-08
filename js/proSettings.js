@@ -2202,53 +2202,403 @@
         );
       };
     } else if (activeSubPage === "notifications") {
-      panel.innerHTML = `
-        <div class="tc-st-root">
-          ${renderSubHeader("Notifications")}
-          <div class="tc-st-card tc-st-form-card">
-            <label class="tc-st-toggle-row">
-              <span>In-App Sounds</span>
-              <input type="checkbox" id="tcNotifSound" ${p.notifSound ? "checked" : ""} />
-            </label>
-            <label class="tc-st-toggle-row">
-              <span>Vibrate</span>
-              <input type="checkbox" id="tcNotifVib" ${p.notifVibrate ? "checked" : ""} />
-            </label>
-            <label class="tc-st-toggle-row">
-              <span>Message Preview</span>
-              <input type="checkbox" id="tcNotifPrev" ${p.notifPreview ? "checked" : ""} />
-            </label>
-            <label class="tc-st-toggle-row">
-              <span>Unread Count Badges</span>
-              <input type="checkbox" id="tcNotifBadge" ${p.notifBadges ? "checked" : ""} />
-            </label>
+      const allChats = (window.Store && Store.getState().chats) || [];
+      const mutedPrivate = allChats.filter((c) => (c.type === "personal" || c.type === "secret" || c.type === "bot") && c.muted);
+      const mutedGroups = allChats.filter((c) => c.type === "group" && c.muted);
+      const mutedChannels = allChats.filter((c) => c.type === "channel" && c.muted);
 
-            <div class="tc-st-select-row" style="margin-top:8px;">
-              <span>Alert Tone</span>
-              <select id="tcNotifTone" class="tc-st-select">
-                <option value="chime" ${p.notifTone === "chime" ? "selected" : ""}>Default Chime</option>
-                <option value="pop" ${p.notifTone === "pop" ? "selected" : ""}>Soft Pop</option>
-                <option value="crystal" ${p.notifTone === "crystal" ? "selected" : ""}>Crystal</option>
-                <option value="muted" ${p.notifTone === "muted" ? "selected" : ""}>Muted</option>
-              </select>
+      const n = {
+        allAccounts: p.notifAllAccounts !== false,
+        privateOn: p.notifPrivate !== false,
+        groupsOn: p.notifGroups !== false,
+        channelsOn: p.notifChannels !== false,
+        storiesOn: Boolean(p.notifStories),
+        reactionsOn: p.notifReactions !== false,
+        reactionsScope: p.notifReactionsScope || "Messages, Stories",
+        callVibrate: p.callVibrate || "Default",
+        callRingtone: p.callRingtone || "Default",
+        badgeShow: p.badgeShow !== false,
+        badgeMuted: Boolean(p.badgeMuted),
+        badgeUnreadMsgs: p.badgeUnreadMsgs !== false,
+        inAppSounds: p.inAppSounds !== undefined ? Boolean(p.inAppSounds) : (p.sound !== false),
+        inAppVibrate: p.inAppVibrate !== undefined ? Boolean(p.inAppVibrate) : (p.vibrate !== false),
+        inAppPreview: p.inAppPreview !== undefined ? Boolean(p.inAppPreview) : (p.preview !== false),
+        inChatSounds: p.inChatSounds !== false,
+        inAppPopup: p.inAppPopup !== false,
+        evContactJoined: p.evContactJoined !== false,
+        evPinnedMsgs: p.evPinnedMsgs !== false
+      };
+
+      const fmtExc = (isOn, count) => {
+        const st = isOn ? "On" : "Off";
+        if (count > 0) return `${st}, ${count} exception${count === 1 ? "" : "s"}`;
+        return st;
+      };
+
+      const renderSwitch = (id, checked) => `
+        <label class="tc-tg-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="${id}" ${checked ? "checked" : ""} />
+          <span class="tc-tg-slider"></span>
+        </label>
+      `;
+
+      const pushPerm = ("Notification" in window) ? Notification.permission : "unsupported";
+
+      panel.innerHTML = `
+        <div class="tc-st-root tc-acc-oled-root tc-notif-oled-root">
+          <div class="tc-acc-head-wrap">
+            ${renderSubHeader("Notifications and Sounds")}
+          </div>
+
+          <!-- 1. Show notifications from -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Show notifications from</div>
+            <div class="tc-nt-row" data-nt-toggle="tcNtAllAcc">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">All Accounts</div>
+              </div>
+              ${renderSwitch("tcNtAllAcc", n.allAccounts)}
             </div>
-            <button type="button" class="tc-st-secondary-btn" id="tcTestToneBtn" style="width:100%;margin-top:10px;">🔔 Test Sound & Vibration</button>
+          </div>
+          <div class="tc-acc-caption">
+            Turn this off if you want to receive notifications only from the account you are currently using.
+          </div>
+
+          <!-- 2. Notifications for chats -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Notifications for chats</div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-nt-cat="private">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="2.7"/><path d="M6.8 18.2a6.2 6.2 0 0 1 10.4 0"/></svg>
+              </span>
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Private Chats</div>
+                <div class="tc-nt-sub">${esc(fmtExc(n.privateOn, mutedPrivate.length))}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcNtPrivate", n.privateOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-nt-cat="groups">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 18.5a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.3"/><path d="M16 14.5a4.5 4.5 0 0 1 4.5 4"/></svg>
+              </span>
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Groups</div>
+                <div class="tc-nt-sub">${esc(fmtExc(n.groupsOn, mutedGroups.length))}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcNtGroups", n.groupsOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-nt-cat="channels">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a2 2 0 0 0 2 2h2l7 4V4L8 8H6a2 2 0 0 0-2 2z"/><path d="M8 16v3a1.5 1.5 0 0 0 3 0v-2"/><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5"/></svg>
+              </span>
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Channels</div>
+                <div class="tc-nt-sub">${esc(fmtExc(n.channelsOn, mutedChannels.length))}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcNtChannels", n.channelsOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-nt-cat="stories">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/><polygon points="10 8.5 16 12 10 15.5 10 8.5"/></svg>
+              </span>
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Stories</div>
+                <div class="tc-nt-sub">${n.storiesOn ? "On, automatic updates" : "Off, 2 automatic exceptions"}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcNtStories", n.storiesOn)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-nt-cat="reactions">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              </span>
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Reactions</div>
+                <div class="tc-nt-sub">${esc(n.reactionsOn ? n.reactionsScope : "Off")}</div>
+              </div>
+              <span class="tc-nt-vdiv"></span>
+              ${renderSwitch("tcNtReactions", n.reactionsOn)}
+            </div>
+          </div>
+
+          <!-- 3. Calls -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Calls</div>
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcNtCallVibrate">
+              <span class="tc-priv-label">Vibrate</span>
+              <span class="tc-priv-val">${esc(n.callVibrate)}</span>
+            </button>
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcNtCallRingtone">
+              <span class="tc-priv-label">Ringtone</span>
+              <span class="tc-priv-val">${esc(n.callRingtone)}</span>
+            </button>
+          </div>
+
+          <!-- 4. Badge Counter -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Badge Counter</div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtBadgeShow">
+              <div class="tc-nt-body"><div class="tc-nt-title">Show Badge Icon</div></div>
+              ${renderSwitch("tcNtBadgeShow", n.badgeShow)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtBadgeMuted">
+              <div class="tc-nt-body"><div class="tc-nt-title">Include Muted Chats</div></div>
+              ${renderSwitch("tcNtBadgeMuted", n.badgeMuted)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtBadgeUnread">
+              <div class="tc-nt-body"><div class="tc-nt-title">Count Unread Messages</div></div>
+              ${renderSwitch("tcNtBadgeUnread", n.badgeUnreadMsgs)}
+            </div>
+          </div>
+
+          <!-- 5. In-app notifications -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">In-app notifications</div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtInSound">
+              <div class="tc-nt-body"><div class="tc-nt-title">In-App Sounds</div></div>
+              ${renderSwitch("tcNtInSound", n.inAppSounds)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtInVib">
+              <div class="tc-nt-body"><div class="tc-nt-title">In-App Vibrate</div></div>
+              ${renderSwitch("tcNtInVib", n.inAppVibrate)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtInPrev">
+              <div class="tc-nt-body"><div class="tc-nt-title">In-App Preview</div></div>
+              ${renderSwitch("tcNtInPrev", n.inAppPreview)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtInChatSnd">
+              <div class="tc-nt-body"><div class="tc-nt-title">In-Chat Sounds</div></div>
+              ${renderSwitch("tcNtInChatSnd", n.inChatSounds)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtInPop">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">In-App Pop on Screen</div>
+                <div class="tc-nt-sub">Show pop-up notifications while in app.</div>
+              </div>
+              ${renderSwitch("tcNtInPop", n.inAppPopup)}
+            </div>
+          </div>
+
+          <!-- 6. Events & Device Push -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Events</div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtEvJoin">
+              <div class="tc-nt-body"><div class="tc-nt-title">Contact joined TeleClone</div></div>
+              ${renderSwitch("tcNtEvJoin", n.evContactJoined)}
+            </div>
+            <div class="tc-nt-row tc-nt-plain-row" data-nt-toggle="tcNtEvPin">
+              <div class="tc-nt-body"><div class="tc-nt-title">Pinned Messages</div></div>
+              ${renderSwitch("tcNtEvPin", n.evPinnedMsgs)}
+            </div>
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcNtPushBtn">
+              <span class="tc-priv-label">Background Push Alerts</span>
+              <span class="tc-priv-val">${pushPerm === "granted" ? "Enabled" : pushPerm === "denied" ? "Blocked" : "Enable"}</span>
+            </button>
           </div>
         </div>
       `;
 
-      panel.querySelector("#tcNotifSound").onchange = (e) => savePrefs({ notifSound: e.target.checked });
-      panel.querySelector("#tcNotifVib").onchange = (e) => savePrefs({ notifVibrate: e.target.checked });
-      panel.querySelector("#tcNotifPrev").onchange = (e) => savePrefs({ notifPreview: e.target.checked });
-      panel.querySelector("#tcNotifBadge").onchange = (e) => savePrefs({ notifBadges: e.target.checked });
-      panel.querySelector("#tcNotifTone").onchange = (e) => {
-        savePrefs({ notifTone: e.target.value });
-        playNotifSound(e.target.value);
+      const updateNotifPref = (patch, msg = "") => {
+        const prevTop = panel.scrollTop;
+        savePrefs(patch);
+        if (msg) toast(msg);
+        renderSettingsView();
+        panel.scrollTop = prevTop;
       };
-      panel.querySelector("#tcTestToneBtn").onclick = () => {
-        const latest = getPrefs();
-        if (latest.notifSound) playNotifSound(latest.notifTone);
-        if (latest.notifVibrate && navigator.vibrate) navigator.vibrate(120);
+
+      const openNotifSheet = (title, bodyHtml, onBind) => {
+        const old = document.getElementById("tcNtSheetModal");
+        if (old) old.remove();
+        const ov = document.createElement("div");
+        ov.id = "tcNtSheetModal";
+        ov.className = "tc-acc-sheet-backdrop";
+        ov.innerHTML = `
+          <div class="tc-acc-sheet">
+            <div class="tc-acc-sheet-head">
+              <h4>${esc(title)}</h4>
+              <button type="button" class="tc-acc-sheet-x" data-ntx>&times;</button>
+            </div>
+            <div class="tc-acc-sheet-body">${bodyHtml}</div>
+          </div>
+        `;
+        const closeSheet = () => ov.remove();
+        ov.onclick = (e) => { if (e.target === ov) closeSheet(); };
+        ov.querySelector("[data-ntx]").onclick = closeSheet;
+        document.body.appendChild(ov);
+        if (typeof onBind === "function") onBind(ov, closeSheet);
+      };
+
+      // Row tap toggles its checkbox cleanly
+      panel.querySelectorAll("[data-nt-toggle]").forEach((row) => {
+        row.onclick = () => {
+          const inp = panel.querySelector("#" + row.dataset.ntToggle);
+          if (inp) {
+            inp.checked = !inp.checked;
+            inp.dispatchEvent(new Event("change"));
+          }
+        };
+      });
+
+      const bindChk = (id, fn) => {
+        const el = panel.querySelector("#" + id);
+        if (el) el.onchange = () => fn(el.checked);
+      };
+
+      bindChk("tcNtAllAcc", (v) => updateNotifPref({ notifAllAccounts: v }));
+      bindChk("tcNtPrivate", (v) => updateNotifPref({ notifPrivate: v, notifications: v || n.groupsOn || n.channelsOn }));
+      bindChk("tcNtGroups", (v) => updateNotifPref({ notifGroups: v, notifications: v || n.privateOn || n.channelsOn }));
+      bindChk("tcNtChannels", (v) => updateNotifPref({ notifChannels: v, notifications: v || n.privateOn || n.groupsOn }));
+      bindChk("tcNtStories", (v) => updateNotifPref({ notifStories: v }));
+      bindChk("tcNtReactions", (v) => updateNotifPref({ notifReactions: v }));
+      bindChk("tcNtBadgeShow", (v) => updateNotifPref({ badgeShow: v }));
+      bindChk("tcNtBadgeMuted", (v) => updateNotifPref({ badgeMuted: v }));
+      bindChk("tcNtBadgeUnread", (v) => updateNotifPref({ badgeUnreadMsgs: v }));
+      bindChk("tcNtInSound", (v) => updateNotifPref({ inAppSounds: v, sound: v }));
+      bindChk("tcNtInVib", (v) => updateNotifPref({ inAppVibrate: v, vibrate: v }));
+      bindChk("tcNtInPrev", (v) => updateNotifPref({ inAppPreview: v, preview: v }));
+      bindChk("tcNtInChatSnd", (v) => updateNotifPref({ inChatSounds: v }));
+      bindChk("tcNtInPop", (v) => updateNotifPref({ inAppPopup: v }));
+      bindChk("tcNtEvJoin", (v) => updateNotifPref({ evContactJoined: v }));
+      bindChk("tcNtEvPin", (v) => updateNotifPref({ evPinnedMsgs: v }));
+
+      // Split rows: tap left area -> exceptions list / scope picker
+      panel.querySelectorAll("[data-nt-cat]").forEach((row) => {
+        row.onclick = (e) => {
+          if (e.target.closest(".tc-tg-switch")) return;
+          const cat = row.dataset.ntCat;
+          if (cat === "reactions") {
+            openNotifSheet(
+              "Reaction Notifications",
+              `<div class="tc-acc-opt-list">${["Messages, Stories", "Messages only", "Stories only"]
+                .map(
+                  (opt) => `
+                    <button type="button" class="tc-acc-opt-btn ${n.reactionsScope === opt ? "active" : ""}" data-rscope="${opt}">
+                      <span>${opt}</span><span>${n.reactionsScope === opt ? "✓" : ""}</span>
+                    </button>`
+                )
+                .join("")}</div>`,
+              (ov, closeSheet) => {
+                ov.querySelectorAll("[data-rscope]").forEach((b) => {
+                  b.onclick = () => {
+                    updateNotifPref({ notifReactions: true, notifReactionsScope: b.dataset.rscope }, "Reactions updated");
+                    closeSheet();
+                  };
+                });
+              }
+            );
+            return;
+          }
+          if (cat === "stories") {
+            const inp = panel.querySelector("#tcNtStories");
+            if (inp) { inp.checked = !inp.checked; inp.dispatchEvent(new Event("change")); }
+            return;
+          }
+          const list = cat === "private" ? mutedPrivate : cat === "groups" ? mutedGroups : mutedChannels;
+          const label = cat === "private" ? "Private Chats" : cat === "groups" ? "Groups" : "Channels";
+          openNotifSheet(
+            `${label} Exceptions (${list.length})`,
+            list.length
+              ? `<div class="tc-priv-blk-list">${list
+                  .map(
+                    (c) => `
+                      <div class="tc-priv-blk-row" data-unmute-row="${esc(c.id)}">
+                        <div style="flex:1;min-width:0;">
+                          <div style="font-weight:600;font-size:14px;">${esc(c.name || "Chat")}</div>
+                          <div style="font-size:12px;color:#8b8d94;">Muted</div>
+                        </div>
+                        <button type="button" class="tc-acc-sbtn ghost" data-unmute-cid="${esc(c.id)}" style="padding:6px 10px;font-size:12px;">Unmute</button>
+                      </div>`
+                  )
+                  .join("")}</div>`
+              : `<div class="tc-acc-sheet-hint" style="text-align:center;padding:14px 0;">No muted ${label.toLowerCase()} exceptions right now.</div>`,
+            (ov) => {
+              ov.querySelectorAll("[data-unmute-cid]").forEach((b) => {
+                b.onclick = () => {
+                  if (window.Store && typeof Store.toggleMute === "function") {
+                    Store.toggleMute(b.dataset.unmuteCid);
+                  }
+                  const r = ov.querySelector(`[data-unmute-row="${b.dataset.unmuteCid}"]`);
+                  if (r) r.remove();
+                  toast("Chat unmuted");
+                  const prevTop = panel.scrollTop;
+                  renderSettingsView();
+                  panel.scrollTop = prevTop;
+                };
+              });
+            }
+          );
+        };
+      });
+
+      // Calls -> Vibrate & Ringtone pickers
+      panel.querySelector("#tcNtCallVibrate").onclick = () => {
+        openNotifSheet(
+          "Call Vibrate",
+          `<div class="tc-acc-opt-list">${["Default", "Short", "Long", "Only if silent", "Disabled"]
+            .map(
+              (opt) => `
+                <button type="button" class="tc-acc-opt-btn ${n.callVibrate === opt ? "active" : ""}" data-cvib="${opt}">
+                  <span>${opt}</span><span>${n.callVibrate === opt ? "✓" : ""}</span>
+                </button>`
+            )
+            .join("")}</div>`,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-cvib]").forEach((b) => {
+              b.onclick = () => {
+                if (b.dataset.cvib !== "Disabled" && navigator.vibrate) {
+                  try { navigator.vibrate(b.dataset.cvib === "Long" ? 280 : 90); } catch (_) {}
+                }
+                updateNotifPref({ callVibrate: b.dataset.cvib }, "Call vibrate updated");
+                closeSheet();
+              };
+            });
+          }
+        );
+      };
+
+      panel.querySelector("#tcNtCallRingtone").onclick = () => {
+        openNotifSheet(
+          "Call Ringtone",
+          `<div class="tc-acc-opt-list">${["Default", "TeleClone Classic", "Crystal Pulse", "Soft Chime", "No Sound"]
+            .map(
+              (opt) => `
+                <button type="button" class="tc-acc-opt-btn ${n.callRingtone === opt ? "active" : ""}" data-cring="${opt}">
+                  <span>${opt}</span><span>${n.callRingtone === opt ? "✓" : ""}</span>
+                </button>`
+            )
+            .join("")}</div>`,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-cring]").forEach((b) => {
+              b.onclick = () => {
+                updateNotifPref({ callRingtone: b.dataset.cring }, "Ringtone updated");
+                closeSheet();
+              };
+            });
+          }
+        );
+      };
+
+      // Background Push Permission
+      panel.querySelector("#tcNtPushBtn").onclick = async () => {
+        if (window.TCPushNotifications && typeof window.TCPushNotifications.enable === "function") {
+          try { await window.TCPushNotifications.enable(); } catch (_) {}
+        } else if ("Notification" in window) {
+          const perm = await Notification.requestPermission().catch(() => "denied");
+          toast(perm === "granted" ? "Push notifications enabled!" : "Notification permission not granted");
+        } else {
+          toast("Push notifications are not supported in this browser");
+        }
+        const prevTop = panel.scrollTop;
+        renderSettingsView();
+        panel.scrollTop = prevTop;
       };
     } else if (activeSubPage === "storage") {
       panel.innerHTML = `

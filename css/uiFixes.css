@@ -12623,3 +12623,121 @@ html body .app-container #tc-block-banner {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
+
+
+/* TC_NOTIF_PRO_V112 */
+.tc-nt-card {
+  padding: 6px 0 4px !important;
+}
+
+.tc-nt-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 18px;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.14s ease;
+}
+.tc-nt-row:hover,
+.tc-nt-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+.tc-nt-split-row + .tc-nt-split-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 56px;
+  right: 16px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.055);
+}
+.tc-nt-plain-row + .tc-nt-plain-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 16px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.tc-nt-ico {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8b8f98;
+  flex-shrink: 0;
+}
+
+.tc-nt-body {
+  flex: 1;
+  min-width: 0;
+}
+.tc-nt-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #f4f5f7;
+  line-height: 1.25;
+}
+.tc-nt-sub {
+  font-size: 13px;
+  color: #8b8d94;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tc-nt-vdiv {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+/* Exact Telegram Android OLED Outlined-Knob Switch */
+.tc-tg-switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.tc-tg-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.tc-tg-slider {
+  position: absolute;
+  inset: 2px 0;
+  background: #63676f;
+  border-radius: 999px;
+  transition: background 0.18s ease;
+}
+.tc-tg-slider::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: #18181b;
+  border: 2.2px solid #63676f;
+  box-sizing: border-box;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.tc-tg-switch input:checked + .tc-tg-slider {
+  background: #82c46c;
+}
+.tc-tg-switch input:checked + .tc-tg-slider::before {
+  transform: translate(23px, -50%);
+  border-color: #82c46c;
+}
