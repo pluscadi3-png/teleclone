@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_33415932";
+window.__TC_BUILD_VER = "b_552493d5";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -18084,22 +18084,313 @@ function renderAttachmentHtml(att, msg) {
         };
       });
     } else if (activeSubPage === "power") {
+      const STICKER_SUBS = [
+        { id: "psStkChats", label: "Autoplay in Chats", def: true },
+        { id: "psStkPanel", label: "Autoplay in Sticker Panel", def: true }
+      ];
+      const EMOJI_SUBS = [
+        { id: "psEmjChats", label: "Animated Emoji in Chats", def: true },
+        { id: "psEmjReact", label: "Animated Emoji Reactions", def: false },
+        { id: "psEmjStatus", label: "Animated Emoji in Status", def: false }
+      ];
+      const EFFECT_SUBS = [
+        { id: "psEffBg", label: "Chat Background Motion", def: true },
+        { id: "psEffBlur", label: "Blur & Glass Effects", def: true },
+        { id: "psEffSend", label: "Message Send Animations", def: false },
+        { id: "psEffReact", label: "Reaction Effects", def: false },
+        { id: "psEffGift", label: "Sticker & Gift Effects", def: false },
+        { id: "psEffLink", label: "Link Preview Animations", def: false },
+        { id: "psEffSeason", label: "Seasonal Effects", def: false }
+      ];
+
+      const getSubVal = (item) => (p[item.id] !== undefined ? Boolean(p[item.id]) : item.def);
+      const countSubs = (list) => list.filter((it) => getSubVal(it)).length;
+
+      const psThreshold = p.powerThreshold !== undefined ? Number(p.powerThreshold) : 10; // 0=Off, 5..95=Below X%, 100=Always On
+      const batLevelPct = typeof window._tcBatteryPct === "number" ? window._tcBatteryPct : 51;
+
+      if (navigator.getBattery && !window._tcBatteryHooked) {
+        window._tcBatteryHooked = true;
+        navigator.getBattery().then((bat) => {
+          const syncBat = () => {
+            window._tcBatteryPct = Math.round((bat.level || 0) * 100);
+            const cur = getPrefs();
+            const th = cur.powerThreshold !== undefined ? Number(cur.powerThreshold) : 10;
+            const activeNow = th >= 100 || (th > 0 && window._tcBatteryPct <= th);
+            document.body.classList.toggle("tc-power-save", activeNow);
+          };
+          syncBat();
+          bat.addEventListener("levelchange", syncBat);
+        }).catch(() => {});
+      }
+
+      const isPowerActiveNow = psThreshold >= 100 || (psThreshold > 0 && batLevelPct <= psThreshold);
+      document.body.classList.toggle("tc-power-save", isPowerActiveNow);
+
+      const stkCount = countSubs(STICKER_SUBS);
+      const emjCount = countSubs(EMOJI_SUBS);
+      const effCount = countSubs(EFFECT_SUBS);
+
+      const ps = {
+        stickersOn: p.psStickersOn !== undefined ? Boolean(p.psStickersOn) : stkCount > 0,
+        emojiOn: p.psEmojiOn !== undefined ? Boolean(p.psEmojiOn) : emjCount > 0,
+        effectsOn: p.psEffectsOn !== undefined ? Boolean(p.psEffectsOn) : effCount > 0,
+        callAnims: p.psCallAnims !== false,
+        autoVideos: p.psAutoVideos !== false,
+        autoGifs: p.psAutoGifs !== false,
+        particles: p.psParticles !== false,
+        smoothTrans: p.psSmoothTrans !== undefined ? Boolean(p.psSmoothTrans) : (p.animations !== false)
+      };
+
+      document.body.classList.toggle("tc-no-transitions", !ps.smoothTrans);
+
+      const expandedGroups = window._tcPsExpanded || { stickers: false, emoji: false, effects: false };
+      window._tcPsExpanded = expandedGroups;
+
+      const sliderLabelHtml = (v) => {
+        if (v <= 0) return `Off`;
+        if (v >= 100) return `Always On`;
+        return `When below ${v}% <span class="tc-ps-bat-ico" aria-hidden="true"><svg viewBox="0 0 24 14" width="20" height="12" fill="none"><rect x="1" y="1.5" width="18.5" height="11" rx="2.2" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="4" width="${Math.max(2, Math.round((v / 100) * 13.5))}" height="6" rx="1" fill="currentColor"/><path d="M21.2 4.8v4.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>`;
+      };
+
+      const sliderCaptionText = (v) => {
+        if (v <= 0) return "Power Saving Mode is off. Drag the slider to enable it automatically at low battery.";
+        if (v >= 100) return "Power Saving Mode is always on to reduce power usage and animations.";
+        return `Automatically reduce power usage and animations when your battery is below ${v}%.`;
+      };
+
+      const renderSwitch = (id, checked) => `
+        <label class="tc-tg-switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="${id}" ${checked ? "checked" : ""} />
+          <span class="tc-tg-slider"></span>
+        </label>
+      `;
+
+      const renderSubChecklist = (groupKey, items) => {
+        if (!expandedGroups[groupKey]) return "";
+        return `
+          <div class="tc-ps-sublist">
+            ${items
+              .map((it) => {
+                const on = getSubVal(it);
+                return `
+                  <label class="tc-ps-subrow">
+                    <input type="checkbox" data-ps-sub="${it.id}" data-ps-grp="${groupKey}" ${on ? "checked" : ""} />
+                    <span class="tc-ps-chk-box">${on ? "✓" : ""}</span>
+                    <span class="tc-ps-sub-lbl">${esc(it.label)}</span>
+                  </label>
+                `;
+              })
+              .join("")}
+          </div>
+        `;
+      };
+
       panel.innerHTML = `
-        <div class="tc-st-root">
-          ${renderSubHeader("Power Saving")}
-          <div class="tc-st-card tc-st-form-card">
-            <p class="tc-st-modal-desc">Power Saving Mode reduces battery usage by disabling heavy transitions, blur effects, and background animations.</p>
-            <label class="tc-st-toggle-row">
-              <span>Enable Power Saving Mode</span>
-              <input type="checkbox" id="tcPowerToggle" ${p.powerSaving ? "checked" : ""} />
-            </label>
+        <div class="tc-st-root tc-acc-oled-root tc-ps-oled-root">
+          <div class="tc-acc-head-wrap">
+            ${renderSubHeader("Power Saving")}
+          </div>
+
+          <!-- 1. Power Saving Mode Slider Card -->
+          <div class="tc-acc-card tc-ps-mode-card">
+            <div class="tc-ps-mode-head">
+              <span class="tc-acc-sec-lbl" style="padding:0;">Power Saving Mode</span>
+              <span class="tc-ps-badge ${isPowerActiveNow ? "on" : ""}" id="tcPsModeBadge">${isPowerActiveNow ? "ON" : "OFF"}</span>
+            </div>
+
+            <div class="tc-ps-slider-labels">
+              <span class="tc-ps-end-lbl">Off</span>
+              <span class="tc-ps-mid-lbl" id="tcPsMidLbl">${sliderLabelHtml(psThreshold)}</span>
+              <span class="tc-ps-end-lbl">On</span>
+            </div>
+
+            <div class="tc-ps-range-wrap">
+              <input type="range" id="tcPsRange" class="tc-ps-range" min="0" max="100" step="5" value="${psThreshold}" style="--ps-pct:${psThreshold}%;" />
+            </div>
+          </div>
+          <div class="tc-acc-caption" id="tcPsCaption">${esc(sliderCaptionText(psThreshold))}</div>
+
+          <!-- 2. Power Saving Options -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-acc-sec-lbl">Power saving options</div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-expand="stickers">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H8.5A5.5 5.5 0 0 0 3 8.5v7A5.5 5.5 0 0 0 8.5 21h4.5l8-8V8.5A5.5 5.5 0 0 0 15.5 3z"/><path d="M13 21v-5.5A2.5 2.5 0 0 1 15.5 13H21"/><circle cx="9.2" cy="10" r="0.9" fill="currentColor"/><circle cx="14.2" cy="10" r="0.9" fill="currentColor"/><path d="M9.5 13.5a2.8 2.8 0 0 0 3.2 0.6"/></svg>
+              </span>
+              <div class="tc-nt-body tc-ps-inline-body">
+                <span class="tc-nt-title">Animated Stickers</span>
+                <span class="tc-ps-count">${stkCount}/${STICKER_SUBS.length} <span class="tc-ps-chev ${expandedGroups.stickers ? "open" : ""}">⌄</span></span>
+              </div>
+              ${renderSwitch("tcPsStickers", ps.stickersOn)}
+            </div>
+            ${renderSubChecklist("stickers", STICKER_SUBS)}
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-expand="emoji">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="0.9" fill="currentColor"/><circle cx="15" cy="10" r="0.9" fill="currentColor"/><path d="M8.5 14.3a4 4 0 0 0 7 0"/></svg>
+              </span>
+              <div class="tc-nt-body tc-ps-inline-body">
+                <span class="tc-nt-title">Animated Emoji</span>
+                <span class="tc-ps-count">${emjCount}/${EMOJI_SUBS.length} <span class="tc-ps-chev ${expandedGroups.emoji ? "open" : ""}">⌄</span></span>
+              </div>
+              ${renderSwitch("tcPsEmoji", ps.emojiOn)}
+            </div>
+            ${renderSubChecklist("emoji", EMOJI_SUBS)}
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-expand="effects">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.6-4.8A8.5 8.5 0 1 1 21 11.5z"/><circle cx="9" cy="11.5" r="0.8" fill="currentColor"/><circle cx="12" cy="11.5" r="0.8" fill="currentColor"/><circle cx="15" cy="11.5" r="0.8" fill="currentColor"/></svg>
+              </span>
+              <div class="tc-nt-body tc-ps-inline-body">
+                <span class="tc-nt-title">Effects in Chats</span>
+                <span class="tc-ps-count">${effCount}/${EFFECT_SUBS.length} <span class="tc-ps-chev ${expandedGroups.effects ? "open" : ""}">⌄</span></span>
+              </div>
+              ${renderSwitch("tcPsEffects", ps.effectsOn)}
+            </div>
+            ${renderSubChecklist("effects", EFFECT_SUBS)}
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-row="tcPsCalls">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+              </span>
+              <div class="tc-nt-body"><div class="tc-nt-title">Animations in Calls</div></div>
+              ${renderSwitch("tcPsCalls", ps.callAnims)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-row="tcPsVideos">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13.5" height="12" rx="2.4"/><polygon points="21.5 7.5 16 11 16 13 21.5 16.5 21.5 7.5"/></svg>
+              </span>
+              <div class="tc-nt-body"><div class="tc-nt-title">Autoplay Videos</div></div>
+              ${renderSwitch("tcPsVideos", ps.autoVideos)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-row="tcPsGifs">
+              <span class="tc-nt-ico">
+                <span class="tc-ps-gif-box">GIF</span>
+              </span>
+              <div class="tc-nt-body"><div class="tc-nt-title">Autoplay GIFs</div></div>
+              ${renderSwitch("tcPsGifs", ps.autoGifs)}
+            </div>
+
+            <div class="tc-nt-row tc-nt-split-row" data-ps-row="tcPsParticles">
+              <span class="tc-nt-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2.5 14.9 8.6 21.5 9.5 16.7 14.1 17.9 20.7 12 17.5 6.1 20.7 7.3 14.1 2.5 9.5 9.1 8.6 12 2.5"/></svg>
+              </span>
+              <div class="tc-nt-body"><div class="tc-nt-title">Particles</div></div>
+              ${renderSwitch("tcPsParticles", ps.particles)}
+            </div>
+          </div>
+
+          <!-- 3. Enable Smooth Transitions -->
+          <div class="tc-acc-card tc-nt-card">
+            <div class="tc-nt-row tc-nt-plain-row" data-ps-row="tcPsSmooth">
+              <div class="tc-nt-body"><div class="tc-nt-title">Enable Smooth Transitions</div></div>
+              ${renderSwitch("tcPsSmooth", ps.smoothTrans)}
+            </div>
+          </div>
+          <div class="tc-acc-caption">
+            You can disable animated transitions between different sections of the app.
           </div>
         </div>
       `;
-      panel.querySelector("#tcPowerToggle").onchange = (e) => {
-        savePrefs({ powerSaving: e.target.checked });
-        toast(e.target.checked ? "Power Saving ON" : "Power Saving OFF");
+
+      const updatePsPref = (patch) => {
+        const prevTop = panel.scrollTop;
+        savePrefs(patch);
+        renderSettingsView();
+        panel.scrollTop = prevTop;
       };
+
+      // Threshold slider live update + persist
+      const rangeEl = panel.querySelector("#tcPsRange");
+      const midLbl = panel.querySelector("#tcPsMidLbl");
+      const badgeEl = panel.querySelector("#tcPsModeBadge");
+      const capEl = panel.querySelector("#tcPsCaption");
+      if (rangeEl) {
+        rangeEl.oninput = () => {
+          const v = Number(rangeEl.value);
+          rangeEl.style.setProperty("--ps-pct", `${v}%`);
+          if (midLbl) midLbl.innerHTML = sliderLabelHtml(v);
+          if (capEl) capEl.textContent = sliderCaptionText(v);
+          const onNow = v >= 100 || (v > 0 && batLevelPct <= v);
+          if (badgeEl) {
+            badgeEl.textContent = onNow ? "ON" : "OFF";
+            badgeEl.classList.toggle("on", onNow);
+          }
+          document.body.classList.toggle("tc-power-save", onNow);
+        };
+        rangeEl.onchange = () => {
+          const v = Number(rangeEl.value);
+          savePrefs({ powerThreshold: v });
+          toast(v === 0 ? "Power Saving Mode off" : v >= 100 ? "Power Saving Mode enabled" : `Power Saving below ${v}% battery`);
+        };
+      }
+
+      // Expand/collapse sub-options
+      panel.querySelectorAll("[data-ps-expand]").forEach((row) => {
+        row.onclick = (e) => {
+          if (e.target.closest(".tc-tg-switch")) return;
+          const g = row.dataset.psExpand;
+          expandedGroups[g] = !expandedGroups[g];
+          const prevTop = panel.scrollTop;
+          renderSettingsView();
+          panel.scrollTop = prevTop;
+        };
+      });
+
+      // Individual sub-checklist toggles
+      panel.querySelectorAll("[data-ps-sub]").forEach((chk) => {
+        chk.onchange = () => {
+          const id = chk.dataset.psSub;
+          const grp = chk.dataset.psGrp;
+          const patch = { [id]: chk.checked };
+          const list = grp === "stickers" ? STICKER_SUBS : grp === "emoji" ? EMOJI_SUBS : EFFECT_SUBS;
+          const masterKey = grp === "stickers" ? "psStickersOn" : grp === "emoji" ? "psEmojiOn" : "psEffectsOn";
+          const anyOn = list.some((it) => (it.id === id ? chk.checked : getSubVal(it)));
+          patch[masterKey] = anyOn;
+          updatePsPref(patch);
+        };
+      });
+
+      // Master group switches toggle all children cleanly
+      const bindGroupMaster = (domId, masterKey, list) => {
+        const el = panel.querySelector("#" + domId);
+        if (!el) return;
+        el.onchange = () => {
+          const on = el.checked;
+          const patch = { [masterKey]: on };
+          list.forEach((it) => { patch[it.id] = on; });
+          updatePsPref(patch);
+        };
+      };
+      bindGroupMaster("tcPsStickers", "psStickersOn", STICKER_SUBS);
+      bindGroupMaster("tcPsEmoji", "psEmojiOn", EMOJI_SUBS);
+      bindGroupMaster("tcPsEffects", "psEffectsOn", EFFECT_SUBS);
+
+      // Simple option switches + row click delegation
+      panel.querySelectorAll("[data-ps-row]").forEach((row) => {
+        row.onclick = (e) => {
+          if (e.target.closest(".tc-tg-switch")) return;
+          const inp = panel.querySelector("#" + row.dataset.psRow);
+          if (inp) { inp.checked = !inp.checked; inp.dispatchEvent(new Event("change")); }
+        };
+      });
+
+      const bindSimple = (id, fn) => {
+        const el = panel.querySelector("#" + id);
+        if (el) el.onchange = () => fn(el.checked);
+      };
+      bindSimple("tcPsCalls", (v) => updatePsPref({ psCallAnims: v }));
+      bindSimple("tcPsVideos", (v) => updatePsPref({ psAutoVideos: v }));
+      bindSimple("tcPsGifs", (v) => updatePsPref({ psAutoGifs: v }));
+      bindSimple("tcPsParticles", (v) => updatePsPref({ psParticles: v }));
+      bindSimple("tcPsSmooth", (v) => {
+        document.body.classList.toggle("tc-no-transitions", !v);
+        updatePsPref({ psSmoothTrans: v, animations: v });
+      });
     }
 
     const backBtn = panel.querySelector("#tcStBackBtn");
