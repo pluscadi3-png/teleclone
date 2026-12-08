@@ -1717,9 +1717,14 @@
       };
 
       const activeTok = getActiveToken();
-      if (privCache.loadedFor !== activeTok && navigator.onLine) {
+      const nowMs = Date.now();
+      const shouldRefreshPriv =
+        navigator.onLine &&
+        (privCache.loadedFor !== activeTok || nowMs - Number(privCache.lastFetchedAt || 0) > 2000);
+      if (shouldRefreshPriv) {
         privCache.loadedFor = activeTok;
-        apiReq("/api/auth/privacy", { token: activeTok })
+        privCache.lastFetchedAt = nowMs;
+        apiReq(`/api/auth/privacy?_t=${nowMs}`, { token: activeTok })
           .then((res) => {
             if (!res) return;
             privCache.blockedCount = Number(res.blockedCount || 0);
@@ -2096,52 +2101,80 @@
         );
       };
 
-      // Blocked Users List + Unblock
-      panel.querySelector("#tcPrivBlocked").onclick = () => {
-        const list = privCache.blockedUsers || [];
-        openPrivSheet(
-          `Blocked Users (${list.length})`,
-          list.length
-            ? `<div class="tc-priv-blk-list">${list
-                .map(
-                  (bu) => `
-                    <div class="tc-priv-blk-row" data-blk-row="${bu.id}">
-                      <div class="tc-acc-mini-av" style="background:${esc(bu.avatarColor || "linear-gradient(135deg,#ef4444,#b91c1c)")}">
-                        ${bu.avatarUrl ? `<img src="${esc(bu.avatarUrl)}" alt="" onerror="this.remove()" />` : `<span>${esc((bu.name || "U").charAt(0).toUpperCase())}</span>`}
+      // Blocked Users List + Unblock (Always Live Refresh)
+      panel.querySelector("#tcPrivBlocked").onclick = async () => {
+        const renderBlkModal = (list, loading = false) => {
+          openPrivSheet(
+            `Blocked Users (${list.length})`,
+            loading
+              ? `<div class="tc-acc-sheet-hint" style="text-align:center;padding:16px 0;">Loading blocked users...</div>`
+              : list.length
+              ? `<div class="tc-priv-blk-list">${list
+                  .map(
+                    (bu) => `
+                      <div class="tc-priv-blk-row" data-blk-row="${bu.id}">
+                        <div class="tc-acc-mini-av" style="background:${esc(bu.avatarColor || "linear-gradient(135deg,#ef4444,#b91c1c)")}">
+                          ${bu.avatarUrl ? `<img src="${esc(bu.avatarUrl)}" alt="" onerror="this.remove()" />` : `<span>${esc((bu.name || "U").charAt(0).toUpperCase())}</span>`}
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                          <div style="font-weight:600;font-size:14px;">${esc(bu.name)}</div>
+                          <div style="font-size:12px;color:#8b8d94;">${bu.username ? "@" + esc(bu.username) : "Blocked"}</div>
+                        </div>
+                        <button type="button" class="tc-acc-sbtn ghost" data-unblk-uid="${bu.id}" style="padding:6px 10px;font-size:12px;">Unblock</button>
                       </div>
-                      <div style="flex:1;min-width:0;">
-                        <div style="font-weight:600;font-size:14px;">${esc(bu.name)}</div>
-                        <div style="font-size:12px;color:#8b8d94;">${bu.username ? "@" + esc(bu.username) : "Blocked"}</div>
-                      </div>
-                      <button type="button" class="tc-acc-sbtn ghost" data-unblk-uid="${bu.id}" style="padding:6px 10px;font-size:12px;">Unblock</button>
-                    </div>
-                  `
-                )
-                .join("")}</div>`
-            : `<div class="tc-acc-sheet-hint" style="text-align:center;padding:16px 0;">You haven't blocked any users.</div>`,
-          (ov) => {
-            ov.querySelectorAll("[data-unblk-uid]").forEach((ubBtn) => {
-              ubBtn.onclick = async () => {
-                const uid = ubBtn.dataset.unblkUid;
-                ubBtn.disabled = true;
-                try {
-                  await apiReq(`/api/users/${uid}/block`, { method: "DELETE" });
-                  privCache.blockedUsers = (privCache.blockedUsers || []).filter((x) => String(x.id) !== String(uid));
-                  privCache.blockedCount = privCache.blockedUsers.length;
-                  const row = ov.querySelector(`[data-blk-row="${uid}"]`);
-                  if (row) row.remove();
-                  toast("User unblocked");
-                  const prevTop = panel.scrollTop;
-                  renderSettingsView();
-                  panel.scrollTop = prevTop;
-                } catch (err) {
-                  ubBtn.disabled = false;
-                  toast(err.message || "Could not unblock user");
-                }
-              };
-            });
-          }
-        );
+                    `
+                  )
+                  .join("")}</div>`
+              : `<div class="tc-acc-sheet-hint" style="text-align:center;padding:16px 0;">You haven't blocked any users.</div>`,
+            (ov) => {
+              ov.querySelectorAll("[data-unblk-uid]").forEach((ubBtn) => {
+                ubBtn.onclick = async () => {
+                  const uid = ubBtn.dataset.unblkUid;
+                  ubBtn.disabled = true;
+                  try {
+                    await apiReq(`/api/users/${uid}/block`, { method: "DELETE" });
+                    privCache.blockedUsers = (privCache.blockedUsers || []).filter((x) => String(x.id) !== String(uid));
+                    privCache.blockedCount = privCache.blockedUsers.length;
+                    privCache.lastFetchedAt = 0;
+                    const row = ov.querySelector(`[data-blk-row="${uid}"]`);
+                    if (row) row.remove();
+                    const hd = ov.querySelector(".tc-acc-sheet-head h4");
+                    if (hd) hd.textContent = `Blocked Users (${privCache.blockedCount})`;
+                    toast("User unblocked");
+                    if (window.LiveBridge && typeof window.LiveBridge.refreshChats === "function") {
+                      window.LiveBridge.refreshChats().catch(() => {});
+                    }
+                    const prevTop = panel.scrollTop;
+                    renderSettingsView();
+                    panel.scrollTop = prevTop;
+                  } catch (err) {
+                    ubBtn.disabled = false;
+                    toast(err.message || "Could not unblock user");
+                  }
+                };
+              });
+            }
+          );
+        };
+
+        renderBlkModal(privCache.blockedUsers || [], (privCache.blockedUsers || []).length === 0);
+        if (navigator.onLine) {
+          try {
+            const fresh = await apiReq(`/api/auth/privacy?_t=${Date.now()}`, { token: getActiveToken() });
+            if (fresh) {
+              privCache.blockedUsers = Array.isArray(fresh.blockedUsers) ? fresh.blockedUsers : [];
+              privCache.blockedCount = Number(fresh.blockedCount || privCache.blockedUsers.length || 0);
+              privCache.devicesCount = Number(fresh.devicesCount || privCache.devicesCount || 1);
+              privCache.lastFetchedAt = Date.now();
+              const prevTop = panel.scrollTop;
+              renderSettingsView();
+              panel.scrollTop = prevTop;
+              if (document.getElementById("tcPrivSheetModal")) {
+                renderBlkModal(privCache.blockedUsers, false);
+              }
+            }
+          } catch (_) {}
+        }
       };
 
       // Devices / Active Sessions

@@ -1124,14 +1124,19 @@ def get_privacy(user: dict = Depends(get_current_user)):
         blocked_users = []
         try:
             ucols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            bcols = {r[1] for r in conn.execute("PRAGMA table_info(blocked_users)").fetchall()}
             av_expr = "u.avatar_url" if "avatar_url" in ucols else "''"
+            col_expr = "u.avatar_color" if "avatar_color" in ucols else "''"
+            blocker_col = "blocker_id" if "blocker_id" in bcols else ("user_id" if "user_id" in bcols else "blocker_id")
+            blocked_col = "blocked_id" if "blocked_id" in bcols else ("blocked_user_id" if "blocked_user_id" in bcols else "blocked_id")
+            order_sql = "ORDER BY b.created_at DESC" if "created_at" in bcols else ""
             b_rows = conn.execute(
                 f"""
-                SELECT u.id, u.name, u.username, u.avatar_color, {av_expr} AS avatar_url
+                SELECT u.id, u.name, u.username, {col_expr} AS avatar_color, {av_expr} AS avatar_url
                 FROM blocked_users b
-                JOIN users u ON u.id = b.blocked_id
-                WHERE b.blocker_id = ?
-                ORDER BY b.rowid DESC
+                JOIN users u ON u.id = b.{blocked_col}
+                WHERE b.{blocker_col} = ?
+                {order_sql}
                 """,
                 (user["id"],),
             ).fetchall()
@@ -1143,7 +1148,8 @@ def get_privacy(user: dict = Depends(get_current_user)):
                     "avatarColor": r["avatar_color"] or "",
                     "avatarUrl": r["avatar_url"] or "",
                 })
-        except Exception:
+        except Exception as exc:
+            print("[get_privacy] blocked_users query error:", exc)
             blocked_users = []
 
         devices_count = 1
