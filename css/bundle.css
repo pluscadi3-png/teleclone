@@ -14657,9 +14657,8 @@ html body .app-container #tc-block-banner {
 }
 body.tc-no-transitions *,
 body.tc-power-save * {
- animation-duration: 0.01ms !important;
- animation-iteration-count: 1 !important;
- transition-duration: 0.01ms !important;
+ animation: none !important;
+ transition: none !important;
 }
 .tc-pf-ch-row {
  width: 100%;
@@ -15330,4 +15329,21 @@ html[data-theme="light"] .tc-ct-online-dot {
 }
 .tc-ct-opt-danger {
  color: #f87171 !important;
+}
+html,
+body {
+ background-color: #000000;
+ -webkit-tap-highlight-color: transparent;
+}
+html[data-theme="light"],
+html[data-theme="light"] body {
+ background-color: #eef2f6;
+}
+.sidebar,
+.chat-workspace,
+.chat-messages,
+#sidebar-tab-panel {
+ contain: layout style;
+ -webkit-backface-visibility: hidden;
+ backface-visibility: hidden;
 }

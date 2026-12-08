@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_4d4a7fd2";
+window.__TC_BUILD_VER = "b_4b2a2ee7";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -15601,12 +15601,16 @@ function renderAttachmentHtml(att, msg) {
       "tc-theme-crimson", "tc-theme-sunset", "tc-theme-cyber",
       "tc-theme-forest", "tc-theme-rose", "tc-theme-arctic"
     ];
-    body.classList.remove(...ALL_THEME_CLASSES);
     const activeTheme = p.theme || "oled";
-    body.classList.add(`tc-theme-${activeTheme}`);
+    const targetCls = `tc-theme-${activeTheme}`;
+    ALL_THEME_CLASSES.forEach((cls) => {
+      if (cls !== targetCls && body.classList.contains(cls)) body.classList.remove(cls);
+    });
+    if (!body.classList.contains(targetCls)) body.classList.add(targetCls);
     const isLightTheme = activeTheme === "light" || activeTheme === "arctic";
-    root.setAttribute("data-theme", isLightTheme ? "light" : "dark");
-    root.setAttribute("data-tc-theme", activeTheme);
+    const nextDataTheme = isLightTheme ? "light" : "dark";
+    if (root.getAttribute("data-theme") !== nextDataTheme) root.setAttribute("data-theme", nextDataTheme);
+    if (root.getAttribute("data-tc-theme") !== activeTheme) root.setAttribute("data-tc-theme", activeTheme);
     root.style.setProperty("--tc-msg-font-size", `${Number(p.fontSize) || 15}px`);
     root.style.setProperty("--tc-bubble-radius", `${Number(p.bubbleRadius) || 16}px`);
 
@@ -17118,27 +17122,46 @@ function renderAttachmentHtml(att, msg) {
       const nowMs = Date.now();
       const shouldRefreshPriv =
         navigator.onLine &&
-        (privCache.loadedFor !== activeTok || nowMs - Number(privCache.lastFetchedAt || 0) > 2000);
+        !privCache.inFlight &&
+        (privCache.loadedFor !== activeTok || nowMs - Number(privCache.lastFetchedAt || 0) > 15000);
       if (shouldRefreshPriv) {
         privCache.loadedFor = activeTok;
-        privCache.lastFetchedAt = nowMs;
+        privCache.inFlight = true;
         apiReq(`/api/auth/privacy?_t=${nowMs}`, { token: activeTok })
           .then((res) => {
             if (!res) return;
+            const prevSig = JSON.stringify({
+              b: privCache.blockedCount,
+              d: privCache.devicesCount,
+              s: privCache.settings
+            });
             privCache.blockedCount = Number(res.blockedCount || 0);
             privCache.blockedUsers = Array.isArray(res.blockedUsers) ? res.blockedUsers : [];
             privCache.devicesCount = Number(res.devicesCount || 1);
             if (res.settings && typeof res.settings === "object") {
               privCache.settings = res.settings;
-              savePrefs(res.settings);
             }
-            if (activeSubPage === "privacy") {
-              const prevTop = panel.scrollTop;
-              renderSettingsView();
-              panel.scrollTop = prevTop;
+            const nextSig = JSON.stringify({
+              b: privCache.blockedCount,
+              d: privCache.devicesCount,
+              s: privCache.settings
+            });
+            if (nextSig !== prevSig) {
+              if (res.settings && typeof res.settings === "object") {
+                savePrefs(res.settings);
+              }
+              if (activeSubPage === "privacy") {
+                const prevTop = panel.scrollTop;
+                renderSettingsView();
+                panel.scrollTop = prevTop;
+              }
             }
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            privCache.inFlight = false;
+            privCache.lastFetchedAt = Date.now();
+          });
       }
 
       const STAR_SVG = '<svg class="tc-priv-star" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2.4l2.75 5.95 6.45.75-4.8 4.45 1.3 6.4L12 16.75 6.3 19.95l1.3-6.4-4.8-4.45 6.45-.75z"/></svg>';
