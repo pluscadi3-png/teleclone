@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_9ed00357";
+window.__TC_BUILD_VER = "b_07ad1e4f";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -15027,7 +15027,13 @@ function renderAttachmentHtml(att, msg) {
     { id: "ocean", label: "Deep Ocean", css: "linear-gradient(160deg, #0b192c 0%, #0d2b45 50%, #09131f 100%)" },
     { id: "forest", label: "Forest", css: "linear-gradient(160deg, #0b1f17 0%, #133827 52%, #07120d 100%)" },
     { id: "nebula", label: "Purple Glow", css: "linear-gradient(155deg, #24103a 0%, #14122b 52%, #090912 100%)" },
-    { id: "sunset", label: "Warm Dusk", css: "linear-gradient(160deg, #2c1522 0%, #1d1527 52%, #0e0c14 100%)" }
+    { id: "sunset", label: "Warm Dusk", css: "linear-gradient(160deg, #2c1522 0%, #1d1527 52%, #0e0c14 100%)" },
+    { id: "aurora", label: "Aurora", css: "radial-gradient(circle at 18% 20%, rgba(16,185,129,0.42), transparent 52%), radial-gradient(circle at 82% 78%, rgba(99,102,241,0.45), transparent 55%), linear-gradient(160deg, #060d14 0%, #0d1b2a 55%, #09131d 100%)" },
+    { id: "sunset_dusk", label: "Sunset", css: "radial-gradient(circle at 20% 18%, rgba(245,158,11,0.38), transparent 52%), radial-gradient(circle at 80% 82%, rgba(239,68,68,0.34), transparent 55%), linear-gradient(155deg, #160c08 0%, #24130d 55%, #12090a 100%)" },
+    { id: "crimson_glow", label: "Crimson", css: "radial-gradient(circle at 75% 22%, rgba(244,63,94,0.36), transparent 52%), radial-gradient(circle at 20% 85%, rgba(136,19,55,0.42), transparent 55%), linear-gradient(160deg, #12060a 0%, #210b13 55%, #0d0508 100%)" },
+    { id: "cyber_wave", label: "Cyber", css: "radial-gradient(circle at 15% 25%, rgba(6,182,212,0.38), transparent 52%), radial-gradient(circle at 85% 75%, rgba(59,130,246,0.36), transparent 55%), linear-gradient(160deg, #040d14 0%, #091e2c 55%, #040b12 100%)" },
+    { id: "velvet_rose", label: "Rose", css: "radial-gradient(circle at 25% 20%, rgba(236,72,153,0.34), transparent 50%), radial-gradient(circle at 80% 80%, rgba(168,85,247,0.34), transparent 54%), linear-gradient(160deg, #140812 0%, #210f20 55%, #0f0710 100%)" },
+    { id: "emerald_mist", label: "Emerald", css: "radial-gradient(circle at 30% 15%, rgba(34,197,94,0.34), transparent 50%), radial-gradient(circle at 75% 85%, rgba(20,184,166,0.3), transparent 55%), linear-gradient(160deg, #05110b 0%, #0b2217 55%, #040d09 100%)" }
   ];
 
   const ICONS = {
@@ -15309,29 +15315,46 @@ function renderAttachmentHtml(att, msg) {
     const root = document.documentElement;
     const body = document.body;
 
-    // Theme
-    body.classList.remove("tc-theme-oled", "tc-theme-dark", "tc-theme-blue", "tc-theme-light");
-    body.classList.add(`tc-theme-${p.theme || "oled"}`);
-    root.setAttribute("data-theme", p.theme === "light" ? "light" : "dark");
+    // Theme (10 Premium Themes - v118)
+    const ALL_THEME_CLASSES = [
+      "tc-theme-oled", "tc-theme-dark", "tc-theme-blue", "tc-theme-light",
+      "tc-theme-crimson", "tc-theme-sunset", "tc-theme-cyber",
+      "tc-theme-forest", "tc-theme-rose", "tc-theme-arctic"
+    ];
+    body.classList.remove(...ALL_THEME_CLASSES);
+    const activeTheme = p.theme || "oled";
+    body.classList.add(`tc-theme-${activeTheme}`);
+    const isLightTheme = activeTheme === "light" || activeTheme === "arctic";
+    root.setAttribute("data-theme", isLightTheme ? "light" : "dark");
+    root.setAttribute("data-tc-theme", activeTheme);
     root.style.setProperty("--tc-msg-font-size", `${Number(p.fontSize) || 15}px`);
+    root.style.setProperty("--tc-bubble-radius", `${Number(p.bubbleRadius) || 16}px`);
 
-    // Outgoing Media & Voice Bubble Theme Colors (v91)
+    // Outgoing & Incoming Theme Palettes (v118)
     const themePalettes = {
-      oled: { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
-      dark: { bg: "linear-gradient(155deg, #7462e8 0%, #6150d4 58%, #5040ba 100%)", solid: "#6150d4", accent: "#8c7dff" },
-      blue: { bg: "linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%)", solid: "#2674bd", accent: "#3ea6ff" },
-      light: { bg: "linear-gradient(155deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%)", solid: "#2563eb", accent: "#2563eb" }
+      oled:    { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
+      dark:    { bg: "linear-gradient(155deg, #7462e8 0%, #6150d4 58%, #5040ba 100%)", solid: "#6150d4", accent: "#8c7dff" },
+      blue:    { bg: "linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%)", solid: "#2674bd", accent: "#3ea6ff" },
+      crimson: { bg: "linear-gradient(155deg, #e11d48 0%, #be123c 58%, #9f1239 100%)", solid: "#be123c", accent: "#fb7185" },
+      sunset:  { bg: "linear-gradient(155deg, #ea8c22 0%, #d47112 58%, #b85b0a 100%)", solid: "#d47112", accent: "#fbbf24" },
+      cyber:   { bg: "linear-gradient(155deg, #0891b2 0%, #0e7490 58%, #155e75 100%)", solid: "#0e7490", accent: "#22d3ee" },
+      forest:  { bg: "linear-gradient(155deg, #10b981 0%, #059669 58%, #047857 100%)", solid: "#059669", accent: "#34d399" },
+      rose:    { bg: "linear-gradient(155deg, #db2777 0%, #be185d 58%, #9d174d 100%)", solid: "#be185d", accent: "#f472b6" },
+      arctic:  { bg: "linear-gradient(155deg, #0284c7 0%, #0369a1 58%, #075985 100%)", solid: "#0369a1", accent: "#0284c7" },
+      light:   { bg: "linear-gradient(155deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%)", solid: "#2563eb", accent: "#2563eb" }
     };
     const customPalettes = {
-      green: { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
-      amber: { bg: "linear-gradient(155deg, #c98642 0%, #b87231 58%, #a66228 100%)", solid: "#b87231", accent: "#e09b52" },
-      blue: { bg: "linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%)", solid: "#2674bd", accent: "#3ea6ff" },
-      purple: { bg: "linear-gradient(155deg, #7b66eb 0%, #6651d6 58%, #5340ba 100%)", solid: "#6651d6", accent: "#9583ff" },
-      teal: { bg: "linear-gradient(155deg, #25968a 0%, #1d7f74 58%, #16685f 100%)", solid: "#1d7f74", accent: "#3cc4b5" },
-      rose: { bg: "linear-gradient(155deg, #c95272 0%, #b0415f 58%, #96334e 100%)", solid: "#b0415f", accent: "#eb7392" },
-      slate: { bg: "linear-gradient(155deg, #3b4252 0%, #2e3440 58%, #252a34 100%)", solid: "#2e3440", accent: "#8fa3bf" }
+      green:   { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
+      amber:   { bg: "linear-gradient(155deg, #e08a2b 0%, #c6721a 58%, #a65c12 100%)", solid: "#c6721a", accent: "#fbbf24" },
+      blue:    { bg: "linear-gradient(155deg, #3288d6 0%, #2674bd 58%, #1e62a3 100%)", solid: "#2674bd", accent: "#3ea6ff" },
+      purple:  { bg: "linear-gradient(155deg, #7b66eb 0%, #6651d6 58%, #5340ba 100%)", solid: "#6651d6", accent: "#9583ff" },
+      teal:    { bg: "linear-gradient(155deg, #25968a 0%, #1d7f74 58%, #16685f 100%)", solid: "#1d7f74", accent: "#3cc4b5" },
+      crimson: { bg: "linear-gradient(155deg, #e11d48 0%, #be123c 58%, #9f1239 100%)", solid: "#be123c", accent: "#fb7185" },
+      rose:    { bg: "linear-gradient(155deg, #db2777 0%, #be185d 58%, #9d174d 100%)", solid: "#be185d", accent: "#f472b6" },
+      cyan:    { bg: "linear-gradient(155deg, #0891b2 0%, #0e7490 58%, #155e75 100%)", solid: "#0e7490", accent: "#22d3ee" },
+      slate:   { bg: "linear-gradient(155deg, #475569 0%, #334155 58%, #1e293b 100%)", solid: "#334155", accent: "#94a3b8" }
     };
-    const basePal = themePalettes[p.theme || "oled"] || themePalettes.oled;
+    const basePal = themePalettes[activeTheme] || themePalettes.oled;
     const activePal = (p.bubbleColor && p.bubbleColor !== "theme" && customPalettes[p.bubbleColor]) || basePal;
     root.style.setProperty("--tc-out-bubble-bg", activePal.bg);
     root.style.setProperty("--tc-out-bubble-solid", activePal.solid);
@@ -16507,57 +16530,101 @@ function renderAttachmentHtml(att, msg) {
       };
     } else if (activeSubPage === "chat") {
       const hasCustomWp = Boolean(localStorage.getItem(WALLPAPER_IMG_KEY));
+      const customWpData = hasCustomWp ? localStorage.getItem(WALLPAPER_IMG_KEY) : "";
+      const activeThemeId = p.theme || "oled";
+      const curRadius = Number(p.bubbleRadius) || 16;
+
+      const CHAT_THEMES = [
+        { id: "oled",    name: "Emerald OLED",  bg: "#000000", inB: "#1c1e22", outB: "linear-gradient(135deg,#5a9c3b,#3d7026)", accent: "#7bc65b", light: false },
+        { id: "dark",    name: "Midnight",      bg: "#13141f", inB: "#212336", outB: "linear-gradient(135deg,#7462e8,#5040ba)", accent: "#8c7dff", light: false },
+        { id: "blue",    name: "Night Blue",    bg: "#0f1924", inB: "#1b2a3a", outB: "linear-gradient(135deg,#3288d6,#1e62a3)", accent: "#3ea6ff", light: false },
+        { id: "crimson", name: "Crimson Night", bg: "#14080c", inB: "#29121a", outB: "linear-gradient(135deg,#e11d48,#9f1239)", accent: "#fb7185", light: false },
+        { id: "sunset",  name: "Sunset Gold",   bg: "#15100a", inB: "#281e14", outB: "linear-gradient(135deg,#ea8c22,#b85b0a)", accent: "#fbbf24", light: false },
+        { id: "cyber",   name: "Cyber Cyan",    bg: "#07131a", inB: "#102733", outB: "linear-gradient(135deg,#0891b2,#155e75)", accent: "#22d3ee", light: false },
+        { id: "forest",  name: "Deep Forest",   bg: "#07140e", inB: "#11281d", outB: "linear-gradient(135deg,#10b981,#047857)", accent: "#34d399", light: false },
+        { id: "rose",    name: "Rose Velvet",   bg: "#160b14", inB: "#291426", outB: "linear-gradient(135deg,#db2777,#9d174d)", accent: "#f472b6", light: false },
+        { id: "arctic",  name: "Arctic Frost",  bg: "#e9f3fc", inB: "#ffffff", outB: "linear-gradient(135deg,#0284c7,#075985)", accent: "#0284c7", light: true  },
+        { id: "light",   name: "Day Classic",   bg: "#eef2f6", inB: "#ffffff", outB: "linear-gradient(135deg,#3b82f6,#1d4ed8)", accent: "#2563eb", light: true  }
+      ];
+
+      const BUBBLE_COLORS = [
+        { id: "theme",   name: "Auto",    color: "conic-gradient(#7bc65b, #3ea6ff, #8c7dff, #fb7185, #fbbf24, #7bc65b)" },
+        { id: "green",   name: "Emerald", color: "#5a9c3b" },
+        { id: "amber",   name: "Gold",    color: "#e08a2b" },
+        { id: "blue",    name: "Ocean",   color: "#3288d6" },
+        { id: "purple",  name: "Purple",  color: "#7b66eb" },
+        { id: "teal",    name: "Mint",    color: "#25968a" },
+        { id: "crimson", name: "Crimson", color: "#e11d48" },
+        { id: "rose",    name: "Rose",    color: "#db2777" },
+        { id: "cyan",    name: "Cyan",    color: "#0891b2" },
+        { id: "slate",   name: "Slate",   color: "#475569" }
+      ];
+
+      const selThemeObj = CHAT_THEMES.find((t) => t.id === activeThemeId) || CHAT_THEMES[0];
+      const activeWpObj = WALLPAPERS.find((w) => w.id === p.wallpaper);
+      let previewBgStyle = `background:${selThemeObj.bg};`;
+      if (p.wallpaper === "custom" && customWpData) {
+        previewBgStyle = `background:url("${customWpData}") center/cover no-repeat;`;
+      } else if (activeWpObj && activeWpObj.css !== "none") {
+        previewBgStyle = `background:${activeWpObj.css};`;
+      }
+
+      const outPreviewBg = getComputedStyle(document.documentElement).getPropertyValue("--tc-out-bubble-bg").trim() || selThemeObj.outB;
+
       panel.innerHTML = `
-        <div class="tc-st-root">
-          ${renderSubHeader("Chat Settings")}
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label"><span>Theme</span></div>
-            <div class="tc-st-theme-grid">
-              ${[
-                { id: "oled", name: "OLED Black", bg: "#000000", accent: "#7bc65b" },
-                { id: "dark", name: "Midnight", bg: "#16171f", accent: "#7c6af7" },
-                { id: "blue", name: "Telegram Blue", bg: "#17212b", accent: "#3ea6ff" },
-                { id: "light", name: "Day Light", bg: "#f1f5f9", accent: "#2563eb" }
-              ]
-                .map(
-                  (t) => `
-                  <button type="button" class="tc-st-theme-btn ${p.theme === t.id ? "active" : ""}" data-set-theme="${t.id}">
-                    <span class="tc-st-theme-swatch" style="background:${t.bg};border-color:${t.accent};">
-                      <i style="background:${t.accent};"></i>
+        <div class="tc-st-root tc-acc-oled-root tc-chat-st-root">
+          <div class="tc-acc-head-wrap">
+            ${renderSubHeader("Chat Settings")}
+          </div>
+
+          <!-- 1. Live Telegram Chat Preview -->
+          <div class="tc-acc-card tc-cs-preview-card" style="${previewBgStyle}">
+            <div class="tc-cs-preview-day">Today</div>
+            <div class="tc-cs-bub in" id="tcFontPreviewIn" style="background:${selThemeObj.inB};color:${selThemeObj.light ? "#0f172a" : "#f3f4f6"};font-size:${p.fontSize}px;border-radius:${curRadius}px ${curRadius}px ${curRadius}px 5px;">
+              <span>Salam! Yeh naya theme kaisa lag raha hai? ✨</span>
+              <time>11:24 AM</time>
+            </div>
+            <div class="tc-cs-bub out" id="tcFontPreview" style="background:${outPreviewBg};color:#ffffff;font-size:${p.fontSize}px;border-radius:${curRadius}px ${curRadius}px 5px ${curRadius}px;">
+              <span>Zabardast! Bilkul smooth aur classy lag raha hai 🔥</span>
+              <time>11:25 AM ✓✓</time>
+            </div>
+          </div>
+
+          <!-- 2. Color Themes (10 Telegram-style Mini-Chat Cards) -->
+          <div class="tc-acc-card tc-cs-card">
+            <div class="tc-acc-sec-lbl">Color Themes</div>
+            <div class="tc-cs-theme-strip">
+              ${CHAT_THEMES.map(
+                (t) => `
+                  <button type="button" class="tc-cs-theme-card ${activeThemeId === t.id ? "active" : ""}" data-set-theme="${t.id}">
+                    <span class="tc-cs-mini-screen" style="background:${t.bg};border-color:${activeThemeId === t.id ? t.accent : "rgba(255,255,255,0.09)"};">
+                      <i class="tc-cs-m-in" style="background:${t.inB};"></i>
+                      <i class="tc-cs-m-out" style="background:${t.outB};"></i>
+                      ${activeThemeId === t.id ? `<em class="tc-cs-m-chk" style="background:${t.accent};">✓</em>` : ""}
                     </span>
-                    <span>${t.name}</span>
+                    <span class="tc-cs-theme-name">${esc(t.name)}</span>
                   </button>
                 `
-                )
-                .join("")}
+              ).join("")}
             </div>
-            <div class="tc-st-card-label" style="margin-top:14px;"><span>Bubble Color</span></div>
-            <div class="tc-st-color-row">
-              ${[
-                { id: "theme", name: "Auto", color: "conic-gradient(#7bc65b, #3ea6ff, #7c6af7, #c98642, #7bc65b)" },
-                { id: "green", name: "Green", color: "#5a9c3b" },
-                { id: "amber", name: "Amber", color: "#c98642" },
-                { id: "blue", name: "Blue", color: "#3288d6" },
-                { id: "purple", name: "Purple", color: "#7b66eb" },
-                { id: "teal", name: "Teal", color: "#25968a" },
-                { id: "rose", name: "Rose", color: "#c95272" },
-                { id: "slate", name: "Slate", color: "#3b4252" }
-              ]
-                .map(
-                  (c) => `
+
+            <div class="tc-acc-sec-lbl" style="padding-top:12px;">Bubble Accent Color</div>
+            <div class="tc-st-color-row tc-cs-color-row">
+              ${BUBBLE_COLORS.map(
+                (c) => `
                   <button type="button" class="tc-st-color-chip ${(p.bubbleColor || "theme") === c.id ? "active" : ""}" data-set-bubble-color="${c.id}" title="${c.name}">
                     <span class="tc-st-color-dot" style="background:${c.color};"></span>
                     <span>${c.name}</span>
                   </button>
                 `
-                )
-                .join("")}
+              ).join("")}
             </div>
           </div>
 
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label"><span>Chat Wallpaper</span></div>
-            <div class="tc-st-wp-grid">
+          <!-- 3. Chat Wallpaper -->
+          <div class="tc-acc-card tc-cs-card">
+            <div class="tc-acc-sec-lbl">Chat Wallpaper</div>
+            <div class="tc-st-wp-grid tc-cs-wp-grid">
               ${WALLPAPERS.map(
                 (w) => `
                   <button type="button" class="tc-st-wp-tile ${p.wallpaper === w.id ? "active" : ""}" data-set-wp="${w.id}" style="background:${w.css === "none" ? "#101218" : w.css};">
@@ -16566,40 +16633,65 @@ function renderAttachmentHtml(att, msg) {
                 `
               ).join("")}
             </div>
-            <div style="display:flex;gap:8px;margin-top:10px;">
+            <div style="display:flex;gap:8px;padding:10px 14px 8px;">
               <button type="button" class="tc-st-secondary-btn" id="tcWpUploadBtn" style="flex:1;">🖼️ Choose from Gallery</button>
               ${hasCustomWp ? `<button type="button" class="tc-st-danger-sm" id="tcWpClearBtn">Reset</button>` : ""}
             </div>
           </div>
 
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label">
-              <span>Message Text Size</span>
-              <strong id="tcFontVal">${p.fontSize}px</strong>
-            </div>
-            <input type="range" id="tcFontSlider" class="tc-st-slider" min="12" max="20" step="1" value="${p.fontSize}" />
-            <div class="tc-st-preview-bubble" id="tcFontPreview" style="font-size:${p.fontSize}px;">
-              Hello! This is a live message preview.
+          <!-- 4. Text Size, Corners & Animations -->
+          <div class="tc-acc-card tc-cs-card">
+            <div class="tc-acc-sec-lbl">Message Appearance</div>
+            <div class="tc-cs-slider-block">
+              <div class="tc-cs-sl-head">
+                <span>Message Text Size</span>
+                <strong id="tcFontVal">${p.fontSize}px</strong>
+              </div>
+              <input type="range" id="tcFontSlider" class="tc-ps-range" min="12" max="20" step="1" value="${p.fontSize}" style="--ps-pct:${Math.round(((Number(p.fontSize) - 12) / 8) * 100)}%;" />
             </div>
 
-            <label class="tc-st-toggle-row">
-              <span>Smooth Animations</span>
-              <input type="checkbox" id="tcPrefAnim" ${p.animations ? "checked" : ""} />
-            </label>
+            <div class="tc-cs-slider-block">
+              <div class="tc-cs-sl-head">
+                <span>Message Corners</span>
+                <strong id="tcRadiusVal">${curRadius}px</strong>
+              </div>
+              <input type="range" id="tcRadiusSlider" class="tc-ps-range" min="8" max="22" step="1" value="${curRadius}" style="--ps-pct:${Math.round(((curRadius - 8) / 14) * 100)}%;" />
+            </div>
+
+            <div class="tc-nt-row tc-nt-plain-row" id="tcCsAnimRow">
+              <div class="tc-nt-body">
+                <div class="tc-nt-title">Smooth Animations</div>
+                <div class="tc-nt-sub">Animate theme transitions and message bubbles.</div>
+              </div>
+              <label class="tc-tg-switch" onclick="event.stopPropagation()">
+                <input type="checkbox" id="tcPrefAnim" ${p.animations ? "checked" : ""} />
+                <span class="tc-tg-slider"></span>
+              </label>
+            </div>
           </div>
         </div>
       `;
 
+      const rerenderKeepScroll = () => {
+        const prevTop = panel.scrollTop;
+        renderSettingsView();
+        panel.scrollTop = prevTop;
+      };
+
       panel.querySelectorAll("[data-set-theme]").forEach((b) => {
         b.onclick = () => {
-          savePrefs({ theme: b.dataset.setTheme, bubbleColor: "theme" });
-          renderSettingsView();
+          const tid = b.dataset.setTheme;
+          const tObj = CHAT_THEMES.find((x) => x.id === tid);
+          savePrefs({ theme: tid, bubbleColor: "theme" });
+          toast(`${tObj ? tObj.name : tid} theme applied`);
+          rerenderKeepScroll();
         };
       });
+
       panel.querySelectorAll("[data-set-bubble-color]").forEach((b) => {
         b.onclick = () => {
           savePrefs({ bubbleColor: b.dataset.setBubbleColor });
-          renderSettingsView();
+          rerenderKeepScroll();
         };
       });
 
@@ -16607,7 +16699,7 @@ function renderAttachmentHtml(att, msg) {
         b.onclick = () => {
           savePrefs({ wallpaper: b.dataset.setWp });
           toast("Wallpaper updated");
-          renderSettingsView();
+          rerenderKeepScroll();
         };
       });
 
@@ -16632,7 +16724,7 @@ function renderAttachmentHtml(att, msg) {
               localStorage.setItem(WALLPAPER_IMG_KEY, cv.toDataURL("image/jpeg", 0.72));
               savePrefs({ wallpaper: "custom" });
               toast("Custom wallpaper set!");
-              renderSettingsView();
+              rerenderKeepScroll();
             } catch (_) {
               toast("Photo is too large, please select a smaller image");
             }
@@ -16642,25 +16734,61 @@ function renderAttachmentHtml(att, msg) {
         inp.click();
       };
 
-      const clearWp = panel.querySelector("#tcWpClearBtn");
-      if (clearWp) {
-        clearWp.onclick = () => {
+      const clearWpBtn = panel.querySelector("#tcWpClearBtn");
+      if (clearWpBtn) {
+        clearWpBtn.onclick = () => {
           localStorage.removeItem(WALLPAPER_IMG_KEY);
-          savePrefs({ wallpaper: "default" });
-          toast("Wallpaper reset");
-          renderSettingsView();
+          savePrefs({ wallpaper: "none" });
+          toast("Custom wallpaper removed");
+          rerenderKeepScroll();
         };
       }
 
-      const slider = panel.querySelector("#tcFontSlider");
-      slider.oninput = () => {
-        const v = Number(slider.value);
-        panel.querySelector("#tcFontVal").textContent = `${v}px`;
-        panel.querySelector("#tcFontPreview").style.fontSize = `${v}px`;
-        savePrefs({ fontSize: v });
-      };
+      const fontSlider = panel.querySelector("#tcFontSlider");
+      if (fontSlider) {
+        fontSlider.oninput = () => {
+          const v = Number(fontSlider.value);
+          fontSlider.style.setProperty("--ps-pct", `${Math.round(((v - 12) / 8) * 100)}%`);
+          const valEl = panel.querySelector("#tcFontVal");
+          const pOut = panel.querySelector("#tcFontPreview");
+          const pIn = panel.querySelector("#tcFontPreviewIn");
+          if (valEl) valEl.textContent = `${v}px`;
+          if (pOut) pOut.style.fontSize = `${v}px`;
+          if (pIn) pIn.style.fontSize = `${v}px`;
+          document.documentElement.style.setProperty("--tc-msg-font-size", `${v}px`);
+        };
+        fontSlider.onchange = () => savePrefs({ fontSize: Number(fontSlider.value) });
+      }
 
-      panel.querySelector("#tcPrefAnim").onchange = (e) => savePrefs({ animations: e.target.checked });
+      const radSlider = panel.querySelector("#tcRadiusSlider");
+      if (radSlider) {
+        radSlider.oninput = () => {
+          const r = Number(radSlider.value);
+          radSlider.style.setProperty("--ps-pct", `${Math.round(((r - 8) / 14) * 100)}%`);
+          const valEl = panel.querySelector("#tcRadiusVal");
+          const pOut = panel.querySelector("#tcFontPreview");
+          const pIn = panel.querySelector("#tcFontPreviewIn");
+          if (valEl) valEl.textContent = `${r}px`;
+          if (pOut) pOut.style.borderRadius = `${r}px ${r}px 5px ${r}px`;
+          if (pIn) pIn.style.borderRadius = `${r}px ${r}px ${r}px 5px`;
+          document.documentElement.style.setProperty("--tc-bubble-radius", `${r}px`);
+        };
+        radSlider.onchange = () => savePrefs({ bubbleRadius: Number(radSlider.value) });
+      }
+
+      const animChk = panel.querySelector("#tcPrefAnim");
+      const animRow = panel.querySelector("#tcCsAnimRow");
+      if (animRow && animChk) {
+        animRow.onclick = (e) => {
+          if (e.target.closest(".tc-tg-switch")) return;
+          animChk.checked = !animChk.checked;
+          animChk.dispatchEvent(new Event("change"));
+        };
+        animChk.onchange = () => {
+          document.body.classList.toggle("tc-no-transitions", !animChk.checked);
+          savePrefs({ animations: animChk.checked, psSmoothTrans: animChk.checked });
+        };
+      }
     } else if (activeSubPage === "privacy") {
       const privCache = window._tcPrivacyCache || {
         loadedFor: null,

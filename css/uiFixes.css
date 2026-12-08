@@ -13025,3 +13025,324 @@ body.tc-power-save * {
   line-height: 1;
   flex-shrink: 0;
 }
+
+
+/* TC_PREMIUM_THEMES_V118 */
+/* Dynamic Message Corner Radius */
+.msg-bubble,
+.message-bubble {
+  border-radius: var(--tc-bubble-radius, 16px) !important;
+}
+
+/* Outgoing Bubble Always Follows Active Theme / Accent */
+body[class*="tc-theme-"] .msg-bubble.me,
+body[class*="tc-theme-"] .message-bubble.outgoing {
+  background: var(--tc-out-bubble-bg) !important;
+  color: #ffffff !important;
+}
+
+/* 1. Crimson Night */
+body.tc-theme-crimson {
+  --bg-primary: #14080c;
+  --bg-secondary: #1b0b11;
+  --bg-tertiary: #29121a;
+  --bg-chat: #11060a;
+  --accent-primary: #fb7185;
+  --accent-color: #fb7185;
+}
+body.tc-theme-crimson .sidebar,
+body.tc-theme-crimson .sidebar-header,
+body.tc-theme-crimson .chat-header,
+body.tc-theme-crimson .chat-composer {
+  background: #1a0b10 !important;
+  border-color: rgba(251, 113, 133, 0.12) !important;
+}
+body.tc-theme-crimson .chat-workspace.wp-default,
+body.tc-theme-crimson .chat-messages {
+  background-color: #12060a !important;
+}
+body.tc-theme-crimson .msg-bubble.them,
+body.tc-theme-crimson .message-bubble.incoming {
+  background: #29121a !important;
+  color: #ffeef2 !important;
+}
+
+/* 2. Sunset Gold */
+body.tc-theme-sunset {
+  --bg-primary: #15100a;
+  --bg-secondary: #1e170f;
+  --bg-tertiary: #2b2116;
+  --bg-chat: #120d08;
+  --accent-primary: #fbbf24;
+  --accent-color: #fbbf24;
+}
+body.tc-theme-sunset .sidebar,
+body.tc-theme-sunset .sidebar-header,
+body.tc-theme-sunset .chat-header,
+body.tc-theme-sunset .chat-composer {
+  background: #1c150d !important;
+  border-color: rgba(251, 191, 36, 0.12) !important;
+}
+body.tc-theme-sunset .chat-workspace.wp-default,
+body.tc-theme-sunset .chat-messages {
+  background-color: #130e08 !important;
+}
+body.tc-theme-sunset .msg-bubble.them,
+body.tc-theme-sunset .message-bubble.incoming {
+  background: #2b2015 !important;
+  color: #fef6e4 !important;
+}
+
+/* 3. Cyber Cyan */
+body.tc-theme-cyber {
+  --bg-primary: #07131a;
+  --bg-secondary: #0b1c26;
+  --bg-tertiary: #112a38;
+  --bg-chat: #050f15;
+  --accent-primary: #22d3ee;
+  --accent-color: #22d3ee;
+}
+body.tc-theme-cyber .sidebar,
+body.tc-theme-cyber .sidebar-header,
+body.tc-theme-cyber .chat-header,
+body.tc-theme-cyber .chat-composer {
+  background: #0a1a24 !important;
+  border-color: rgba(34, 211, 238, 0.14) !important;
+}
+body.tc-theme-cyber .chat-workspace.wp-default,
+body.tc-theme-cyber .chat-messages {
+  background-color: #061017 !important;
+}
+body.tc-theme-cyber .msg-bubble.them,
+body.tc-theme-cyber .message-bubble.incoming {
+  background: #102736 !important;
+  color: #ecfeff !important;
+}
+
+/* 4. Deep Forest */
+body.tc-theme-forest {
+  --bg-primary: #07140e;
+  --bg-secondary: #0c1f16;
+  --bg-tertiary: #132e21;
+  --bg-chat: #05100b;
+  --accent-primary: #34d399;
+  --accent-color: #34d399;
+}
+body.tc-theme-forest .sidebar,
+body.tc-theme-forest .sidebar-header,
+body.tc-theme-forest .chat-header,
+body.tc-theme-forest .chat-composer {
+  background: #0b1c14 !important;
+  border-color: rgba(52, 211, 153, 0.13) !important;
+}
+body.tc-theme-forest .chat-workspace.wp-default,
+body.tc-theme-forest .chat-messages {
+  background-color: #06120c !important;
+}
+body.tc-theme-forest .msg-bubble.them,
+body.tc-theme-forest .message-bubble.incoming {
+  background: #112a1e !important;
+  color: #ecfdf5 !important;
+}
+
+/* 5. Rose Velvet */
+body.tc-theme-rose {
+  --bg-primary: #160b14;
+  --bg-secondary: #20101d;
+  --bg-tertiary: #30182b;
+  --bg-chat: #120810;
+  --accent-primary: #f472b6;
+  --accent-color: #f472b6;
+}
+body.tc-theme-rose .sidebar,
+body.tc-theme-rose .sidebar-header,
+body.tc-theme-rose .chat-header,
+body.tc-theme-rose .chat-composer {
+  background: #1d0e1a !important;
+  border-color: rgba(244, 114, 182, 0.13) !important;
+}
+body.tc-theme-rose .chat-workspace.wp-default,
+body.tc-theme-rose .chat-messages {
+  background-color: #130911 !important;
+}
+body.tc-theme-rose .msg-bubble.them,
+body.tc-theme-rose .message-bubble.incoming {
+  background: #2c1628 !important;
+  color: #fdf2f8 !important;
+}
+
+/* 6. Arctic Frost (Light) */
+body.tc-theme-arctic {
+  --bg-primary: #f0f7fe;
+  --bg-secondary: #e3f0fc;
+  --bg-tertiary: #d4e8fa;
+  --bg-chat: #e8f3fd;
+  --accent-primary: #0284c7;
+  --accent-color: #0284c7;
+}
+body.tc-theme-arctic .sidebar,
+body.tc-theme-arctic .sidebar-header,
+body.tc-theme-arctic .chat-header,
+body.tc-theme-arctic .chat-composer {
+  background: #eef6fe !important;
+  border-color: rgba(2, 132, 199, 0.15) !important;
+}
+body.tc-theme-arctic .chat-workspace.wp-default,
+body.tc-theme-arctic .chat-messages {
+  background-color: #e4f0fb !important;
+}
+body.tc-theme-arctic .msg-bubble.them,
+body.tc-theme-arctic .message-bubble.incoming {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Chat Settings Live Preview & Theme Strip */
+.tc-cs-preview-card {
+  padding: 14px 14px 16px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 152px;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+.tc-cs-preview-day {
+  align-self: center;
+  background: rgba(0, 0, 0, 0.42);
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  backdrop-filter: blur(6px);
+}
+.tc-cs-bub {
+  max-width: 82%;
+  padding: 9px 12px 7px;
+  line-height: 1.38;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tc-cs-bub.in {
+  align-self: flex-start;
+}
+.tc-cs-bub.out {
+  align-self: flex-end;
+}
+.tc-cs-bub time {
+  font-size: 10.5px;
+  opacity: 0.72;
+  align-self: flex-end;
+}
+
+.tc-cs-card {
+  padding: 6px 0 12px !important;
+}
+
+.tc-cs-theme-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 10px;
+  padding: 10px 14px 6px;
+}
+.tc-cs-theme-card {
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: #d4d7df;
+}
+.tc-cs-mini-screen {
+  width: 100%;
+  height: 76px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.09);
+  padding: 9px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.tc-cs-theme-card:active .tc-cs-mini-screen {
+  transform: scale(0.96);
+}
+.tc-cs-theme-card.active .tc-cs-mini-screen {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.tc-cs-m-in {
+  display: block;
+  width: 68%;
+  height: 18px;
+  border-radius: 9px 9px 9px 3px;
+}
+.tc-cs-m-out {
+  display: block;
+  width: 72%;
+  height: 20px;
+  border-radius: 9px 9px 3px 9px;
+  align-self: flex-end;
+}
+.tc-cs-m-chk {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #081207;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.tc-cs-theme-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.tc-cs-theme-card.active .tc-cs-theme-name {
+  color: #8cc665;
+}
+
+.tc-cs-color-row {
+  padding: 8px 14px 4px !important;
+}
+.tc-cs-wp-grid {
+  padding: 8px 14px 2px !important;
+}
+
+.tc-cs-slider-block {
+  padding: 10px 18px 8px;
+}
+.tc-cs-sl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #f4f5f7;
+}
+.tc-cs-sl-head strong {
+  color: #8cc665;
+  font-size: 13.5px;
+}
