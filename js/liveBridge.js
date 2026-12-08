@@ -531,7 +531,10 @@
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;
         chat.pinnedMessageId = data.pinnedMessageId ? String(data.pinnedMessageId) : null;
-        if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
+        chat.pinnedMessageText = data.pinnedMessageText || "";
+        if (window.ChatUI && String(state.activeChatId) === String(chat.id)) {
+          window.ChatUI.renderActiveChat(true);
+        }
       } else if (data.type === "channel_comment") {
         const chat = Store.getChatById(String(data.chatId));
         if (chat) {
@@ -773,10 +776,41 @@
 
     Store.pinMessage = function (chatId, msgId) {
       const cid = resolveChatId(chatId);
-      if (!msgId) return;
-      api(`/api/chats/${cid}/messages/${msgId}/pin`, { method: "POST" }).catch(
-        (e) => window.App && window.App.showToast(e.message)
-      );
+      const chat = Store.getChatById(cid);
+      const prevPin = chat ? chat.pinnedMessageId : null;
+      const isUnpin = !msgId || (chat && chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msgId));
+      const nextPin = isUnpin ? null : String(msgId);
+
+      if (chat) {
+        chat.pinnedMessageId = nextPin;
+        if (isUnpin) chat.pinnedMessageText = "";
+      }
+
+      const req = isUnpin
+        ? api(`/api/chats/${cid}/unpin`, { method: "POST" })
+        : api(`/api/chats/${cid}/messages/${msgId}/pin`, { method: "POST" });
+
+      req
+        .then((res) => {
+          if (chat && res && "pinnedMessageId" in res) {
+            chat.pinnedMessageId = res.pinnedMessageId ? String(res.pinnedMessageId) : null;
+            if (typeof res.pinnedMessageText === "string") chat.pinnedMessageText = res.pinnedMessageText;
+            if (window.ChatUI && String(Store.getState().activeChatId) === String(chat.id)) {
+              window.ChatUI.renderActiveChat(true);
+            }
+          }
+        })
+        .catch((e) => {
+          if (chat) {
+            chat.pinnedMessageId = prevPin;
+            if (window.ChatUI && String(Store.getState().activeChatId) === String(chat.id)) {
+              window.ChatUI.renderActiveChat(true);
+            }
+          }
+          if (window.App) window.App.showToast(e.message || "Failed to update pin");
+        });
+
+      return nextPin;
     };
 
     Store.togglePin = function (chatId) {

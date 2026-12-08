@@ -217,16 +217,18 @@
 
   // ==================== RENDERING ====================
   function renderPinnedBar(chat) {
-    if (!chat.pinnedMessageId) {
+    if (!chat || !chat.pinnedMessageId) {
       els.pinnedBar.classList.add("hidden");
       return;
     }
-    const pinnedMsg = (chat.messages || []).find((m) => m.id === chat.pinnedMessageId);
-    if (!pinnedMsg) {
-      els.pinnedBar.classList.add("hidden");
-      return;
-    }
+    const pinnedMsg = (chat.messages || []).find((m) => String(m.id) === String(chat.pinnedMessageId));
     els.pinnedBar.classList.remove("hidden");
+    const canUnpin = !(chat.type === "channel" && chat.myRole !== "owner" && chat.myRole !== "admin");
+    if (els.unpinBarBtn) els.unpinBarBtn.style.display = canUnpin ? "" : "none";
+    if (!pinnedMsg) {
+      els.pinnedBarText.textContent = chat.pinnedMessageText || "Pinned message";
+      return;
+    }
     els.pinnedBarText.textContent =
       pinnedMsg.text || (pinnedMsg.attachment ? `📎 ${pinnedMsg.attachment.name || "Media"}` : "Pinned message");
   }
@@ -684,6 +686,7 @@ function renderAttachmentHtml(att, msg) {
             <div class="msg-meta">
               ${chViewsHtml}
               ${chSignHtml}
+              ${chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msg.id) ? '<span class="msg-pinned-ico" title="Pinned">&#128204;</span>' : ""}
               ${msg.silent ? '<span title="Sent silently">&#128277;</span>' : ""}
               ${msg.edited ? "<span>edited</span>" : ""}
               <span>${escapeHtml(msg.time)}</span>
@@ -881,6 +884,14 @@ function renderAttachmentHtml(att, msg) {
   }
   // ==================== MESSAGE CONTEXT MENU ====================
   function openMsgContextMenu(msgId, x, y) {
+    const _pinCtxBtn = els.msgContextMenu && els.msgContextMenu.querySelector('[data-msg-ctx="pin"]');
+    if (_pinCtxBtn) {
+      const _c = getActiveChat();
+      const _isPinned = Boolean(_c && _c.pinnedMessageId && String(_c.pinnedMessageId) === String(msgId));
+      const _canPin = !(_c && _c.type === "channel" && _c.myRole !== "owner" && _c.myRole !== "admin");
+      _pinCtxBtn.style.display = _canPin ? "" : "none";
+      _pinCtxBtn.textContent = _isPinned ? "📌 Unpin" : "📌 Pin";
+    }
     const chat = getActiveChat();
     if (!chat) return;
     const msg = (chat.messages || []).find((m) => m.id === msgId);
@@ -998,7 +1009,7 @@ function renderAttachmentHtml(att, msg) {
 
     // Pinned Bar Click / Unpin
     els.pinnedBar.addEventListener("click", (e) => {
-      if (e.target === els.unpinBarBtn) return;
+      if (e.target.closest("#unpin-bar-btn")) return;
       const chat = getActiveChat();
       if (!chat || !chat.pinnedMessageId) return;
       const row = els.messagesContainer.querySelector(`.msg-row[data-msg-id="${chat.pinnedMessageId}"]`);
@@ -1006,14 +1017,17 @@ function renderAttachmentHtml(att, msg) {
         row.scrollIntoView({ behavior: "smooth", block: "center" });
         row.classList.add("highlight");
         setTimeout(() => row.classList.remove("highlight"), 1400);
+      } else {
+        toast("Pinned message is higher up in chat history");
       }
     });
 
-    els.unpinBarBtn.addEventListener("click", () => {
+    els.unpinBarBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const chat = getActiveChat();
-      if (!chat) return;
+      if (!chat || !chat.pinnedMessageId) return;
       Store.pinMessage(chat.id, null);
-      renderPinnedBar(chat);
+      renderActiveChat(true);
       toast("Message unpinned");
     });
 
@@ -1173,9 +1187,10 @@ function renderAttachmentHtml(att, msg) {
         updateActionButton();
         els.msgInput.focus();
       } else if (act === "pin") {
-        Store.pinMessage(chat.id, msg.id);
-        renderPinnedBar(chat);
-        toast("Message pinned 📌");
+        const wasPinned = Boolean(chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msg.id));
+        Store.pinMessage(chat.id, wasPinned ? null : msg.id);
+        renderActiveChat(true);
+        toast(wasPinned ? "Message unpinned" : "Message pinned 📌");
       } else if (act === "copy") {
         const parsed = window.TCChatEnhancements
           ? window.TCChatEnhancements.parseForwarded(msg.text)

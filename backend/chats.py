@@ -1334,19 +1334,73 @@ async def react_message(chat_id: int, msg_id: int, body: ReactionRequest, user: 
 @router.post("/chats/{chat_id}/messages/{msg_id}/pin")
 async def pin_message(chat_id: int, msg_id: int, user: dict = Depends(get_current_user)):
     conn = get_conn()
+    pinned_text = ""
     try:
-        ensure_member(conn, chat_id, user["id"])
-        chat = conn.execute("SELECT pinned_message_id FROM chats WHERE id = ?", (chat_id,)).fetchone()
-        new_pin = None if (chat and chat["pinned_message_id"] == msg_id) else msg_id
+        mem = ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT type, pinned_message_id FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        if chat["type"] == "channel" and mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only channel admins can pin messages")
+
+        already_pinned = chat["pinned_message_id"] is not None and int(chat["pinned_message_id"]) == int(msg_id)
+        if already_pinned:
+            new_pin = None
+        else:
+            mrow = conn.execute(
+                "SELECT id, text, attachment_json FROM messages WHERE id = ? AND chat_id = ?",
+                (msg_id, chat_id),
+            ).fetchone()
+            if not mrow:
+                raise HTTPException(status_code=404, detail="Message not found")
+            new_pin = int(msg_id)
+            att = safe_json(mrow["attachment_json"], None)
+            pinned_text = (mrow["text"] or "").strip()[:120] or (
+                f"📎 {(att or {}).get('name') or 'Media'}" if isinstance(att, dict) else "Pinned message"
+            )
+
         conn.execute("UPDATE chats SET pinned_message_id = ? WHERE id = ?", (new_pin, chat_id))
         conn.commit()
     finally:
         conn.close()
 
     await ws_manager.broadcast_to_chat(
-        chat_id, {"type": "chat_pinned", "chatId": chat_id, "pinnedMessageId": new_pin}
+        chat_id,
+        {
+            "type": "chat_pinned",
+            "chatId": chat_id,
+            "pinnedMessageId": new_pin,
+            "pinnedMessageText": pinned_text,
+        },
     )
-    return {"ok": True, "pinnedMessageId": new_pin}
+    return {"ok": True, "pinnedMessageId": new_pin, "pinnedMessageText": pinned_text}
+
+
+@router.post("/chats/{chat_id}/unpin")
+async def unpin_message(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT type FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        if chat["type"] == "channel" and mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only channel admins can unpin messages")
+        conn.execute("UPDATE chats SET pinned_message_id = NULL WHERE id = ?", (chat_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(
+        chat_id,
+        {
+            "type": "chat_pinned",
+            "chatId": chat_id,
+            "pinnedMessageId": None,
+            "pinnedMessageText": "",
+        },
+    )
+    return {"ok": True, "pinnedMessageId": None}
 
 
 @router.post("/chats/{chat_id}/messages/{msg_id}/callback")

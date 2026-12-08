@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_5f9b9cdd";
+window.__TC_BUILD_VER = "b_eec4d485";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -2557,16 +2557,18 @@ window.__TC_BUILD_VER = "b_5f9b9cdd";
 
   // ==================== RENDERING ====================
   function renderPinnedBar(chat) {
-    if (!chat.pinnedMessageId) {
+    if (!chat || !chat.pinnedMessageId) {
       els.pinnedBar.classList.add("hidden");
       return;
     }
-    const pinnedMsg = (chat.messages || []).find((m) => m.id === chat.pinnedMessageId);
-    if (!pinnedMsg) {
-      els.pinnedBar.classList.add("hidden");
-      return;
-    }
+    const pinnedMsg = (chat.messages || []).find((m) => String(m.id) === String(chat.pinnedMessageId));
     els.pinnedBar.classList.remove("hidden");
+    const canUnpin = !(chat.type === "channel" && chat.myRole !== "owner" && chat.myRole !== "admin");
+    if (els.unpinBarBtn) els.unpinBarBtn.style.display = canUnpin ? "" : "none";
+    if (!pinnedMsg) {
+      els.pinnedBarText.textContent = chat.pinnedMessageText || "Pinned message";
+      return;
+    }
     els.pinnedBarText.textContent =
       pinnedMsg.text || (pinnedMsg.attachment ? `📎 ${pinnedMsg.attachment.name || "Media"}` : "Pinned message");
   }
@@ -3024,6 +3026,7 @@ function renderAttachmentHtml(att, msg) {
             <div class="msg-meta">
               ${chViewsHtml}
               ${chSignHtml}
+              ${chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msg.id) ? '<span class="msg-pinned-ico" title="Pinned">&#128204;</span>' : ""}
               ${msg.silent ? '<span title="Sent silently">&#128277;</span>' : ""}
               ${msg.edited ? "<span>edited</span>" : ""}
               <span>${escapeHtml(msg.time)}</span>
@@ -3221,6 +3224,14 @@ function renderAttachmentHtml(att, msg) {
   }
   // ==================== MESSAGE CONTEXT MENU ====================
   function openMsgContextMenu(msgId, x, y) {
+    const _pinCtxBtn = els.msgContextMenu && els.msgContextMenu.querySelector('[data-msg-ctx="pin"]');
+    if (_pinCtxBtn) {
+      const _c = getActiveChat();
+      const _isPinned = Boolean(_c && _c.pinnedMessageId && String(_c.pinnedMessageId) === String(msgId));
+      const _canPin = !(_c && _c.type === "channel" && _c.myRole !== "owner" && _c.myRole !== "admin");
+      _pinCtxBtn.style.display = _canPin ? "" : "none";
+      _pinCtxBtn.textContent = _isPinned ? "📌 Unpin" : "📌 Pin";
+    }
     const chat = getActiveChat();
     if (!chat) return;
     const msg = (chat.messages || []).find((m) => m.id === msgId);
@@ -3338,7 +3349,7 @@ function renderAttachmentHtml(att, msg) {
 
     // Pinned Bar Click / Unpin
     els.pinnedBar.addEventListener("click", (e) => {
-      if (e.target === els.unpinBarBtn) return;
+      if (e.target.closest("#unpin-bar-btn")) return;
       const chat = getActiveChat();
       if (!chat || !chat.pinnedMessageId) return;
       const row = els.messagesContainer.querySelector(`.msg-row[data-msg-id="${chat.pinnedMessageId}"]`);
@@ -3346,14 +3357,17 @@ function renderAttachmentHtml(att, msg) {
         row.scrollIntoView({ behavior: "smooth", block: "center" });
         row.classList.add("highlight");
         setTimeout(() => row.classList.remove("highlight"), 1400);
+      } else {
+        toast("Pinned message is higher up in chat history");
       }
     });
 
-    els.unpinBarBtn.addEventListener("click", () => {
+    els.unpinBarBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const chat = getActiveChat();
-      if (!chat) return;
+      if (!chat || !chat.pinnedMessageId) return;
       Store.pinMessage(chat.id, null);
-      renderPinnedBar(chat);
+      renderActiveChat(true);
       toast("Message unpinned");
     });
 
@@ -3513,9 +3527,10 @@ function renderAttachmentHtml(att, msg) {
         updateActionButton();
         els.msgInput.focus();
       } else if (act === "pin") {
-        Store.pinMessage(chat.id, msg.id);
-        renderPinnedBar(chat);
-        toast("Message pinned 📌");
+        const wasPinned = Boolean(chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msg.id));
+        Store.pinMessage(chat.id, wasPinned ? null : msg.id);
+        renderActiveChat(true);
+        toast(wasPinned ? "Message unpinned" : "Message pinned 📌");
       } else if (act === "copy") {
         const parsed = window.TCChatEnhancements
           ? window.TCChatEnhancements.parseForwarded(msg.text)
@@ -6285,7 +6300,10 @@ function renderAttachmentHtml(att, msg) {
         const chat = Store.getChatById(String(data.chatId));
         if (!chat) return;
         chat.pinnedMessageId = data.pinnedMessageId ? String(data.pinnedMessageId) : null;
-        if (window.ChatUI && state.activeChatId === chat.id) window.ChatUI.renderActiveChat(true);
+        chat.pinnedMessageText = data.pinnedMessageText || "";
+        if (window.ChatUI && String(state.activeChatId) === String(chat.id)) {
+          window.ChatUI.renderActiveChat(true);
+        }
       } else if (data.type === "channel_comment") {
         const chat = Store.getChatById(String(data.chatId));
         if (chat) {
@@ -6527,10 +6545,41 @@ function renderAttachmentHtml(att, msg) {
 
     Store.pinMessage = function (chatId, msgId) {
       const cid = resolveChatId(chatId);
-      if (!msgId) return;
-      api(`/api/chats/${cid}/messages/${msgId}/pin`, { method: "POST" }).catch(
-        (e) => window.App && window.App.showToast(e.message)
-      );
+      const chat = Store.getChatById(cid);
+      const prevPin = chat ? chat.pinnedMessageId : null;
+      const isUnpin = !msgId || (chat && chat.pinnedMessageId && String(chat.pinnedMessageId) === String(msgId));
+      const nextPin = isUnpin ? null : String(msgId);
+
+      if (chat) {
+        chat.pinnedMessageId = nextPin;
+        if (isUnpin) chat.pinnedMessageText = "";
+      }
+
+      const req = isUnpin
+        ? api(`/api/chats/${cid}/unpin`, { method: "POST" })
+        : api(`/api/chats/${cid}/messages/${msgId}/pin`, { method: "POST" });
+
+      req
+        .then((res) => {
+          if (chat && res && "pinnedMessageId" in res) {
+            chat.pinnedMessageId = res.pinnedMessageId ? String(res.pinnedMessageId) : null;
+            if (typeof res.pinnedMessageText === "string") chat.pinnedMessageText = res.pinnedMessageText;
+            if (window.ChatUI && String(Store.getState().activeChatId) === String(chat.id)) {
+              window.ChatUI.renderActiveChat(true);
+            }
+          }
+        })
+        .catch((e) => {
+          if (chat) {
+            chat.pinnedMessageId = prevPin;
+            if (window.ChatUI && String(Store.getState().activeChatId) === String(chat.id)) {
+              window.ChatUI.renderActiveChat(true);
+            }
+          }
+          if (window.App) window.App.showToast(e.message || "Failed to update pin");
+        });
+
+      return nextPin;
     };
 
     Store.togglePin = function (chatId) {
