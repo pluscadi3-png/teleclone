@@ -285,6 +285,11 @@ def init_db():
         if col_name not in user_cols:
             cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
 
+    # Privacy & Security JSON Column (v111)
+    user_cols_p = {r[1] for r in cur.execute("PRAGMA table_info(users)").fetchall()}
+    if "privacy_settings_json" not in user_cols_p:
+        cur.execute("ALTER TABLE users ADD COLUMN privacy_settings_json TEXT DEFAULT '{}'")
+
     # Seed Official System @BotFather if missing
     existing_bf = cur.execute(
         "SELECT id FROM users WHERE LOWER(username) = 'botfather'"

@@ -288,6 +288,7 @@
             name: u.name || u.username || "User",
             username: String(u.username || "").replace(/^@/, ""),
             phone: u.phone || "",
+            email: u.email || "",
             bio: u.bio || "",
             avatarUrl: u.avatarUrl || u.avatar_url || "",
             color: u.avatarColor || u.avatar_color || "linear-gradient(135deg,#6366f1,#3b82f6)",
@@ -1671,131 +1672,534 @@
 
       panel.querySelector("#tcPrefAnim").onchange = (e) => savePrefs({ animations: e.target.checked });
     } else if (activeSubPage === "privacy") {
-      const locked = hasPasscode();
+      const privCache = window._tcPrivacyCache || {
+        loadedFor: null,
+        blockedCount: 0,
+        blockedUsers: [],
+        devicesCount: 1,
+        settings: {}
+      };
+      window._tcPrivacyCache = privCache;
+
+      const s = {
+        phonePrivacy: p.phonePrivacy || "everybody",
+        lastSeenPrivacy: p.lastSeenPrivacy || "everybody",
+        profilePhotoPrivacy: p.profilePhotoPrivacy || "everybody",
+        forwardedPrivacy: p.forwardedPrivacy || "everybody",
+        callsPrivacy: p.callsPrivacy || "everybody",
+        voiceMsgPrivacy: p.voiceMsgPrivacy || "everybody",
+        messagesPrivacy: p.messagesPrivacy || "everybody",
+        birthdayPrivacy: (u && u.birthdayPrivacy) || p.birthdayPrivacy || "contacts",
+        giftsPrivacy: p.giftsPrivacy || "everybody",
+        bioPrivacy: p.bioPrivacy || "everybody",
+        savedMusicPrivacy: p.savedMusicPrivacy || "everybody",
+        invitesPrivacy: p.invitesPrivacy || "everybody",
+        twoStepEnabled: Boolean(p.twoStepEnabled),
+        twoStepHint: p.twoStepHint || "",
+        autoDelete: p.autoDelete || "off",
+        passcodeEnabled: Boolean(p.passcodeEnabled || (window.Store && Store.getState().passcodePin)),
+        passkeysEnabled: Boolean(p.passkeysEnabled),
+        loginEmail: (u && u.email) || p.loginEmail || "",
+        deleteAwayMonths: Number(p.deleteAwayMonths || 18),
+        ...(privCache.settings || {})
+      };
+
+      const visLabel = (v) => {
+        const k = String(v || "everybody").toLowerCase();
+        if (k === "nobody") return "Nobody";
+        if (k === "contacts") return "My Contacts";
+        return "Everybody";
+      };
+
+      const autoDelLabel = (v) => {
+        const map = { off: "Off", "1d": "1 day", "1w": "1 week", "1m": "1 month", "3m": "3 months", "1y": "1 year" };
+        return map[String(v || "off").toLowerCase()] || "Off";
+      };
+
+      const activeTok = getActiveToken();
+      if (privCache.loadedFor !== activeTok && navigator.onLine) {
+        privCache.loadedFor = activeTok;
+        apiReq("/api/auth/privacy", { token: activeTok })
+          .then((res) => {
+            if (!res) return;
+            privCache.blockedCount = Number(res.blockedCount || 0);
+            privCache.blockedUsers = Array.isArray(res.blockedUsers) ? res.blockedUsers : [];
+            privCache.devicesCount = Number(res.devicesCount || 1);
+            if (res.settings && typeof res.settings === "object") {
+              privCache.settings = res.settings;
+              savePrefs(res.settings);
+            }
+            if (activeSubPage === "privacy") {
+              const prevTop = panel.scrollTop;
+              renderSettingsView();
+              panel.scrollTop = prevTop;
+            }
+          })
+          .catch(() => {});
+      }
+
+      const STAR_SVG = '<svg class="tc-priv-star" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2.4l2.75 5.95 6.45.75-4.8 4.45 1.3 6.4L12 16.75 6.3 19.95l1.3-6.4-4.8-4.45 6.45-.75z"/></svg>';
+
+      const PRIVACY_ROWS = [
+        { key: "phonePrivacy", label: "Phone Number", star: false },
+        { key: "lastSeenPrivacy", label: "Last Seen & Online", star: false },
+        { key: "profilePhotoPrivacy", label: "Profile Photos", star: false },
+        { key: "forwardedPrivacy", label: "Forwarded Messages", star: false },
+        { key: "callsPrivacy", label: "Calls", star: false },
+        { key: "voiceMsgPrivacy", label: "Voice Messages", star: true },
+        { key: "messagesPrivacy", label: "Messages", star: true },
+        { key: "birthdayPrivacy", label: "Birthday", star: false },
+        { key: "giftsPrivacy", label: "Gifts", star: false },
+        { key: "bioPrivacy", label: "Bio", star: false },
+        { key: "savedMusicPrivacy", label: "Saved Music", star: false },
+        { key: "invitesPrivacy", label: "Invites", star: false }
+      ];
+
       panel.innerHTML = `
-        <div class="tc-st-root">
-          ${renderSubHeader("Privacy & Security")}
-          <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label">
-              <span>Passcode Lock</span>
-              <span class="tc-st-active-pill" style="background:${locked ? "rgba(73,198,92,0.2)" : "rgba(255,255,255,0.08)"};color:${locked ? "#7bc65b" : "#94a3b8"};">${locked ? "ON" : "OFF"}</span>
-            </div>
-            <p class="tc-st-modal-desc">A 4-digit PIN passcode will be required when opening the app.</p>
-            <input id="tcPinInput" class="tc-st-input" type="password" inputmode="numeric" maxlength="4" placeholder="${locked ? "Enter new 4-digit PIN" : "Set 4-digit PIN"}" />
-            <div style="display:flex;gap:8px;">
-              <button type="button" class="tc-st-primary-btn" id="tcPinSaveBtn" style="flex:1;">${locked ? "Change Passcode" : "Enable Passcode"}</button>
-              ${locked ? `<button type="button" class="tc-st-danger-sm" id="tcPinDisableBtn">Disable</button>` : ""}
-            </div>
-            ${locked ? `<button type="button" class="tc-st-secondary-btn" id="tcPinLockNowBtn" style="width:100%;margin-top:8px;">🔒 Lock App Now</button>` : ""}
+        <div class="tc-st-root tc-acc-oled-root tc-priv-oled-root">
+          <div class="tc-acc-head-wrap">
+            ${renderSubHeader("Privacy and Security")}
           </div>
 
-          
-        <div class="tc-st-card tc-st-form-card">
-            <div class="tc-st-card-label"><span>Privacy Controls</span></div>
+          <!-- 1. Security Card -->
+          <div class="tc-acc-card tc-priv-card">
+            <div class="tc-acc-sec-lbl">Security</div>
 
-            <div class="tc-st-select-row" style="border-bottom:none;padding-bottom:4px;">
-              <span>Phone Number</span>
-              <select id="tcPrivPhone" class="tc-st-select">
-                <option value="everybody" ${p.phonePrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.phonePrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.phonePrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
-            <div id="tcPrivPhoneHint" style="font-size:12px;color:#8e94a5;padding:0 0 12px;border-bottom:1px solid rgba(255,255,255,0.06);">
-              ${
-                p.phonePrivacy === "nobody"
-                  ? "Nobody will be able to see your phone number."
-                  : p.phonePrivacy === "contacts"
-                  ? "Only your saved contacts can see your phone number."
-                  : "Everyone can see your phone number."
-              }
-            </div>
+            <button type="button" class="tc-priv-row" id="tcPriv2fa">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9.5" y="11" width="5" height="4" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/></svg>
+              </span>
+              <span class="tc-priv-label">Two-Step Verification</span>
+              <span class="tc-priv-val">${s.twoStepEnabled ? "On" : "Off"}</span>
+            </button>
 
-            <div class="tc-st-select-row">
-              <span>Last Seen & Online</span>
-              <select id="tcPrivLastSeen" class="tc-st-select">
-                <option value="everybody" ${p.lastSeen === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.lastSeen === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.lastSeen === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
+            <button type="button" class="tc-priv-row" id="tcPrivAutoDel">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.5"/><polyline points="12 7 12 12 15.5 14"/></svg>
+              </span>
+              <span class="tc-priv-label">Auto-Delete Messages</span>
+              <span class="tc-priv-val">${esc(autoDelLabel(s.autoDelete))}</span>
+            </button>
 
-            <div class="tc-st-select-row">
-              <span>Profile Photos</span>
-              <select id="tcPrivPhoto" class="tc-st-select">
-                <option value="everybody" ${p.profilePhotoPrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.profilePhotoPrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.profilePhotoPrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
+            <button type="button" class="tc-priv-row" id="tcPrivPasscode">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              </span>
+              <span class="tc-priv-label">Passcode Lock</span>
+              <span class="tc-priv-val">${s.passcodeEnabled ? "On" : "Off"}</span>
+            </button>
 
-            <div class="tc-st-select-row">
-              <span>Forwarded Messages Link</span>
-              <select id="tcPrivFwd" class="tc-st-select">
-                <option value="everybody" ${p.forwardLinkPrivacy === "everybody" ? "selected" : ""}>Everybody</option>
-                <option value="contacts" ${p.forwardLinkPrivacy === "contacts" ? "selected" : ""}>My Contacts</option>
-                <option value="nobody" ${p.forwardLinkPrivacy === "nobody" ? "selected" : ""}>Nobody</option>
-              </select>
-            </div>
+            <button type="button" class="tc-priv-row" id="tcPrivPasskeys">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15L19 4"/><path d="M18 5l2 2"/><path d="M15 8l2 2"/></svg>
+              </span>
+              <span class="tc-priv-label">Passkeys</span>
+              <span class="tc-priv-val">${s.passkeysEnabled ? "On" : "Off"}</span>
+            </button>
+
+            <button type="button" class="tc-priv-row" id="tcPrivEmail">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+              </span>
+              <span class="tc-priv-label">Login Email</span>
+              <span class="tc-priv-val tc-priv-email-val">${esc(s.loginEmail || "Not set")}</span>
+            </button>
+
+            <button type="button" class="tc-priv-row" id="tcPrivBlocked">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10V5a2 2 0 0 0-4 0v9"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+              </span>
+              <span class="tc-priv-label">Blocked Users</span>
+              <span class="tc-priv-val">${privCache.blockedCount}</span>
+            </button>
+
+            <button type="button" class="tc-priv-row" id="tcPrivDevices">
+              <span class="tc-priv-ico">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="11" rx="2"/><line x1="2" y1="18" x2="14" y2="18"/><rect x="16" y="8" width="6" height="11" rx="1.5"/></svg>
+              </span>
+              <span class="tc-priv-label">Devices</span>
+              <span class="tc-priv-val">${privCache.devicesCount}</span>
+            </button>
           </div>
-        
+          <div class="tc-acc-caption">Review the list of devices where you are logged in to your TeleClone account.</div>
+
+          <!-- 2. Privacy Card (12 Rows) -->
+          <div class="tc-acc-card tc-priv-card">
+            <div class="tc-acc-sec-lbl">Privacy</div>
+            ${PRIVACY_ROWS.map(
+              (row) => `
+                <button type="button" class="tc-priv-row tc-priv-text-row" data-priv-key="${row.key}" data-priv-title="${esc(row.label)}">
+                  <span class="tc-priv-label">${esc(row.label)}${row.star ? STAR_SVG : ""}</span>
+                  <span class="tc-priv-val">${esc(visLabel(s[row.key]))}</span>
+                </button>
+              `
+            ).join("")}
+          </div>
+          <div class="tc-acc-caption">You can restrict which users are allowed to add you to groups and channels.</div>
+
+          <!-- 3. Delete My Account Card -->
+          <div class="tc-acc-card tc-priv-card">
+            <div class="tc-acc-sec-lbl">Delete my account</div>
+            <button type="button" class="tc-priv-row tc-priv-text-row" id="tcPrivAwayRow">
+              <span class="tc-priv-label">If away for</span>
+              <span class="tc-priv-val">${s.deleteAwayMonths} month${s.deleteAwayMonths === 1 ? "" : "s"}</span>
+            </button>
+          </div>
+          <div class="tc-acc-caption">
+            If you do not come online at least once within this period, your account will be deleted along with all messages and contacts.
+          </div>
         </div>
       `;
 
-      panel.querySelector("#tcPinSaveBtn").onclick = () => {
-        const pin = (panel.querySelector("#tcPinInput").value || "").trim();
-        if (!/^\d{4}$/.test(pin)) {
-          toast("Please enter an exact 4-digit passcode");
-          return;
-        }
-        localStorage.setItem(PASSCODE_KEY, hashPin(pin));
-        toast("Passcode Lock enabled!");
-        renderSettingsView();
+      const openPrivSheet = (title, bodyHtml, onBind) => {
+        const old = document.getElementById("tcPrivSheetModal");
+        if (old) old.remove();
+        const ov = document.createElement("div");
+        ov.id = "tcPrivSheetModal";
+        ov.className = "tc-acc-sheet-backdrop";
+        ov.innerHTML = `
+          <div class="tc-acc-sheet">
+            <div class="tc-acc-sheet-head">
+              <h4>${esc(title)}</h4>
+              <button type="button" class="tc-acc-sheet-x" data-px>&times;</button>
+            </div>
+            <div class="tc-acc-sheet-body">${bodyHtml}</div>
+          </div>
+        `;
+        const closeSheet = () => ov.remove();
+        ov.onclick = (e) => { if (e.target === ov) closeSheet(); };
+        ov.querySelector("[data-px]").onclick = closeSheet;
+        document.body.appendChild(ov);
+        if (typeof onBind === "function") onBind(ov, closeSheet);
       };
-      const disBtn = panel.querySelector("#tcPinDisableBtn");
-      if (disBtn) {
-        disBtn.onclick = () => {
-          localStorage.removeItem(PASSCODE_KEY);
-          toast("Passcode Lock disabled");
-          renderSettingsView();
-        };
-      }
-      const lockBtn = panel.querySelector("#tcPinLockNowBtn");
-      if (lockBtn) lockBtn.onclick = showPasscodeLockScreen;
-      panel.querySelector("#tcPrivPhone").onchange = async (e) => {
-     const val = e.target.value;
-     savePrefs({ phonePrivacy: val });
-     const hint = panel.querySelector("#tcPrivPhoneHint");
-     if (hint) {
-       hint.textContent =
-         val === "nobody"
-           ? "Nobody will be able to see your phone number."
-           : val === "contacts"
-           ? "Only your saved contacts can see your phone number."
-           : "Everyone can see your phone number.";
-     }
-     try {
-       await apiReq("/api/auth/privacy", {
-         method: "PUT",
-         body: { phonePrivacy: val }
-       });
-       toast(val === "nobody" ? "Phone number hidden from everyone" : "Phone number privacy updated");
-     } catch (err) {
-       toast(err.message || "Could not save to server");
-     }
-   };
 
-      panel.querySelector("#tcPrivLastSeen").onchange = (e) => {
-        savePrefs({ lastSeen: e.target.value });
-        toast("Last Seen privacy saved");
+      const savePrivacyPatch = async (patchObj, msg = "Privacy setting saved") => {
+        const prevScroll = panel.scrollTop;
+        const res = await apiReq("/api/auth/privacy", {
+          method: "PUT",
+          body: patchObj
+        });
+        const mergedSettings = { ...(privCache.settings || {}), ...patchObj, ...((res && res.settings) || {}) };
+        privCache.settings = mergedSettings;
+        savePrefs(mergedSettings);
+        if (currentUser) {
+          if (patchObj.birthdayPrivacy) currentUser.birthdayPrivacy = patchObj.birthdayPrivacy;
+          if (patchObj.loginEmail !== undefined) currentUser.email = patchObj.loginEmail;
+        }
+        toast(msg);
+        renderSettingsView();
+        panel.scrollTop = prevScroll;
       };
-      panel.querySelector("#tcPrivPhoto").onchange = (e) => {
-        savePrefs({ profilePhotoPrivacy: e.target.value });
-        toast("Profile photo privacy saved");
+
+      // 12 Privacy Visibility Rows
+      panel.querySelectorAll("[data-priv-key]").forEach((btn) => {
+        btn.onclick = () => {
+          const key = btn.dataset.privKey;
+          const title = btn.dataset.privTitle;
+          const curVal = String(s[key] || "everybody").toLowerCase();
+          openPrivSheet(
+            title,
+            `
+              <div class="tc-acc-sheet-hint">Who can access your ${esc(title.toLowerCase())}?</div>
+              <div class="tc-acc-opt-list">
+                ${[
+                  { id: "everybody", label: "Everybody" },
+                  { id: "contacts", label: "My Contacts" },
+                  { id: "nobody", label: "Nobody" }
+                ]
+                  .map(
+                    (opt) => `
+                      <button type="button" class="tc-acc-opt-btn ${curVal === opt.id ? "active" : ""}" data-vis-opt="${opt.id}">
+                        <span>${opt.label}</span>
+                        <span>${curVal === opt.id ? "✓" : ""}</span>
+                      </button>
+                    `
+                  )
+                  .join("")}
+              </div>
+            `,
+            (ov, closeSheet) => {
+              ov.querySelectorAll("[data-vis-opt]").forEach((optBtn) => {
+                optBtn.onclick = async () => {
+                  try {
+                    await savePrivacyPatch({ [key]: optBtn.dataset.visOpt }, `${title} updated!`);
+                    closeSheet();
+                  } catch (err) { toast(err.message || "Update failed"); }
+                };
+              });
+            }
+          );
+        };
+      });
+
+      // Two-Step Verification
+      panel.querySelector("#tcPriv2fa").onclick = () => {
+        openPrivSheet(
+          "Two-Step Verification",
+          `
+            <div class="tc-acc-sheet-hint">Add an extra password layer whenever you log in on a new device.</div>
+            <label class="tc-acc-chk-row">
+              <span>Enable Two-Step Verification</span>
+              <input type="checkbox" id="tc2faChk" ${s.twoStepEnabled ? "checked" : ""} />
+            </label>
+            <input type="text" id="tc2faHint" class="tc-acc-sheet-inp" value="${esc(s.twoStepHint || "")}" placeholder="Password hint (optional)" />
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn primary" id="tc2faSave">Save</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tc2faSave").onclick = async () => {
+              const en = ov.querySelector("#tc2faChk").checked;
+              const hint = ov.querySelector("#tc2faHint").value.trim();
+              try {
+                await savePrivacyPatch(
+                  { twoStepEnabled: en, twoStepHint: hint },
+                  en ? "Two-Step Verification enabled" : "Two-Step Verification turned off"
+                );
+                closeSheet();
+              } catch (err) { toast(err.message); }
+            };
+          }
+        );
       };
-      panel.querySelector("#tcPrivFwd").onchange = (e) => {
-        savePrefs({ forwardLinkPrivacy: e.target.value });
-        toast("Forward privacy saved");
+
+      // Auto-Delete Messages
+      panel.querySelector("#tcPrivAutoDel").onclick = () => {
+        openPrivSheet(
+          "Auto-Delete Messages",
+          `
+            <div class="tc-acc-sheet-hint">Automatically delete new messages sent in your chats after a chosen period.</div>
+            <div class="tc-acc-opt-list">
+              ${[
+                { id: "off", label: "Off" },
+                { id: "1d", label: "After 1 day" },
+                { id: "1w", label: "After 1 week" },
+                { id: "1m", label: "After 1 month" },
+                { id: "3m", label: "After 3 months" },
+                { id: "1y", label: "After 1 year" }
+              ]
+                .map(
+                  (opt) => `
+                    <button type="button" class="tc-acc-opt-btn ${s.autoDelete === opt.id ? "active" : ""}" data-ad-opt="${opt.id}">
+                      <span>${opt.label}</span>
+                      <span>${s.autoDelete === opt.id ? "✓" : ""}</span>
+                    </button>
+                  `
+                )
+                .join("")}
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-ad-opt]").forEach((optBtn) => {
+              optBtn.onclick = async () => {
+                try {
+                  await savePrivacyPatch({ autoDelete: optBtn.dataset.adOpt }, "Auto-Delete timer updated");
+                  closeSheet();
+                } catch (err) { toast(err.message); }
+              };
+            });
+          }
+        );
+      };
+
+      // Passcode Lock
+      panel.querySelector("#tcPrivPasscode").onclick = () => {
+        openPrivSheet(
+          "Passcode Lock",
+          `
+            <div class="tc-acc-sheet-hint">Lock TeleClone with a 4-digit passcode PIN.</div>
+            <label class="tc-acc-chk-row">
+              <span>Enable Passcode Lock</span>
+              <input type="checkbox" id="tcPinChk" ${s.passcodeEnabled ? "checked" : ""} />
+            </label>
+            <input type="password" inputmode="numeric" maxlength="4" id="tcPinVal" class="tc-acc-sheet-inp" placeholder="4-digit PIN (e.g. 1234)" />
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn primary" id="tcPinSave">Save</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcPinSave").onclick = async () => {
+              const en = ov.querySelector("#tcPinChk").checked;
+              const pin = ov.querySelector("#tcPinVal").value.replace(/\D/g, "").slice(0, 4);
+              if (en && pin.length > 0 && pin.length < 4) {
+                toast("Enter a 4-digit PIN");
+                return;
+              }
+              if (window.Store && typeof Store.setPasscode === "function") {
+                if (en && pin.length === 4) Store.setPasscode(pin);
+                else if (!en) Store.setPasscode("");
+              }
+              try {
+                await savePrivacyPatch(
+                  { passcodeEnabled: en },
+                  en ? "Passcode Lock enabled" : "Passcode Lock turned off"
+                );
+                closeSheet();
+              } catch (err) { toast(err.message); }
+            };
+          }
+        );
+      };
+
+      // Passkeys
+      panel.querySelector("#tcPrivPasskeys").onclick = () => {
+        const supported = Boolean(window.PublicKeyCredential);
+        openPrivSheet(
+          "Passkeys",
+          `
+            <div class="tc-acc-sheet-hint">${
+              supported
+                ? "Use your device fingerprint, face unlock, or screen lock as a Passkey for fast sign-in."
+                : "Your current browser has limited WebAuthn passkey support, but your preference can still be saved."
+            }</div>
+            <label class="tc-acc-chk-row">
+              <span>Enable Device Passkeys</span>
+              <input type="checkbox" id="tcPkChk" ${s.passkeysEnabled ? "checked" : ""} />
+            </label>
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn primary" id="tcPkSave">Save</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcPkSave").onclick = async () => {
+              const en = ov.querySelector("#tcPkChk").checked;
+              try {
+                await savePrivacyPatch({ passkeysEnabled: en }, en ? "Passkeys enabled" : "Passkeys disabled");
+                closeSheet();
+              } catch (err) { toast(err.message); }
+            };
+          }
+        );
+      };
+
+      // Login Email
+      panel.querySelector("#tcPrivEmail").onclick = () => {
+        openPrivSheet(
+          "Login Email",
+          `
+            <div class="tc-acc-sheet-hint">Your login email is used for account recovery and sign-in verification.</div>
+            <input type="email" id="tcPrivEmailInp" class="tc-acc-sheet-inp" value="${esc(s.loginEmail || "")}" placeholder="you@gmail.com" />
+            <div class="tc-acc-sheet-acts">
+              <button type="button" class="tc-acc-sbtn primary" id="tcPrivEmailSave">Save Email</button>
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelector("#tcPrivEmailSave").onclick = async () => {
+              const val = ov.querySelector("#tcPrivEmailInp").value.trim();
+              if (val && !val.includes("@")) { toast("Enter a valid email"); return; }
+              try {
+                await savePrivacyPatch({ loginEmail: val }, "Login email updated!");
+                closeSheet();
+              } catch (err) { toast(err.message); }
+            };
+          }
+        );
+      };
+
+      // Blocked Users List + Unblock
+      panel.querySelector("#tcPrivBlocked").onclick = () => {
+        const list = privCache.blockedUsers || [];
+        openPrivSheet(
+          `Blocked Users (${list.length})`,
+          list.length
+            ? `<div class="tc-priv-blk-list">${list
+                .map(
+                  (bu) => `
+                    <div class="tc-priv-blk-row" data-blk-row="${bu.id}">
+                      <div class="tc-acc-mini-av" style="background:${esc(bu.avatarColor || "linear-gradient(135deg,#ef4444,#b91c1c)")}">
+                        ${bu.avatarUrl ? `<img src="${esc(bu.avatarUrl)}" alt="" onerror="this.remove()" />` : `<span>${esc((bu.name || "U").charAt(0).toUpperCase())}</span>`}
+                      </div>
+                      <div style="flex:1;min-width:0;">
+                        <div style="font-weight:600;font-size:14px;">${esc(bu.name)}</div>
+                        <div style="font-size:12px;color:#8b8d94;">${bu.username ? "@" + esc(bu.username) : "Blocked"}</div>
+                      </div>
+                      <button type="button" class="tc-acc-sbtn ghost" data-unblk-uid="${bu.id}" style="padding:6px 10px;font-size:12px;">Unblock</button>
+                    </div>
+                  `
+                )
+                .join("")}</div>`
+            : `<div class="tc-acc-sheet-hint" style="text-align:center;padding:16px 0;">You haven't blocked any users.</div>`,
+          (ov) => {
+            ov.querySelectorAll("[data-unblk-uid]").forEach((ubBtn) => {
+              ubBtn.onclick = async () => {
+                const uid = ubBtn.dataset.unblkUid;
+                ubBtn.disabled = true;
+                try {
+                  await apiReq(`/api/users/${uid}/block`, { method: "DELETE" });
+                  privCache.blockedUsers = (privCache.blockedUsers || []).filter((x) => String(x.id) !== String(uid));
+                  privCache.blockedCount = privCache.blockedUsers.length;
+                  const row = ov.querySelector(`[data-blk-row="${uid}"]`);
+                  if (row) row.remove();
+                  toast("User unblocked");
+                  const prevTop = panel.scrollTop;
+                  renderSettingsView();
+                  panel.scrollTop = prevTop;
+                } catch (err) {
+                  ubBtn.disabled = false;
+                  toast(err.message || "Could not unblock user");
+                }
+              };
+            });
+          }
+        );
+      };
+
+      // Devices / Active Sessions
+      panel.querySelector("#tcPrivDevices").onclick = () => {
+        const ua = navigator.userAgent || "";
+        const osName = /Android/i.test(ua)
+          ? "Android"
+          : /iPhone|iPad/i.test(ua)
+          ? "iOS"
+          : /Windows/i.test(ua)
+          ? "Windows PC"
+          : /Mac/i.test(ua)
+          ? "macOS"
+          : "Web Device";
+        const brName = /Edg/i.test(ua) ? "Edge" : /Chrome/i.test(ua) ? "Chrome" : /Firefox/i.test(ua) ? "Firefox" : /Safari/i.test(ua) ? "Safari" : "TeleClone App";
+        openPrivSheet(
+          `Devices (${privCache.devicesCount})`,
+          `
+            <div class="tc-acc-sheet-hint">This device is currently active on your TeleClone account.</div>
+            <div class="tc-priv-dev-box">
+              <div style="font-weight:700;font-size:14.5px;color:#f4f5f7;">TeleClone ${esc(osName)}</div>
+              <div style="font-size:12.5px;color:#8cc665;margin-top:2px;">${esc(brName)} • Online now</div>
+              <div style="font-size:12px;color:#8b8d94;margin-top:4px;">Active connections: ${privCache.devicesCount}</div>
+            </div>
+          `
+        );
+      };
+
+      // Delete Account If Away For
+      panel.querySelector("#tcPrivAwayRow").onclick = () => {
+        openPrivSheet(
+          "Delete Account If Away For",
+          `
+            <div class="tc-acc-sheet-hint">Choose how long your account can stay inactive before automatic deletion.</div>
+            <div class="tc-acc-opt-list">
+              ${[1, 3, 6, 12, 18, 24]
+                .map(
+                  (m) => `
+                    <button type="button" class="tc-acc-opt-btn ${s.deleteAwayMonths === m ? "active" : ""}" data-away-m="${m}">
+                      <span>${m} month${m === 1 ? "" : "s"}</span>
+                      <span>${s.deleteAwayMonths === m ? "✓" : ""}</span>
+                    </button>
+                  `
+                )
+                .join("")}
+            </div>
+          `,
+          (ov, closeSheet) => {
+            ov.querySelectorAll("[data-away-m]").forEach((optBtn) => {
+              optBtn.onclick = async () => {
+                try {
+                  await savePrivacyPatch({ deleteAwayMonths: Number(optBtn.dataset.awayM) }, "Auto-delete period updated");
+                  closeSheet();
+                } catch (err) { toast(err.message); }
+              };
+            });
+          }
+        );
       };
     } else if (activeSubPage === "notifications") {
       panel.innerHTML = `

@@ -105,6 +105,7 @@ def serialize_user(row) -> dict:
     return {
         "id": row["id"],
         "phone": row["phone"] or "",
+        "email": _urow(row, "email", ""),
         "birthday": _urow(row, "birthday", ""),
         "birthdayPrivacy": _urow(row, "birthday_privacy", "contacts") or "contacts",
         "personalChannelId": _urow(row, "personal_channel_id", None),
@@ -334,8 +335,6 @@ def get_me(user: dict = Depends(get_current_user)):
     return {"ok": True, "user": user}
 
 
-class PrivacyUpdateRequest(BaseModel):
-    phonePrivacy: str = "everybody"
 
 @router.put("/profile")
 def update_profile(body: ProfileUpdateRequest, user: dict = Depends(get_current_user)):
@@ -465,62 +464,8 @@ def can_view_phone(conn, target_user_id: int, viewer_user_id: int) -> bool:
     return True
 
 
-@router.get("/privacy")
-def get_privacy_settings(user: dict = Depends(get_current_user)):
-    conn = get_conn()
-    try:
-        ensure_privacy_column(conn)
-        row = conn.execute(
-            "SELECT phone_privacy FROM users WHERE id = ?",
-            (user["id"],),
-        ).fetchone()
-        val = (row["phone_privacy"] if row and row["phone_privacy"] else "everybody").lower()
-        return {"ok": True, "phonePrivacy": val}
-    finally:
-        conn.close()
 
 
-@router.put("/privacy")
-def update_privacy_settings(body: PrivacyUpdateRequest, user: dict = Depends(get_current_user)):
-    val = (body.phonePrivacy or "everybody").strip().lower()
-    if val not in {"everybody", "contacts", "nobody"}:
-        raise HTTPException(status_code=400, detail="Invalid privacy option")
-    conn = get_conn()
-    try:
-        ensure_privacy_column(conn)
-        conn.execute(
-            "UPDATE users SET phone_privacy = ? WHERE id = ?",
-            (val, user["id"]),
-        )
-        conn.commit()
-        return {"ok": True, "phonePrivacy": val}
-    finally:
-        conn.close()
-    try:
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
-        new_name = (body.name.strip()[:64] if body.name and body.name.strip() else row["name"])
-        new_bio = (body.bio.strip()[:160] if body.bio is not None else row["bio"])
-        new_username = row["username"]
-
-        if body.username and body.username.strip():
-            candidate = clean_username(body.username)
-            conflict = conn.execute(
-                "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?",
-                (candidate, user["id"]),
-            ).fetchone()
-            if conflict:
-                raise HTTPException(status_code=409, detail="This @username is already taken")
-            new_username = candidate
-
-        conn.execute(
-            "UPDATE users SET name = ?, username = ?, bio = ? WHERE id = ?",
-            (new_name, new_username, new_bio, user["id"]),
-        )
-        conn.commit()
-        updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
-        return {"ok": True, "user": serialize_user(updated)}
-    finally:
-        conn.close()
 
         # ==================== GOOGLE OAUTH (NO-OTP PHONE SIGNUP) ====================
 import json
@@ -1086,5 +1031,215 @@ def email_login(body: EmailAuthRequest):
 
         token = create_jwt_token(row["id"])
         return {"ok": True, "token": token, "user": serialize_user(row)}
+    finally:
+        conn.close()
+
+class PrivacyUpdateRequest(BaseModel):
+    phonePrivacy: Optional[str] = None
+    lastSeenPrivacy: Optional[str] = None
+    profilePhotoPrivacy: Optional[str] = None
+    forwardedPrivacy: Optional[str] = None
+    callsPrivacy: Optional[str] = None
+    voiceMsgPrivacy: Optional[str] = None
+    messagesPrivacy: Optional[str] = None
+    birthdayPrivacy: Optional[str] = None
+    giftsPrivacy: Optional[str] = None
+    bioPrivacy: Optional[str] = None
+    savedMusicPrivacy: Optional[str] = None
+    invitesPrivacy: Optional[str] = None
+    twoStepEnabled: Optional[bool] = None
+    twoStepHint: Optional[str] = None
+    autoDelete: Optional[str] = None
+    passcodeEnabled: Optional[bool] = None
+    passkeysEnabled: Optional[bool] = None
+    loginEmail: Optional[str] = None
+    deleteAwayMonths: Optional[int] = None
+
+
+_PRIVACY_DEFAULTS = {
+    "phonePrivacy": "everybody",
+    "lastSeenPrivacy": "everybody",
+    "profilePhotoPrivacy": "everybody",
+    "forwardedPrivacy": "everybody",
+    "callsPrivacy": "everybody",
+    "voiceMsgPrivacy": "everybody",
+    "messagesPrivacy": "everybody",
+    "birthdayPrivacy": "contacts",
+    "giftsPrivacy": "everybody",
+    "bioPrivacy": "everybody",
+    "savedMusicPrivacy": "everybody",
+    "invitesPrivacy": "everybody",
+    "twoStepEnabled": False,
+    "twoStepHint": "",
+    "autoDelete": "off",
+    "passcodeEnabled": False,
+    "passkeysEnabled": False,
+    "loginEmail": "",
+    "deleteAwayMonths": 18,
+}
+
+
+def _ensure_privacy_json_column(conn):
+    ensure_privacy_column(conn)
+    ensure_account_extra_columns(conn)
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "privacy_settings_json" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN privacy_settings_json TEXT DEFAULT '{}'")
+            conn.commit()
+    except Exception:
+        pass
+
+
+def _load_privacy_settings(conn, user_id: int) -> dict:
+    _ensure_privacy_json_column(conn)
+    row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    merged = dict(_PRIVACY_DEFAULTS)
+    if not row:
+        return merged
+
+    raw_json = _urow(row, "privacy_settings_json", "{}")
+    try:
+        parsed = json.loads(raw_json) if raw_json else {}
+        if isinstance(parsed, dict):
+            for k, v in parsed.items():
+                if k in merged and v is not None:
+                    merged[k] = v
+    except Exception:
+        pass
+
+    merged["phonePrivacy"] = (_urow(row, "phone_privacy", merged["phonePrivacy"]) or "everybody").lower()
+    merged["birthdayPrivacy"] = (_urow(row, "birthday_privacy", merged["birthdayPrivacy"]) or "contacts").lower()
+    db_email = _urow(row, "email", "")
+    if db_email and not merged.get("loginEmail"):
+        merged["loginEmail"] = db_email
+    return merged
+
+
+@router.get("/privacy")
+def get_privacy(user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        settings = _load_privacy_settings(conn, user["id"])
+        blocked_users = []
+        try:
+            ucols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            av_expr = "u.avatar_url" if "avatar_url" in ucols else "''"
+            b_rows = conn.execute(
+                f"""
+                SELECT u.id, u.name, u.username, u.avatar_color, {av_expr} AS avatar_url
+                FROM blocked_users b
+                JOIN users u ON u.id = b.blocked_id
+                WHERE b.blocker_id = ?
+                ORDER BY b.rowid DESC
+                """,
+                (user["id"],),
+            ).fetchall()
+            for r in b_rows:
+                blocked_users.append({
+                    "id": r["id"],
+                    "name": r["name"] or "User",
+                    "username": r["username"] or "",
+                    "avatarColor": r["avatar_color"] or "",
+                    "avatarUrl": r["avatar_url"] or "",
+                })
+        except Exception:
+            blocked_users = []
+
+        devices_count = 1
+        try:
+            from .ws import ws_manager
+            conns = getattr(ws_manager, "active_connections", {}).get(user["id"], [])
+            if isinstance(conns, (list, set)) and len(conns) > 0:
+                devices_count = len(conns)
+        except Exception:
+            devices_count = 1
+
+        return {
+            "ok": True,
+            "phonePrivacy": settings["phonePrivacy"],
+            "birthdayPrivacy": settings["birthdayPrivacy"],
+            "loginEmail": settings.get("loginEmail", ""),
+            "blockedCount": len(blocked_users),
+            "blockedUsers": blocked_users,
+            "devicesCount": devices_count,
+            "settings": settings,
+        }
+    finally:
+        conn.close()
+
+
+@router.put("/privacy")
+def update_privacy(body: PrivacyUpdateRequest, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        settings = _load_privacy_settings(conn, user["id"])
+        valid_vis = {"everybody", "contacts", "nobody"}
+
+        vis_fields = [
+            "phonePrivacy", "lastSeenPrivacy", "profilePhotoPrivacy", "forwardedPrivacy",
+            "callsPrivacy", "voiceMsgPrivacy", "messagesPrivacy", "birthdayPrivacy",
+            "giftsPrivacy", "bioPrivacy", "savedMusicPrivacy", "invitesPrivacy",
+        ]
+        for f in vis_fields:
+            val = getattr(body, f, None)
+            if val is not None:
+                cleaned = str(val).strip().lower()
+                if cleaned in valid_vis:
+                    settings[f] = cleaned
+
+        if body.twoStepEnabled is not None:
+            settings["twoStepEnabled"] = bool(body.twoStepEnabled)
+        if body.twoStepHint is not None:
+            settings["twoStepHint"] = body.twoStepHint.strip()[:60]
+        if body.autoDelete is not None:
+            ad = body.autoDelete.strip().lower()
+            if ad in {"off", "1d", "1w", "1m", "3m", "1y"}:
+                settings["autoDelete"] = ad
+        if body.passcodeEnabled is not None:
+            settings["passcodeEnabled"] = bool(body.passcodeEnabled)
+        if body.passkeysEnabled is not None:
+            settings["passkeysEnabled"] = bool(body.passkeysEnabled)
+        if body.deleteAwayMonths is not None:
+            m = int(body.deleteAwayMonths)
+            if m in {1, 3, 6, 12, 18, 24}:
+                settings["deleteAwayMonths"] = m
+
+        if body.loginEmail is not None:
+            em = body.loginEmail.strip().lower()[:120]
+            if em and "@" not in em:
+                raise HTTPException(status_code=400, detail="Please enter a valid email address")
+            settings["loginEmail"] = em
+            ucols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            if "email" in ucols and em:
+                taken = conn.execute(
+                    "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
+                    (em, user["id"]),
+                ).fetchone()
+                if taken:
+                    raise HTTPException(status_code=409, detail="This email is already linked to another account")
+                conn.execute("UPDATE users SET email = ? WHERE id = ?", (em, user["id"]))
+
+        conn.execute(
+            """
+            UPDATE users
+            SET phone_privacy = ?, birthday_privacy = ?, privacy_settings_json = ?
+            WHERE id = ?
+            """,
+            (
+                settings["phonePrivacy"],
+                settings["birthdayPrivacy"],
+                json.dumps(settings),
+                user["id"],
+            ),
+        )
+        conn.commit()
+        return {
+            "ok": True,
+            "phonePrivacy": settings["phonePrivacy"],
+            "birthdayPrivacy": settings["birthdayPrivacy"],
+            "loginEmail": settings.get("loginEmail", ""),
+            "settings": settings,
+        }
     finally:
         conn.close()
