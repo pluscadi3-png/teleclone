@@ -579,8 +579,8 @@
           if (String(state.activeChatId) === String(chat.id)) {
             const stEl = document.getElementById("preview-chat-status");
             if (stEl) stEl.textContent = chat.statusText;
-            if (window.TCChatActions) window.TCChatActions.syncBlockBanner();
           }
+          if (window.TCChatActions) window.TCChatActions.syncBlockBanner();
         }
       } else if (data.type === "chat_created" || data.type === "chat_updated") {
         await syncChats();

@@ -161,18 +161,41 @@
   const _blockBusyPeers = new Set();
 
   function applyBlockStateUI(chat, blocked) {
-    chat.blockedByMe = Boolean(blocked);
-    if (chat.blockedByMe) {
-      chat.online = false;
-      chat.statusText = "blocked";
-    } else {
-      chat.statusText = "last seen recently";
-    }
-    if (String(Store.getState().activeChatId) === String(chat.id)) {
-      const stEl = document.getElementById("preview-chat-status");
-      if (stEl) stEl.textContent = chat.statusText;
-    }
+    const isBlk = Boolean(blocked);
+    const peerId = chat && chat.peerUserId ? String(chat.peerUserId) : "";
+    const allChats = (window.Store && Store.getState && Store.getState().chats) || [];
+    const targets = peerId
+      ? allChats.filter((c) => String(c.peerUserId || "") === peerId)
+      : (chat ? [chat] : []);
+    if (chat && !targets.includes(chat)) targets.push(chat);
+
+    const activeId = window.Store && Store.getState ? String(Store.getState().activeChatId || "") : "";
+    targets.forEach((c) => {
+      c.blockedByMe = isBlk;
+      if (isBlk) {
+        c.online = false;
+        c.statusText = "blocked";
+      } else if (!c.blockedMe) {
+        c.statusText = "last seen recently";
+      }
+      if (activeId && String(c.id) === activeId) {
+        const stEl = document.getElementById("preview-chat-status");
+        if (stEl) stEl.textContent = c.statusText;
+      }
+    });
     syncBlockBanner();
+  }
+
+  function setPeerBlockedState(peerUserId, blocked) {
+    const pid = String(peerUserId || "");
+    if (!pid) return;
+    const allChats = (window.Store && Store.getState && Store.getState().chats) || [];
+    const match = allChats.find((c) => String(c.peerUserId || "") === pid);
+    if (match) {
+      applyBlockStateUI(match, Boolean(blocked));
+    } else {
+      syncBlockBanner();
+    }
   }
 
   async function toggleBlock(chatId, skipConfirm = false) {
@@ -229,15 +252,16 @@
     document.body.classList.toggle("tc-chat-blocked", shouldShow);
     let bar = document.getElementById("tc-block-banner");
     if (!shouldShow) {
-      if (bar) bar.classList.add("hidden");
-      if (composer.dataset.tcBlockHidden === "1") {
-        const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
-        if (!ro) {
-          composer.classList.remove("hidden");
-          composer.style.removeProperty("display");
-        }
-        delete composer.dataset.tcBlockHidden;
+      if (bar) {
+        bar.classList.add("hidden");
+        bar.style.setProperty("display", "none", "important");
       }
+      const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
+      if (!ro) {
+        composer.classList.remove("hidden");
+        composer.style.removeProperty("display");
+      }
+      delete composer.dataset.tcBlockHidden;
       return;
     }
 
@@ -249,6 +273,7 @@
     }
 
     bar.classList.remove("hidden");
+    bar.style.removeProperty("display");
     composer.classList.add("hidden");
     composer.style.setProperty("display", "none", "important");
     composer.dataset.tcBlockHidden = "1";
@@ -270,7 +295,8 @@
       const orig = window.App.openChat.bind(window.App);
       window.App.openChat = function (...args) {
         const res = orig(...args);
-        setTimeout(syncBlockBanner, 0);
+        setTimeout(syncBlockBanner,
+    setPeerBlockedState, 0);
         return res;
       };
     }

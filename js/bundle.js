@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_33ca3fe5";
+window.__TC_BUILD_VER = "b_9ed00357";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -6348,8 +6348,8 @@ function renderAttachmentHtml(att, msg) {
           if (String(state.activeChatId) === String(chat.id)) {
             const stEl = document.getElementById("preview-chat-status");
             if (stEl) stEl.textContent = chat.statusText;
-            if (window.TCChatActions) window.TCChatActions.syncBlockBanner();
           }
+          if (window.TCChatActions) window.TCChatActions.syncBlockBanner();
         }
       } else if (data.type === "chat_created" || data.type === "chat_updated") {
         await syncChats();
@@ -17123,6 +17123,9 @@ function renderAttachmentHtml(att, msg) {
                   ubBtn.disabled = true;
                   try {
                     await apiReq(`/api/users/${uid}/block`, { method: "DELETE" });
+                    if (window.TCChatActions && typeof window.TCChatActions.setPeerBlockedState === "function") {
+                      window.TCChatActions.setPeerBlockedState(uid, false);
+                    }
                     privCache.blockedUsers = (privCache.blockedUsers || []).filter((x) => String(x.id) !== String(uid));
                     privCache.blockedCount = privCache.blockedUsers.length;
                     privCache.lastFetchedAt = 0;
@@ -27278,18 +27281,41 @@ function renderAttachmentHtml(att, msg) {
   const _blockBusyPeers = new Set();
 
   function applyBlockStateUI(chat, blocked) {
-    chat.blockedByMe = Boolean(blocked);
-    if (chat.blockedByMe) {
-      chat.online = false;
-      chat.statusText = "blocked";
-    } else {
-      chat.statusText = "last seen recently";
-    }
-    if (String(Store.getState().activeChatId) === String(chat.id)) {
-      const stEl = document.getElementById("preview-chat-status");
-      if (stEl) stEl.textContent = chat.statusText;
-    }
+    const isBlk = Boolean(blocked);
+    const peerId = chat && chat.peerUserId ? String(chat.peerUserId) : "";
+    const allChats = (window.Store && Store.getState && Store.getState().chats) || [];
+    const targets = peerId
+      ? allChats.filter((c) => String(c.peerUserId || "") === peerId)
+      : (chat ? [chat] : []);
+    if (chat && !targets.includes(chat)) targets.push(chat);
+
+    const activeId = window.Store && Store.getState ? String(Store.getState().activeChatId || "") : "";
+    targets.forEach((c) => {
+      c.blockedByMe = isBlk;
+      if (isBlk) {
+        c.online = false;
+        c.statusText = "blocked";
+      } else if (!c.blockedMe) {
+        c.statusText = "last seen recently";
+      }
+      if (activeId && String(c.id) === activeId) {
+        const stEl = document.getElementById("preview-chat-status");
+        if (stEl) stEl.textContent = c.statusText;
+      }
+    });
     syncBlockBanner();
+  }
+
+  function setPeerBlockedState(peerUserId, blocked) {
+    const pid = String(peerUserId || "");
+    if (!pid) return;
+    const allChats = (window.Store && Store.getState && Store.getState().chats) || [];
+    const match = allChats.find((c) => String(c.peerUserId || "") === pid);
+    if (match) {
+      applyBlockStateUI(match, Boolean(blocked));
+    } else {
+      syncBlockBanner();
+    }
   }
 
   async function toggleBlock(chatId, skipConfirm = false) {
@@ -27346,15 +27372,16 @@ function renderAttachmentHtml(att, msg) {
     document.body.classList.toggle("tc-chat-blocked", shouldShow);
     let bar = document.getElementById("tc-block-banner");
     if (!shouldShow) {
-      if (bar) bar.classList.add("hidden");
-      if (composer.dataset.tcBlockHidden === "1") {
-        const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
-        if (!ro) {
-          composer.classList.remove("hidden");
-          composer.style.removeProperty("display");
-        }
-        delete composer.dataset.tcBlockHidden;
+      if (bar) {
+        bar.classList.add("hidden");
+        bar.style.setProperty("display", "none", "important");
       }
+      const ro = window.TCChannelPro && window.TCChannelPro.isChannelReadOnly(chat);
+      if (!ro) {
+        composer.classList.remove("hidden");
+        composer.style.removeProperty("display");
+      }
+      delete composer.dataset.tcBlockHidden;
       return;
     }
 
@@ -27366,6 +27393,7 @@ function renderAttachmentHtml(att, msg) {
     }
 
     bar.classList.remove("hidden");
+    bar.style.removeProperty("display");
     composer.classList.add("hidden");
     composer.style.setProperty("display", "none", "important");
     composer.dataset.tcBlockHidden = "1";
@@ -27387,7 +27415,8 @@ function renderAttachmentHtml(att, msg) {
       const orig = window.App.openChat.bind(window.App);
       window.App.openChat = function (...args) {
         const res = orig(...args);
-        setTimeout(syncBlockBanner, 0);
+        setTimeout(syncBlockBanner,
+    setPeerBlockedState, 0);
         return res;
       };
     }

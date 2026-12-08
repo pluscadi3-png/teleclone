@@ -2133,6 +2133,9 @@
                   ubBtn.disabled = true;
                   try {
                     await apiReq(`/api/users/${uid}/block`, { method: "DELETE" });
+                    if (window.TCChatActions && typeof window.TCChatActions.setPeerBlockedState === "function") {
+                      window.TCChatActions.setPeerBlockedState(uid, false);
+                    }
                     privCache.blockedUsers = (privCache.blockedUsers || []).filter((x) => String(x.id) !== String(uid));
                     privCache.blockedCount = privCache.blockedUsers.length;
                     privCache.lastFetchedAt = 0;
