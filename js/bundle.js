@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_07ad1e4f";
+window.__TC_BUILD_VER = "b_e8aa2799";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -16581,11 +16581,11 @@ function renderAttachmentHtml(att, msg) {
           <div class="tc-acc-card tc-cs-preview-card" style="${previewBgStyle}">
             <div class="tc-cs-preview-day">Today</div>
             <div class="tc-cs-bub in" id="tcFontPreviewIn" style="background:${selThemeObj.inB};color:${selThemeObj.light ? "#0f172a" : "#f3f4f6"};font-size:${p.fontSize}px;border-radius:${curRadius}px ${curRadius}px ${curRadius}px 5px;">
-              <span>Salam! Yeh naya theme kaisa lag raha hai? ✨</span>
+              <span>Hey! How does this new theme look? ✨</span>
               <time>11:24 AM</time>
             </div>
             <div class="tc-cs-bub out" id="tcFontPreview" style="background:${outPreviewBg};color:#ffffff;font-size:${p.fontSize}px;border-radius:${curRadius}px ${curRadius}px 5px ${curRadius}px;">
-              <span>Zabardast! Bilkul smooth aur classy lag raha hai 🔥</span>
+              <span>Awesome! Super clean and smooth 🔥</span>
               <time>11:25 AM ✓✓</time>
             </div>
           </div>
