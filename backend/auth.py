@@ -455,7 +455,7 @@ def can_view_phone(conn, target_user_id: int, viewer_user_id: int) -> bool:
     if setting == "contacts":
         try:
             in_contacts = conn.execute(
-                "SELECT 1 FROM contacts WHERE user_id = ? AND contact_user_id = ? LIMIT 1",
+                "SELECT 1 FROM contacts WHERE owner_id = ? AND contact_user_id = ? LIMIT 1",
                 (target_user_id, viewer_user_id),
             ).fetchone()
             return bool(in_contacts)
@@ -1253,8 +1253,10 @@ def update_privacy(body: PrivacyUpdateRequest, user: dict = Depends(get_current_
 
 def _is_in_user_contacts(conn, owner_user_id: int, viewer_user_id: int) -> bool:
     try:
+        ccols = {r[1] for r in conn.execute("PRAGMA table_info(contacts)").fetchall()}
+        owner_col = "owner_id" if "owner_id" in ccols else ("user_id" if "user_id" in ccols else "owner_id")
         row = conn.execute(
-            "SELECT 1 FROM contacts WHERE user_id = ? AND contact_user_id = ? LIMIT 1",
+            f"SELECT 1 FROM contacts WHERE {owner_col} = ? AND contact_user_id = ? LIMIT 1",
             (int(owner_user_id), int(viewer_user_id)),
         ).fetchone()
         return bool(row)

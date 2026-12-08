@@ -13,8 +13,9 @@ router = APIRouter(prefix="/api", tags=["social"])
 
 
 class AddContactReq(BaseModel):
-    query: str  # @username ya phone number
-    customName: Optional[str] = ""
+    query: str = ""
+    customName: str = ""
+    userId: Optional[int] = None
 
 
 class LogCallReq(BaseModel):
@@ -30,11 +31,19 @@ class LogCallReq(BaseModel):
 # ==================== CONTACTS ====================
 @router.get("/contacts")
 def list_contacts(user: dict = Depends(get_current_user)):
+    from .auth import get_privacy_flags_for_viewer
+
     conn = get_conn()
     try:
+        ucols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        av_expr = "u.avatar_url" if "avatar_url" in ucols else "''"
+        ls_expr = "u.last_seen" if "last_seen" in ucols else "0"
+        bio_expr = "u.bio" if "bio" in ucols else "''"
+
         rows = conn.execute(
-            """
-            SELECT u.id, u.name, u.username, u.phone, u.avatar_color, u.last_seen, c.custom_name, u.avatar_url
+            f"""
+            SELECT u.id, u.name, u.username, u.phone, u.avatar_color, {ls_expr} AS last_seen,
+                   c.custom_name, {av_expr} AS avatar_url, {bio_expr} AS bio
             FROM contacts c
             JOIN users u ON u.id = c.contact_user_id
             WHERE c.owner_id = ? AND u.is_bot = 0
@@ -43,31 +52,65 @@ def list_contacts(user: dict = Depends(get_current_user)):
             (user["id"],),
         ).fetchall()
 
+        blocked_me_set = set()
+        try:
+            brows = conn.execute(
+                "SELECT blocker_id FROM blocked_users WHERE blocked_id = ?",
+                (user["id"],),
+            ).fetchall()
+            blocked_me_set = {r["blocker_id"] for r in brows}
+        except Exception:
+            blocked_me_set = set()
+
+        def serialize_contact(r, saved_flag: bool):
+            uid = r["id"]
+            custom = (r["custom_name"] or "").strip() if "custom_name" in r.keys() else ""
+            display = custom or r["name"] or "User"
+            pf = get_privacy_flags_for_viewer(conn, uid, user["id"], is_bot=False)
+            is_blk = uid in blocked_me_set
+            raw_on = ws_manager.is_online(uid)
+            online = raw_on if (pf["lastSeen"] and not is_blk) else False
+            if is_blk:
+                status_txt = "last seen a long time ago"
+            elif online:
+                status_txt = "online"
+            else:
+                status_txt = "last seen recently"
+            av_url = (r["avatar_url"] or "") if (pf["profilePhoto"] and not is_blk) else ""
+            phone_val = (r["phone"] or "") if (pf["phone"] and not is_blk) else ""
+            bio_val = (r["bio"] or "") if (pf["bio"] and not is_blk) else ""
+            ls_raw = r["last_seen"]
+            try:
+                ls_ts = int(ls_raw) if ls_raw else 0
+            except Exception:
+                ls_ts = 0
+            return {
+                "id": uid,
+                "name": display,
+                "originalName": r["name"] or display,
+                "customName": custom,
+                "username": "@" + (r["username"] or "").lstrip("@"),
+                "phone": phone_val,
+                "bio": bio_val,
+                "initials": make_initials(display),
+                "color": r["avatar_color"] or "linear-gradient(135deg,#6366f1,#3b82f6)",
+                "avatarUrl": av_url,
+                "online": online,
+                "statusText": status_txt,
+                "lastSeenTs": ls_ts if (pf["lastSeen"] and not is_blk) else 0,
+                "saved": saved_flag,
+            }
+
         contacts = []
         seen_ids = set()
         for r in rows:
             seen_ids.add(r["id"])
-            display = (r["custom_name"] or "").strip() or r["name"]
-            online = ws_manager.is_online(r["id"])
-            contacts.append(
-                {
-                    "id": r["id"],
-                    "name": display,
-                    "username": "@" + r["username"].lstrip("@"),
-                    "phone": r["phone"] or "",
-                    "initials": make_initials(display),
-                    "color": r["avatar_color"],
-                    "avatarUrl": r["avatar_url"] or "",
-                    "online": online,
-                    "statusText": "online" if online else "last seen recently",
-                    "saved": True,
-                }
-            )
+            contacts.append(serialize_contact(r, True))
 
-        # Jin real users se pehle chat ho chuki hai unhein bhi list mein shamil karein
         peer_rows = conn.execute(
-            """
-            SELECT DISTINCT u.id, u.name, u.username, u.phone, u.avatar_color
+            f"""
+            SELECT DISTINCT u.id, u.name, u.username, u.phone, u.avatar_color,
+                            {ls_expr} AS last_seen, {av_expr} AS avatar_url, {bio_expr} AS bio
             FROM chat_members cm1
             JOIN chat_members cm2 ON cm1.chat_id = cm2.chat_id
             JOIN chats ch ON ch.id = cm1.chat_id
@@ -80,20 +123,8 @@ def list_contacts(user: dict = Depends(get_current_user)):
         for r in peer_rows:
             if r["id"] in seen_ids:
                 continue
-            online = ws_manager.is_online(r["id"])
-            contacts.append(
-                {
-                    "id": r["id"],
-                    "name": r["name"],
-                    "username": "@" + r["username"].lstrip("@"),
-                    "phone": r["phone"] or "",
-                    "initials": make_initials(r["name"]),
-                    "color": r["avatar_color"],
-                    "online": online,
-                    "statusText": "online" if online else "last seen recently",
-                    "saved": False,
-                }
-            )
+            seen_ids.add(r["id"])
+            contacts.append(serialize_contact(r, False))
 
         return {"ok": True, "contacts": contacts}
     finally:
@@ -102,21 +133,32 @@ def list_contacts(user: dict = Depends(get_current_user)):
 
 @router.post("/contacts")
 def add_contact(body: AddContactReq, user: dict = Depends(get_current_user)):
+    from .auth import normalize_phone
+
     raw = (body.query or "").strip()
-    if not raw:
+    target_uid = body.userId
+    if not raw and not target_uid:
         raise HTTPException(status_code=400, detail="Please enter a @username or phone number")
 
-    clean_user = raw.lstrip("@")
     conn = get_conn()
     try:
-        target = conn.execute(
-            """
-            SELECT * FROM users
-            WHERE is_bot = 0 AND (LOWER(username) = LOWER(?) OR phone = ?)
-            LIMIT 1
-            """,
-            (clean_user, raw),
-        ).fetchone()
+        target = None
+        if target_uid:
+            target = conn.execute(
+                "SELECT * FROM users WHERE id = ? AND is_bot = 0 LIMIT 1",
+                (int(target_uid),),
+            ).fetchone()
+        else:
+            clean_user = raw.lstrip("@")
+            norm_phone = normalize_phone(raw)
+            target = conn.execute(
+                """
+                SELECT * FROM users
+                WHERE is_bot = 0 AND (LOWER(username) = LOWER(?) OR phone = ? OR phone = ?)
+                LIMIT 1
+                """,
+                (clean_user, raw, norm_phone),
+            ).fetchone()
 
         if not target:
             raise HTTPException(status_code=404, detail="No TeleClone account found for this @username or phone number")

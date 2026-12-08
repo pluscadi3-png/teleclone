@@ -566,104 +566,384 @@
     };
   }
 
-  // ==================== 5. CONTACTS TAB (LIVE DB) ====================
+  // ==================== 5. CONTACTS TAB (TELEGRAM OLED - v120) ====================
+  let contactsSortMode = localStorage.getItem("tc_contacts_sort_v1") || "last_seen"; // "last_seen" | "name"
+  let contactsFilterChip = "all"; // "all" | "online" | "saved"
+  let contactsSearchQuery = "";
+
   async function loadAndRenderContacts() {
     const panel = $("sidebar-tab-panel");
     if (!panel) return;
-    panel.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-secondary);">Loading contacts...</div>`;
-    try {
-      const res = await api("/api/contacts");
-      cachedContacts = res.contacts || [];
-    } catch {
-      cachedContacts = [];
+    if (!cachedContacts.length) {
+      panel.innerHTML = `<div class="tc-ct-loading">Loading contacts...</div>`;
     }
-    renderContactsView("");
+    try {
+      const res = await api(`/api/contacts?_t=${Date.now()}`);
+      cachedContacts = Array.isArray(res.contacts) ? res.contacts : [];
+    } catch {
+      cachedContacts = cachedContacts || [];
+    }
+    renderContactsView(contactsSearchQuery);
+  }
+
+  function getFilteredSortedContacts(queryText) {
+    const q = String(queryText || "").trim().toLowerCase();
+    let list = (cachedContacts || []).filter((c) => {
+      if (contactsFilterChip === "online" && !c.online) return false;
+      if (contactsFilterChip === "saved" && !c.saved) return false;
+      if (!q) return true;
+      return (
+        String(c.name || "").toLowerCase().includes(q) ||
+        String(c.originalName || "").toLowerCase().includes(q) ||
+        String(c.username || "").toLowerCase().includes(q) ||
+        String(c.phone || "").toLowerCase().includes(q)
+      );
+    });
+
+    list = list.slice().sort((a, b) => {
+      if (contactsSortMode === "last_seen") {
+        if (Boolean(a.online) !== Boolean(b.online)) return a.online ? -1 : 1;
+        if (Boolean(a.saved) !== Boolean(b.saved)) return a.saved ? -1 : 1;
+        const tsDiff = Number(b.lastSeenTs || 0) - Number(a.lastSeenTs || 0);
+        if (tsDiff !== 0) return tsDiff;
+      }
+      return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+    });
+    return list;
+  }
+
+  function renderContactsRowsHtml(list) {
+    if (!list.length) {
+      const emptyMsg = contactsSearchQuery
+        ? `No contacts match "<b>${esc(contactsSearchQuery)}</b>".`
+        : contactsFilterChip === "online"
+        ? "No contacts are online right now."
+        : "No contacts yet. Tap <b>New Contact</b> above to add someone by <b>@username</b> or phone number.";
+      return `<div class="tc-ct-empty">${emptyMsg}</div>`;
+    }
+
+    let html = "";
+    let lastLetter = "";
+
+    list.forEach((c) => {
+      if (contactsSortMode === "name") {
+        const ch = (String(c.name || "#").trim().charAt(0) || "#").toUpperCase();
+        const letter = /[A-Z]/.test(ch) ? ch : "#";
+        if (letter !== lastLetter) {
+          lastLetter = letter;
+          html += `<div class="tc-ct-alpha">${letter}</div>`;
+        }
+      }
+      const subText = c.online ? "online" : (c.statusText || "last seen recently");
+      html += `
+        <div class="tc-ct-row" data-open-dm="${c.id}">
+          <div class="tc-ct-av-wrap">
+            <div class="tc-ct-av" style="background:${esc(c.color || "linear-gradient(135deg,#6366f1,#3b82f6)")};">
+              ${
+                c.avatarUrl
+                  ? `<img src="${esc(c.avatarUrl)}" alt="" onerror="this.remove()" />`
+                  : `<span>${esc(c.initials || "U")}</span>`
+              }
+            </div>
+            ${c.online ? `<span class="tc-ct-online-dot" title="Online"></span>` : ""}
+          </div>
+          <div class="tc-ct-meta">
+            <div class="tc-ct-name-line">
+              <span class="tc-ct-name">${esc(c.name)}</span>
+              ${!c.saved ? `<span class="tc-ct-recent-tag">Recent</span>` : ""}
+            </div>
+            <div class="tc-ct-sub ${c.online ? "online" : ""}">
+              <span>${esc(subText)}</span>
+              ${c.username ? `<span class="tc-ct-dot">•</span><span class="tc-ct-user">${esc(c.username)}</span>` : ""}
+            </div>
+          </div>
+          <button type="button" class="tc-ct-more-btn" data-ct-more="${c.id}" title="Contact options" aria-label="Contact options">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg>
+          </button>
+        </div>
+      `;
+    });
+
+    return html;
+  }
+
+  function updateContactsListOnly() {
+    const listWrap = $("btab-contacts-list");
+    if (!listWrap) return;
+    const list = getFilteredSortedContacts(contactsSearchQuery);
+    listWrap.innerHTML = renderContactsRowsHtml(list);
+
+    const clearBtn = $("btab-ct-clear-search");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !contactsSearchQuery);
   }
 
   function renderContactsView(filterText) {
     const panel = $("sidebar-tab-panel");
     if (!panel || activeTab !== "contacts") return;
-    const q = (filterText || "").toLowerCase();
-    const list = cachedContacts.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.username.toLowerCase().includes(q) ||
-        (c.phone || "").includes(q)
-    );
+    if (filterText !== undefined) contactsSearchQuery = String(filterText);
+
+    const totalCount = cachedContacts.length;
+    const onlineCount = cachedContacts.filter((c) => c.online).length;
+    const savedCount = cachedContacts.filter((c) => c.saved).length;
+    const list = getFilteredSortedContacts(contactsSearchQuery);
 
     panel.innerHTML = `
-      <div class="tab-panel-top">
-        <span class="tab-panel-title">Contacts</span>
-        <button id="btab-add-contact-btn" class="tab-pill-btn">➕ Add Contact</button>
-      </div>
-      <input id="btab-contact-filter" class="form-input" type="text" placeholder="Filter contacts..." value="${esc(filterText)}" />
-      <div id="btab-contacts-list" style="display:flex;flex-direction:column;gap:2px;">
-        ${
-          list.length === 0
-            ? `<div style="text-align:center;color:var(--text-secondary);padding:28px 12px;font-size:13.5px;">
-                 No contacts found.<br/>Tap <b>➕ Add Contact</b> above to add a user by <b>@username</b> or phone number.
-               </div>`
-            : list
-                .map(
-                  (c) => `
-              <div class="tab-row-item" data-open-dm="${c.id}">
-               <div class="avatar avatar-md" style="background:${c.color};overflow:hidden;">
-                  ${c.avatarUrl ? `<img src="${esc(c.avatarUrl)}" style="width:100%;height:100%;object-fit:cover;" />` : esc(c.initials)}
-                </div>
-                <div class="tab-row-meta">
-                  <div class="tab-row-name">${esc(c.name)}</div>
-                  <div class="tab-row-sub ${c.online ? "online" : ""}">${esc(c.statusText)} • ${esc(c.username)}</div>
-                </div>
-                <span style="color:var(--accent-color);font-size:13px;font-weight:600;">Chat</span>
-              </div>
-            `
-                )
-                .join("")
-        }
+      <div class="tc-ct-root">
+        <div class="tc-ct-header">
+          <div class="tc-ct-title-wrap">
+            <span class="tc-ct-title">Contacts</span>
+            <span class="tc-ct-count-pill">${onlineCount > 0 ? `${onlineCount} online` : `${totalCount}`}</span>
+          </div>
+          <div class="tc-ct-head-acts">
+            <button type="button" id="btab-ct-sort-btn" class="tc-ct-icon-btn" title="${contactsSortMode === "last_seen" ? "Sorted by Last Seen" : "Sorted by Name (A-Z)"}">
+              ${
+                contactsSortMode === "last_seen"
+                  ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><polyline points="12 8 12 12 15 14"/></svg>`
+                  : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10"/><path d="M4 12h7"/><path d="M4 18h4"/><path d="M17 6v12"/><path d="M14 15l3 3 3-3"/></svg>`
+              }
+            </button>
+            <button type="button" id="btab-add-contact-btn" class="tc-ct-add-fab" title="Add New Contact">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="tc-ct-search-wrap">
+          <svg class="tc-ct-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg>
+          <input id="btab-contact-filter" class="tc-ct-search-inp" type="text" placeholder="Search contacts..." value="${esc(contactsSearchQuery)}" autocomplete="off" />
+          <button type="button" id="btab-ct-clear-search" class="tc-ct-clear-btn ${contactsSearchQuery ? "" : "hidden"}" aria-label="Clear search">&times;</button>
+        </div>
+
+        <div class="tc-ct-chips">
+          <button type="button" class="tc-ct-chip ${contactsFilterChip === "all" ? "active" : ""}" data-ct-chip="all">All (${totalCount})</button>
+          <button type="button" class="tc-ct-chip ${contactsFilterChip === "online" ? "active" : ""}" data-ct-chip="online">Online (${onlineCount})</button>
+          <button type="button" class="tc-ct-chip ${contactsFilterChip === "saved" ? "active" : ""}" data-ct-chip="saved">Saved (${savedCount})</button>
+          <span class="tc-ct-sort-lbl">${contactsSortMode === "last_seen" ? "By Last Seen" : "By Name"}</span>
+        </div>
+
+        <div class="tc-ct-card tc-ct-actions-card">
+          <button type="button" class="tc-ct-act-row" id="btab-ct-new-row">
+            <span class="tc-ct-act-ico add">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+            </span>
+            <span class="tc-ct-act-label">New Contact</span>
+          </button>
+          <button type="button" class="tc-ct-act-row" id="btab-ct-invite-row">
+            <span class="tc-ct-act-ico invite">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+            </span>
+            <span class="tc-ct-act-label">Invite Friends</span>
+          </button>
+        </div>
+
+        <div class="tc-ct-card tc-ct-list-card" id="btab-contacts-list">
+          ${renderContactsRowsHtml(list)}
+        </div>
       </div>
     `;
 
-    $("btab-add-contact-btn").onclick = openAddContactModal;
-    $("btab-contact-filter").addEventListener("input", (e) => renderContactsView(e.target.value));
+    $("btab-add-contact-btn").onclick = () => openAddContactModal();
+    $("btab-ct-new-row").onclick = () => openAddContactModal();
+
+    $("btab-ct-sort-btn").onclick = () => {
+      contactsSortMode = contactsSortMode === "last_seen" ? "name" : "last_seen";
+      localStorage.setItem("tc_contacts_sort_v1", contactsSortMode);
+      toast(contactsSortMode === "last_seen" ? "Sorted by Last Seen" : "Sorted by Name (A-Z)");
+      renderContactsView(contactsSearchQuery);
+    };
+
+    $("btab-ct-invite-row").onclick = async () => {
+      const url = window.location.origin;
+      const text = `Join me on TeleClone! Fast, private messaging: ${url}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "TeleClone", text, url });
+          return;
+        } catch (_) {}
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("Invite link copied to clipboard!");
+      } catch (_) {
+        toast(`Share link: ${url}`);
+      }
+    };
+
+    panel.querySelectorAll("[data-ct-chip]").forEach((btn) => {
+      btn.onclick = () => {
+        contactsFilterChip = btn.dataset.ctChip;
+        renderContactsView(contactsSearchQuery);
+      };
+    });
+
+    const filterInp = $("btab-contact-filter");
+    const clearBtn = $("btab-ct-clear-search");
+    if (filterInp) {
+      filterInp.addEventListener("input", (e) => {
+        contactsSearchQuery = e.target.value;
+        updateContactsListOnly();
+      });
+    }
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        contactsSearchQuery = "";
+        if (filterInp) {
+          filterInp.value = "";
+          filterInp.focus();
+        }
+        updateContactsListOnly();
+      };
+    }
+
     $("btab-contacts-list").addEventListener("click", async (e) => {
+      const moreBtn = e.target.closest("[data-ct-more]");
+      if (moreBtn) {
+        e.stopPropagation();
+        const cid = Number(moreBtn.dataset.ctMore);
+        const contact = cachedContacts.find((x) => Number(x.id) === cid);
+        if (contact) openContactActionSheet(contact);
+        return;
+      }
       const row = e.target.closest("[data-open-dm]");
       if (!row) return;
       await openDirectChatByUserId(Number(row.dataset.openDm));
     });
   }
 
-  function openAddContactModal() {
-    const modal = $("app-modal");
-    const title = $("app-modal-title");
-    const body = $("app-modal-body");
-    if (!modal || !body) return;
-
-    title.textContent = "Add New Contact";
-    body.innerHTML = `
-      <div class="form-group">
-        <label class="form-label">User's @username or Phone Number</label>
-        <input id="add-ct-query" class="form-input" type="text" placeholder="e.g. @ali_raza or +923001234567" />
+  function openContactActionSheet(contact) {
+    const old = document.getElementById("tcCtSheetModal");
+    if (old) old.remove();
+    const ov = document.createElement("div");
+    ov.id = "tcCtSheetModal";
+    ov.className = "tc-acc-sheet-backdrop";
+    ov.innerHTML = `
+      <div class="tc-acc-sheet">
+        <div class="tc-acc-sheet-head">
+          <h4>${esc(contact.name)}</h4>
+          <button type="button" class="tc-acc-sheet-x" data-ctx>&times;</button>
+        </div>
+        <div class="tc-acc-sheet-body">
+          <div class="tc-acc-sheet-hint" style="margin-bottom:10px;">
+            ${esc(contact.username || "")}${contact.phone ? ` • ${esc(contact.phone)}` : ""}
+          </div>
+          <div class="tc-acc-opt-list">
+            <button type="button" class="tc-acc-opt-btn" id="tcCtActMsg"><span>💬 Send Message</span><span>›</span></button>
+            <button type="button" class="tc-acc-opt-btn" id="tcCtActEdit"><span>${contact.saved ? "✏️ Edit Contact Name" : "➕ Save to Contacts"}</span><span>›</span></button>
+            ${
+              contact.username
+                ? `<button type="button" class="tc-acc-opt-btn" id="tcCtActCopyUser"><span>📋 Copy ${esc(contact.username)}</span><span></span></button>`
+                : ""
+            }
+            ${
+              contact.saved
+                ? `<button type="button" class="tc-acc-opt-btn tc-ct-opt-danger" id="tcCtActDel"><span>🗑️ Remove Contact</span><span></span></button>`
+                : ""
+            }
+          </div>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Display Name (Optional)</label>
-        <input id="add-ct-custom" class="form-input" type="text" placeholder="e.g. Ali Friend" />
-      </div>
-      <button id="add-ct-submit" class="primary-btn">Save Contact</button>
     `;
-    modal.classList.remove("hidden");
-    $("add-ct-query").focus();
+    const closeSheet = () => ov.remove();
+    ov.onclick = (e) => { if (e.target === ov) closeSheet(); };
+    ov.querySelector("[data-ctx]").onclick = closeSheet;
+    document.body.appendChild(ov);
 
-    $("add-ct-submit").onclick = async () => {
-      const query = $("add-ct-query").value.trim();
-      const customName = $("add-ct-custom").value.trim();
-      if (!query) return toast("Enter a @username or phone number");
+    ov.querySelector("#tcCtActMsg").onclick = async () => {
+      closeSheet();
+      await openDirectChatByUserId(Number(contact.id));
+    };
+
+    ov.querySelector("#tcCtActEdit").onclick = () => {
+      closeSheet();
+      openAddContactModal(contact);
+    };
+
+    const copyBtn = ov.querySelector("#tcCtActCopyUser");
+    if (copyBtn) {
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(contact.username);
+          toast(`${contact.username} copied`);
+        } catch (_) {
+          toast(contact.username);
+        }
+        closeSheet();
+      };
+    }
+
+    const delBtn = ov.querySelector("#tcCtActDel");
+    if (delBtn) {
+      delBtn.onclick = async () => {
+        if (!confirm(`Remove ${contact.name} from your contacts?`)) return;
+        try {
+          await api(`/api/contacts/${contact.id}`, { method: "DELETE" });
+          closeSheet();
+          toast("Contact removed");
+          loadAndRenderContacts();
+        } catch (err) {
+          toast(err.message || "Could not remove contact");
+        }
+      };
+    }
+  }
+
+  function openAddContactModal(editContact = null) {
+    const old = document.getElementById("tcCtEditModal");
+    if (old) old.remove();
+    const isEdit = Boolean(editContact && editContact.id);
+    const ov = document.createElement("div");
+    ov.id = "tcCtEditModal";
+    ov.className = "tc-acc-sheet-backdrop";
+    ov.innerHTML = `
+      <div class="tc-acc-sheet">
+        <div class="tc-acc-sheet-head">
+          <h4>${isEdit ? (editContact.saved ? "Edit Contact" : "Save to Contacts") : "New Contact"}</h4>
+          <button type="button" class="tc-acc-sheet-x" data-cex>&times;</button>
+        </div>
+        <div class="tc-acc-sheet-body">
+          ${
+            isEdit
+              ? `<div class="tc-acc-sheet-hint">Saving <b>${esc(editContact.originalName || editContact.name)}</b> (${esc(editContact.username || "")}) to your contacts.</div>`
+              : `<div class="tc-acc-sheet-hint">Enter a user's <b>@username</b> or phone number to add them.</div>
+                 <input id="add-ct-query" class="tc-acc-sheet-inp" type="text" placeholder="e.g. @ali_raza or +923001234567" />`
+          }
+          <input id="add-ct-custom" class="tc-acc-sheet-inp" type="text" value="${esc(isEdit ? (editContact.customName || editContact.name || "") : "")}" placeholder="Display Name (optional)" maxlength="64" />
+          <div class="tc-acc-sheet-acts">
+            <button type="button" class="tc-acc-sbtn primary" id="add-ct-submit">${isEdit ? "Save Changes" : "Save Contact"}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const closeSheet = () => ov.remove();
+    ov.onclick = (e) => { if (e.target === ov) closeSheet(); };
+    ov.querySelector("[data-cex]").onclick = closeSheet;
+    document.body.appendChild(ov);
+
+    const focusEl = ov.querySelector(isEdit ? "#add-ct-custom" : "#add-ct-query");
+    if (focusEl) setTimeout(() => focusEl.focus(), 40);
+
+    ov.querySelector("#add-ct-submit").onclick = async () => {
+      const customName = ov.querySelector("#add-ct-custom").value.trim();
+      const payload = isEdit
+        ? { userId: Number(editContact.id), customName }
+        : { query: ov.querySelector("#add-ct-query").value.trim(), customName };
+
+      if (!isEdit && !payload.query) {
+        toast("Enter a @username or phone number");
+        return;
+      }
+      const btn = ov.querySelector("#add-ct-submit");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
       try {
-        await api("/api/contacts", { method: "POST", body: { query, customName } });
-        modal.classList.add("hidden");
-        toast("Contact saved! ✓");
+        await api("/api/contacts", { method: "POST", body: payload });
+        closeSheet();
+        toast(isEdit ? "Contact updated!" : "Contact saved!");
         loadAndRenderContacts();
       } catch (err) {
-        toast(err.message);
+        btn.disabled = false;
+        btn.textContent = isEdit ? "Save Changes" : "Save Contact";
+        toast(err.message || "Could not save contact");
       }
     };
   }
