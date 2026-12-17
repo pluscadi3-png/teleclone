@@ -28,6 +28,10 @@ DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR)))
 UPLOAD_DIR = DATA_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
+def _gen_channel_invite_code() -> str:
+    return "ch_" + secrets.token_urlsafe(8).replace("-", "").replace("_", "")[:10]
+
+
 router = APIRouter(prefix="/api", tags=["chats"])
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB limit
@@ -60,6 +64,12 @@ class CreateChannelRequest(BaseModel):
     username: Optional[str] = None
     description: str = ""
 
+    avatarUrl: Optional[str] = ""
+    isPublic: Optional[bool] = True
+    commentsEnabled: Optional[bool] = True
+    signMessages: Optional[bool] = False
+    protectContent: Optional[bool] = False
+    reactionsEnabled: Optional[bool] = True
 
 class AddMemberRequest(BaseModel):
     userId: Optional[int] = None
@@ -352,6 +362,10 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
         "myRole": mem["role"] if "role" in mem.keys() and mem["role"] else "member",
         "commentsEnabled": bool(chat["comments_enabled"]) if ("comments_enabled" in chat.keys() and chat["comments_enabled"] is not None) else True,
         "signMessages": bool(chat["sign_messages"]) if ("sign_messages" in chat.keys() and chat["sign_messages"] is not None) else False,
+        "inviteCode": (chat["invite_code"] or "") if "invite_code" in chat.keys() else "",
+        "isPublic": bool(chat["is_public"]) if ("is_public" in chat.keys() and chat["is_public"] is not None) else bool(chat["username"]),
+        "protectContent": bool(chat["protect_content"]) if ("protect_content" in chat.keys() and chat["protect_content"] is not None) else False,
+        "reactionsEnabled": bool(chat["reactions_enabled"]) if ("reactions_enabled" in chat.keys() and chat["reactions_enabled"] is not None) else True,
     }
 
 
@@ -585,6 +599,10 @@ def serialize_chats_bulk(conn, user_id: int) -> list:
                 "myRole": chat["_my_role"] if chat["_my_role"] else "member",
                 "commentsEnabled": bool(chat["comments_enabled"]) if ("comments_enabled" in chat_keys and chat["comments_enabled"] is not None) else True,
                 "signMessages": bool(chat["sign_messages"]) if ("sign_messages" in chat_keys and chat["sign_messages"] is not None) else False,
+                "inviteCode": (chat["invite_code"] or "") if "invite_code" in chat.keys() else "",
+                "isPublic": bool(chat["is_public"]) if ("is_public" in chat.keys() and chat["is_public"] is not None) else bool(chat["username"]),
+                "protectContent": bool(chat["protect_content"]) if ("protect_content" in chat.keys() and chat["protect_content"] is not None) else False,
+                "reactionsEnabled": bool(chat["reactions_enabled"]) if ("reactions_enabled" in chat.keys() and chat["reactions_enabled"] is not None) else True,
             }
         )
 
@@ -784,12 +802,25 @@ def create_channel(body: CreateChannelRequest, user: dict = Depends(get_current_
                 raise HTTPException(status_code=409, detail="Channel @username is already taken")
 
         cur = conn.cursor()
+        is_pub = 1 if (body.isPublic is None or body.isPublic) else 0
+        if not is_pub:
+            uname = None
+        inv_code = _gen_channel_invite_code()
+        av_url = (body.avatarUrl or "").strip()
+        c_en = 1 if (body.commentsEnabled is None or body.commentsEnabled) else 0
+        s_msg = 1 if body.signMessages else 0
+        p_cnt = 1 if body.protectContent else 0
+        r_en = 1 if (body.reactionsEnabled is None or body.reactionsEnabled) else 0
         cur.execute(
             """
-            INSERT INTO chats (type, title, username, description, avatar_color, created_by, created_at)
-            VALUES ('channel', ?, ?, ?, 'linear-gradient(135deg, #4facfe, #00f2fe)', ?, ?)
+            INSERT INTO chats (
+                type, title, username, description, avatar_color, avatar_url,
+                comments_enabled, sign_messages, invite_code, is_public,
+                protect_content, reactions_enabled, created_by, created_at
+            )
+            VALUES ('channel', ?, ?, ?, 'linear-gradient(135deg, #3390ec, #5865f2)', ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (name, uname, body.description.strip()[:200], user["id"], now),
+            (name, uname, body.description.strip()[:250], av_url, c_en, s_msg, inv_code, is_pub, p_cnt, r_en, user["id"], now),
         )
         chat_id = cur.lastrowid
         cur.execute(
@@ -1743,6 +1774,9 @@ class ChannelProfileUpdate(BaseModel):
     commentsEnabled: Optional[bool] = None
     signMessages: Optional[bool] = None
 
+    isPublic: Optional[bool] = None
+    protectContent: Optional[bool] = None
+    reactionsEnabled: Optional[bool] = None
 
 class MemberRoleUpdate(BaseModel):
     role: str
@@ -1797,13 +1831,32 @@ async def update_channel_profile(
             else (int(chat["sign_messages"]) if "sign_messages" in chat.keys() and chat["sign_messages"] is not None else 0)
         )
 
+        is_pub = (
+            (1 if body.isPublic else 0)
+            if body.isPublic is not None
+            else (int(chat["is_public"]) if "is_public" in chat.keys() and chat["is_public"] is not None else (1 if new_uname else 0))
+        )
+        if not is_pub:
+            new_uname = None
+        p_cnt = (
+            (1 if body.protectContent else 0)
+            if body.protectContent is not None
+            else (int(chat["protect_content"]) if "protect_content" in chat.keys() and chat["protect_content"] is not None else 0)
+        )
+        r_en = (
+            (1 if body.reactionsEnabled else 0)
+            if body.reactionsEnabled is not None
+            else (int(chat["reactions_enabled"]) if "reactions_enabled" in chat.keys() and chat["reactions_enabled"] is not None else 1)
+        )
+        inv_code = (chat["invite_code"] if "invite_code" in chat.keys() and chat["invite_code"] else _gen_channel_invite_code())
         conn.execute(
             """
             UPDATE chats
-            SET title = ?, username = ?, description = ?, avatar_url = ?, comments_enabled = ?, sign_messages = ?
+            SET title = ?, username = ?, description = ?, avatar_url = ?, comments_enabled = ?,
+                sign_messages = ?, is_public = ?, protect_content = ?, reactions_enabled = ?, invite_code = ?
             WHERE id = ?
             """,
-            (new_title, new_uname, new_desc, new_avatar, c_en, s_msg, chat_id),
+            (new_title, new_uname, new_desc, new_avatar, c_en, s_msg, is_pub, p_cnt, r_en, inv_code, chat_id),
         )
         conn.commit()
         updated = serialize_chat_for_user(conn, chat_id, user["id"])
@@ -2049,3 +2102,268 @@ async def view_timed_message(chat_id: int, msg_id: int, user: dict = Depends(get
         "expiresAt": msg_viewer.get("expiresAt"),
         "ttlSeconds": msg_viewer.get("ttlSeconds"),
     }
+
+
+# ==================== SYSTEMIC TELEGRAM CHANNEL ROUTES ====================
+
+@router.get("/chats/invite/{code}")
+def preview_channel_by_invite(code: str, user: dict = Depends(get_current_user)):
+    clean = (code or "").strip().lstrip("@")
+    if not clean:
+        raise HTTPException(status_code=400, detail="Invalid invite code")
+    conn = get_conn()
+    try:
+        chat = conn.execute(
+            """
+            SELECT * FROM chats
+            WHERE type = 'channel'
+              AND (LOWER(invite_code) = LOWER(?) OR LOWER(username) = LOWER(?))
+            LIMIT 1
+            """,
+            (clean, clean),
+        ).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Channel or invite link not found")
+        cid = chat["id"]
+        sub_cnt = conn.execute("SELECT COUNT(*) FROM chat_members WHERE chat_id = ?", (cid,)).fetchone()[0]
+        mem = conn.execute(
+            "SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (cid, user["id"]),
+        ).fetchone()
+        posts = conn.execute(
+            """
+            SELECT m.id, m.text, m.attachment_json, m.created_at,
+                   (SELECT COUNT(*) FROM message_views mv WHERE mv.message_id = m.id) AS views_cnt,
+                   (SELECT COUNT(*) FROM channel_comments cc WHERE cc.message_id = m.id) AS comments_cnt
+            FROM messages m
+            WHERE m.chat_id = ?
+            ORDER BY m.created_at DESC
+            LIMIT 5
+            """,
+            (cid,),
+        ).fetchall()
+        preview_posts = []
+        for p in reversed(posts):
+            txt = (p["text"] or "").strip()
+            if not txt and p["attachment_json"]:
+                txt = "[Media Post]"
+            preview_posts.append({
+                "id": p["id"],
+                "text": txt[:260],
+                "viewsCount": int(p["views_cnt"] or 0),
+                "commentsCount": int(p["comments_cnt"] or 0),
+                "createdAt": p["created_at"],
+            })
+        return {
+            "ok": True,
+            "channel": {
+                "id": cid,
+                "name": chat["title"] or "Channel",
+                "username": f"@{chat['username']}" if chat["username"] else "",
+                "description": chat["description"] or "",
+                "avatarUrl": chat["avatar_url"] if "avatar_url" in chat.keys() and chat["avatar_url"] else "",
+                "avatarColor": chat["avatar_color"] or "linear-gradient(135deg, #3390ec, #5865f2)",
+                "isPublic": bool(chat["is_public"]) if "is_public" in chat.keys() and chat["is_public"] is not None else bool(chat["username"]),
+                "subscribersCount": int(sub_cnt),
+                "isMember": bool(mem),
+                "myRole": mem["role"] if mem else None,
+            },
+            "previewPosts": preview_posts,
+        }
+    finally:
+        conn.close()
+
+
+@router.post("/chats/invite/{code}/join")
+async def join_channel_by_invite(code: str, user: dict = Depends(get_current_user)):
+    clean = (code or "").strip().lstrip("@")
+    conn = get_conn()
+    try:
+        chat = conn.execute(
+            """
+            SELECT * FROM chats
+            WHERE type = 'channel'
+              AND (LOWER(invite_code) = LOWER(?) OR LOWER(username) = LOWER(?))
+            LIMIT 1
+            """,
+            (clean, clean),
+        ).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Invite link expired or invalid")
+        cid = chat["id"]
+        conn.execute(
+            "INSERT OR IGNORE INTO chat_members (chat_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)",
+            (cid, user["id"], int(time.time())),
+        )
+        conn.commit()
+        serialized = serialize_chat_for_user(conn, cid, user["id"])
+    finally:
+        conn.close()
+    await ws_manager.broadcast_to_chat(cid, {"type": "chat_updated", "chatId": cid})
+    return {"ok": True, "chat": serialized}
+
+
+@router.post("/chats/{chat_id}/invite/revoke")
+async def revoke_channel_invite(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        if mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only admins can revoke invite links")
+        new_code = _gen_channel_invite_code()
+        conn.execute("UPDATE chats SET invite_code = ? WHERE id = ?", (new_code, chat_id))
+        conn.commit()
+    finally:
+        conn.close()
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_updated", "chatId": chat_id})
+    return {"ok": True, "inviteCode": new_code}
+
+
+@router.post("/chats/{chat_id}/leave")
+async def leave_channel_or_group(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT type FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat or chat["type"] not in ("channel", "group"):
+            raise HTTPException(status_code=400, detail="Not a channel or group")
+        if mem["role"] == "owner":
+            other_admin = conn.execute(
+                "SELECT user_id FROM chat_members WHERE chat_id = ? AND user_id != ? AND role = 'admin' LIMIT 1",
+                (chat_id, user["id"]),
+            ).fetchone()
+            if other_admin:
+                conn.execute(
+                    "UPDATE chat_members SET role = 'owner' WHERE chat_id = ? AND user_id = ?",
+                    (chat_id, other_admin["user_id"]),
+                )
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Channel owner must promote an admin or delete the channel instead of leaving",
+                )
+        conn.execute("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, user["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_updated", "chatId": chat_id})
+    return {"ok": True}
+
+
+@router.get("/chats/{chat_id}/stats")
+def get_channel_stats(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT * FROM chats WHERE id = ? AND type = 'channel'", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Channel not found")
+        if mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only channel admins can view statistics")
+
+        now = int(time.time())
+        week_ago = now - 7 * 86400
+
+        subs = conn.execute("SELECT COUNT(*) FROM chat_members WHERE chat_id = ?", (chat_id,)).fetchone()[0]
+        admins = conn.execute(
+            "SELECT COUNT(*) FROM chat_members WHERE chat_id = ? AND role IN ('owner', 'admin')",
+            (chat_id,),
+        ).fetchone()[0]
+        new_subs_7d = conn.execute(
+            "SELECT COUNT(*) FROM chat_members WHERE chat_id = ? AND joined_at >= ?",
+            (chat_id, week_ago),
+        ).fetchone()[0]
+        total_posts = conn.execute("SELECT COUNT(*) FROM messages WHERE chat_id = ?", (chat_id,)).fetchone()[0]
+        posts_7d = conn.execute(
+            "SELECT COUNT(*) FROM messages WHERE chat_id = ? AND created_at >= ?",
+            (chat_id, week_ago),
+        ).fetchone()[0]
+        total_views = conn.execute(
+            """
+            SELECT COUNT(*) FROM message_views mv
+            JOIN messages m ON m.id = mv.message_id
+            WHERE m.chat_id = ?
+            """,
+            (chat_id,),
+        ).fetchone()[0]
+        views_7d = conn.execute(
+            """
+            SELECT COUNT(*) FROM message_views mv
+            JOIN messages m ON m.id = mv.message_id
+            WHERE m.chat_id = ? AND mv.viewed_at >= ?
+            """,
+            (chat_id, week_ago),
+        ).fetchone()[0]
+        total_comments = conn.execute(
+            "SELECT COUNT(*) FROM channel_comments WHERE chat_id = ?",
+            (chat_id,),
+        ).fetchone()[0]
+
+        avg_views = round(total_views / total_posts, 1) if total_posts > 0 else 0
+        engagement = round(((total_views + total_comments * 3) / max(1, subs * max(1, total_posts))) * 100, 1)
+
+        # 7-day views bar series
+        daily = []
+        for d in range(6, -1, -1):
+            day_end = now - d * 86400
+            day_start = day_end - 86400
+            v_cnt = conn.execute(
+                """
+                SELECT COUNT(*) FROM message_views mv
+                JOIN messages m ON m.id = mv.message_id
+                WHERE m.chat_id = ? AND mv.viewed_at >= ? AND mv.viewed_at < ?
+                """,
+                (chat_id, day_start, day_end),
+            ).fetchone()[0]
+            daily.append({"ts": day_start, "views": int(v_cnt)})
+
+        recent_rows = conn.execute(
+            """
+            SELECT m.id, m.text, m.attachment_json, m.reactions_json, m.created_at,
+                   (SELECT COUNT(*) FROM message_views mv WHERE mv.message_id = m.id) AS views_cnt,
+                   (SELECT COUNT(*) FROM channel_comments cc WHERE cc.message_id = m.id) AS comments_cnt
+            FROM messages m
+            WHERE m.chat_id = ?
+            ORDER BY m.created_at DESC
+            LIMIT 8
+            """,
+            (chat_id,),
+        ).fetchall()
+
+        recent_posts = []
+        for r in recent_rows:
+            react_cnt = 0
+            try:
+                rj = json.loads(r["reactions_json"] or "{}")
+                react_cnt = sum(len(v) if isinstance(v, list) else int(v or 0) for v in rj.values())
+            except Exception:
+                pass
+            snippet = (r["text"] or "").strip() or ("[Media Post]" if r["attachment_json"] else "Post")
+            recent_posts.append({
+                "id": r["id"],
+                "snippet": snippet[:70],
+                "views": int(r["views_cnt"] or 0),
+                "comments": int(r["comments_cnt"] or 0),
+                "reactions": react_cnt,
+                "createdAt": r["created_at"],
+            })
+
+        return {
+            "ok": True,
+            "stats": {
+                "subscribers": int(subs),
+                "admins": int(admins),
+                "newSubscribers7d": int(new_subs_7d),
+                "totalPosts": int(total_posts),
+                "posts7d": int(posts_7d),
+                "totalViews": int(total_views),
+                "views7d": int(views_7d),
+                "totalComments": int(total_comments),
+                "avgViewsPerPost": avg_views,
+                "engagementRate": min(100.0, engagement),
+                "dailyViews": daily,
+                "recentPosts": recent_posts,
+            },
+        }
+    finally:
+        conn.close()

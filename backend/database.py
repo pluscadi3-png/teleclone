@@ -1,3 +1,4 @@
+import secrets
 import json
 import os
 import sqlite3
@@ -244,6 +245,23 @@ def init_db():
         cur.execute("ALTER TABLE chats ADD COLUMN sign_messages INTEGER DEFAULT 0;")
 
     # Channel Post Unique Views
+    for _col in (
+        "ALTER TABLE chats ADD COLUMN invite_code TEXT DEFAULT '';",
+        "ALTER TABLE chats ADD COLUMN is_public INTEGER DEFAULT 1;",
+        "ALTER TABLE chats ADD COLUMN protect_content INTEGER DEFAULT 0;",
+        "ALTER TABLE chats ADD COLUMN reactions_enabled INTEGER DEFAULT 1;",
+    ):
+        try:
+            cur.execute(_col)
+        except Exception:
+            pass
+    try:
+        for _r in cur.execute("SELECT id FROM chats WHERE type = 'channel' AND (invite_code IS NULL OR invite_code = '')").fetchall():
+            _code = "ch_" + secrets.token_urlsafe(8).replace("-", "").replace("_", "")[:10]
+            cur.execute("UPDATE chats SET invite_code = ? WHERE id = ?", (_code, _r[0]))
+    except Exception:
+        pass
+
     cur.execute("""
     CREATE TABLE IF NOT EXISTS message_views (
         message_id INTEGER NOT NULL,

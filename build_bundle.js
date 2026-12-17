@@ -10,7 +10,8 @@ const CSS_FILES = [
   "css/auth.css",
   "css/bottomNav.css",
   "css/uiFixes.css",
-  "css/tgIcons.css"
+  "css/tgIcons.css",
+  "css/channelSystem.css"
 ];
 
 const JS_FILES = [
@@ -44,6 +45,7 @@ const JS_FILES = [
   "js/voiceChanger.js",
   "js/chatActions.js",
   "js/channelPro.js",
+  "js/channelSystem.js",
   "js/photoCropper.js",
   "js/videoEditor.js",
   "js/protectedMedia.js",
