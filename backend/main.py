@@ -407,6 +407,24 @@ if (ROOT_DIR / "css").exists():
     app.mount("/css", StaticFiles(directory=str(ROOT_DIR / "css")), name="css")
 if (ROOT_DIR / "js").exists():
     app.mount("/js", StaticFiles(directory=str(ROOT_DIR / "js")), name="js")
+@app.get("/api/app-version")
+async def serve_app_version():
+    import json as _json
+    from fastapi.responses import JSONResponse as _JSONResponse
+
+    data = {"version": "1.0.0"}
+    vf = ROOT_DIR / "version.json"
+    if vf.exists():
+        try:
+            data = _json.loads(vf.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return _JSONResponse(
+        content=data,
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+
 @app.get("/sw.js")
 async def serve_service_worker():
     return FileResponse(
