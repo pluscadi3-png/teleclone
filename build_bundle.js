@@ -9,7 +9,8 @@ const CSS_FILES = [
   "css/settings.css",
   "css/auth.css",
   "css/bottomNav.css",
-  "css/uiFixes.css"
+  "css/uiFixes.css",
+  "css/tgIcons.css"
 ];
 
 const JS_FILES = [
@@ -45,7 +46,8 @@ const JS_FILES = [
   "js/channelPro.js",
   "js/photoCropper.js",
   "js/videoEditor.js",
-  "js/protectedMedia.js"
+  "js/protectedMedia.js",
+  "js/tgIcons.js"
 ];
 
 function minifyCssSafe(css) {

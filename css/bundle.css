@@ -15376,3 +15376,170 @@ html[data-theme="light"] body {
  color: var(--text-secondary) !important;
  }
 }
+.tg-ico {
+ display: inline-block;
+ width: 20px;
+ height: 20px;
+ flex-shrink: 0;
+ vertical-align: middle;
+ color: currentColor;
+}
+.tg-ico-sm { width: 15px; height: 15px; }
+.tg-ico-lg { width: 22px; height: 22px; }
+.verified-badge {
+ display: inline-flex !important;
+ align-items: center;
+ justify-content: center;
+ width: 16px !important;
+ height: 16px !important;
+ min-width: 16px !important;
+ padding: 0 !important;
+ margin-left: 4px;
+ background: transparent !important;
+ border-radius: 0 !important;
+ vertical-align: middle;
+ line-height: 1;
+}
+.verified-badge .tg-ico-verified { width: 16px; height: 16px; display: block; }
+.pin-icon, .mute-icon {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ color: var(--text-muted, #8e9ba8);
+ opacity: 0.85;
+ vertical-align: middle;
+}
+.pin-icon .tg-ico { width: 15px; height: 15px; }
+.mute-icon .tg-ico { width: 14px; height: 14px; margin-left: 4px; }
+.drawer-icon {
+ display: inline-flex !important;
+ align-items: center;
+ justify-content: center;
+ width: 24px;
+ height: 24px;
+ color: var(--text-secondary, #707579);
+ transition: color 0.15s ease;
+}
+.drawer-item:hover .drawer-icon { color: var(--accent-color, #3390ec); }
+.drawer-item[data-action="wallet"] .drawer-icon { color: #0098ea; }
+.drawer-icon .tg-ico { width: 21px; height: 21px; }
+.archive-icon-box {
+ display: inline-flex !important;
+ align-items: center;
+ justify-content: center;
+ background: linear-gradient(135deg, #9aa5b1, #7b8794) !important;
+ color: #ffffff !important;
+ border-radius: 50%;
+}
+.archive-icon-box .tg-ico { width: 21px; height: 21px; }
+.settings-row-icon {
+ display: inline-flex !important;
+ align-items: center;
+ justify-content: center;
+ width: 30px !important;
+ height: 30px !important;
+ min-width: 30px;
+ border-radius: 8px !important;
+ font-size: 0 !important;
+ line-height: 1;
+ color: #ffffff;
+ background: linear-gradient(135deg, #3390ec, #2575d0);
+ box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+.settings-row-icon .tg-ico { width: 17px; height: 17px; color: #ffffff; }
+.settings-row-icon.tg-b-blue { background: linear-gradient(135deg, #38b6ff, #007aff); }
+.settings-row-icon.tg-b-gray { background: linear-gradient(135deg, #8e98a4, #636e7b); }
+.settings-row-icon.tg-b-red { background: linear-gradient(135deg, #ff5e57, #e53935); }
+.settings-row-icon.tg-b-green { background: linear-gradient(135deg, #34c759, #1e9e46); }
+.settings-row-icon.tg-b-cyan { background: linear-gradient(135deg, #29b6f6, #0288d1); }
+.settings-row-icon.tg-b-orange { background: linear-gradient(135deg, #ffa726, #f57c00); }
+.settings-row-icon.tg-b-amber { background: linear-gradient(135deg, #ffca28, #f59e0b); }
+.settings-row-icon.tg-b-ton { background: linear-gradient(135deg, #00a8ff, #0077cc); }
+.settings-row-icon.tg-b-indigo { background: linear-gradient(135deg, #6c5ce7, #4834d4); }
+.settings-row-icon.tg-b-purple { background: linear-gradient(135deg, #a855f7, #7c3aed); }
+.tg-att-badge {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ width: 28px;
+ height: 28px;
+ border-radius: 50%;
+ color: #ffffff;
+ flex-shrink: 0;
+}
+.tg-att-badge .tg-ico { width: 15px; height: 15px; color: #ffffff; }
+.tg-att-blue { background: linear-gradient(135deg, #4facfe, #007aff); }
+.tg-att-purple { background: linear-gradient(135deg, #9b59b6, #6c5ce7); }
+.tg-att-amber { background: linear-gradient(135deg, #f6b93b, #e58e26); }
+.tg-att-green { background: linear-gradient(135deg, #2ecc71, #27ae60); }
+.tg-att-slate { background: linear-gradient(135deg, #748292, #52606d); }
+.tg-att-sky { background: linear-gradient(135deg, #38bdf8, #0284c7); }
+.context-item, .chat-dropdown-item, .fab-menu-item, .attach-item,
+[data-pf-more], [data-up-more], [data-more] {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+}
+.tc-acc-opt-btn > span:first-child {
+ display: inline-flex;
+ align-items: center;
+ gap: 9px;
+}
+.context-item .tg-ico, .chat-dropdown-item .tg-ico, .fab-menu-item .tg-ico,
+[data-pf-more] .tg-ico, [data-up-more] .tg-ico, [data-more] .tg-ico {
+ width: 18px;
+ height: 18px;
+ opacity: 0.9;
+}
+.context-item.danger .tg-ico, .chat-dropdown-item.danger .tg-ico,
+[data-up-more].danger .tg-ico, [data-more].danger .tg-ico,
+.tc-ct-opt-danger .tg-ico {
+ color: #ef4444;
+ opacity: 1;
+}
+.auth-logo {
+ display: flex !important;
+ align-items: center;
+ justify-content: center;
+ width: 78px !important;
+ height: 78px !important;
+ margin: 0 auto 14px !important;
+ border-radius: 50%;
+ background: linear-gradient(180deg, #37aee2 0%, #1e96c8 100%);
+ box-shadow: 0 10px 26px rgba(30, 150, 200, 0.35);
+}
+.auth-logo .tg-ico-logo { width: 42px; height: 42px; color: #ffffff; transform: translateX(-2px); }
+.passcode-lock-icon {
+ display: flex !important;
+ align-items: center;
+ justify-content: center;
+ width: 64px;
+ height: 64px;
+ margin: 0 auto 12px;
+ border-radius: 50%;
+ background: rgba(51, 144, 236, 0.14);
+ color: var(--accent-color, #3390ec);
+}
+.passcode-lock-icon .tg-ico { width: 30px; height: 30px; }
+.call-top-badge { display: inline-flex; align-items: center; gap: 6px; }
+.call-top-badge .tg-ico { width: 14px; height: 14px; }
+.call-ctrl-btn, .story-footer-btn, .msg-file-icon, .staged-file-thumb {
+ display: inline-flex !important;
+ align-items: center;
+ justify-content: center;
+}
+.call-ctrl-btn .tg-ico { width: 22px; height: 22px; }
+.story-footer-btn .tg-ico { width: 20px; height: 20px; }
+.msg-file-icon .tg-ico, .staged-file-thumb .tg-ico { width: 22px; height: 22px; }
+.tg-heart-liked { color: #ff3b5c !important; }
+.avatar .tg-ico-avatar { width: 52%; height: 52%; color: #ffffff; }
+.info-action-pill > span:first-child { display: inline-flex; align-items: center; justify-content: center; }
+.info-action-pill .tg-ico { width: 20px; height: 20px; }
+.primary-btn .tg-ico, .secondary-btn .tg-ico, .danger-btn .tg-ico,
+.profile-add-post-btn .tg-ico, .avatar-lb-btn .tg-ico,
+.file-timer-btn .tg-ico, .wallet-action-btn .tg-ico, .poll-question .tg-ico {
+ width: 16px;
+ height: 16px;
+ margin-right: 6px;
+ vertical-align: -3px;
+}
