@@ -250,13 +250,15 @@ def init_db():
         "ALTER TABLE chats ADD COLUMN is_public INTEGER DEFAULT 1;",
         "ALTER TABLE chats ADD COLUMN protect_content INTEGER DEFAULT 0;",
         "ALTER TABLE chats ADD COLUMN reactions_enabled INTEGER DEFAULT 1;",
+    "ALTER TABLE chats ADD COLUMN slow_mode_seconds INTEGER DEFAULT 0;",
+    "ALTER TABLE chats ADD COLUMN permissions_json TEXT DEFAULT '{\"sendMessages\":true,\"sendMedia\":true,\"addMembers\":true}';",
     ):
         try:
             cur.execute(_col)
         except Exception:
             pass
     try:
-        for _r in cur.execute("SELECT id FROM chats WHERE type = 'channel' AND (invite_code IS NULL OR invite_code = '')").fetchall():
+        for _r in cur.execute("SELECT id FROM chats WHERE type IN ('channel', 'group') AND (invite_code IS NULL OR invite_code = '')").fetchall():
             _code = "ch_" + secrets.token_urlsafe(8).replace("-", "").replace("_", "")[:10]
             cur.execute("UPDATE chats SET invite_code = ? WHERE id = ?", (_code, _r[0]))
     except Exception:

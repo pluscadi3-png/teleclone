@@ -58,6 +58,11 @@ class CreateGroupRequest(BaseModel):
     description: str = ""
     memberIds: List[int] = []
 
+    username: Optional[str] = ""
+    avatarUrl: Optional[str] = ""
+    isPublic: Optional[bool] = False
+    slowModeSeconds: Optional[int] = 0
+    permissions: Optional[dict] = None
 
 class CreateChannelRequest(BaseModel):
     name: str
@@ -366,6 +371,8 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
         "isPublic": bool(chat["is_public"]) if ("is_public" in chat.keys() and chat["is_public"] is not None) else bool(chat["username"]),
         "protectContent": bool(chat["protect_content"]) if ("protect_content" in chat.keys() and chat["protect_content"] is not None) else False,
         "reactionsEnabled": bool(chat["reactions_enabled"]) if ("reactions_enabled" in chat.keys() and chat["reactions_enabled"] is not None) else True,
+        "slowModeSeconds": int(chat["slow_mode_seconds"]) if ("slow_mode_seconds" in chat.keys() and chat["slow_mode_seconds"] is not None) else 0,
+        "permissions": json.loads(chat["permissions_json"]) if ("permissions_json" in chat.keys() and chat["permissions_json"]) else {"sendMessages": True, "sendMedia": True, "addMembers": True},
     }
 
 
@@ -603,6 +610,8 @@ def serialize_chats_bulk(conn, user_id: int) -> list:
                 "isPublic": bool(chat["is_public"]) if ("is_public" in chat.keys() and chat["is_public"] is not None) else bool(chat["username"]),
                 "protectContent": bool(chat["protect_content"]) if ("protect_content" in chat.keys() and chat["protect_content"] is not None) else False,
                 "reactionsEnabled": bool(chat["reactions_enabled"]) if ("reactions_enabled" in chat.keys() and chat["reactions_enabled"] is not None) else True,
+                "slowModeSeconds": int(chat["slow_mode_seconds"]) if ("slow_mode_seconds" in chat.keys() and chat["slow_mode_seconds"] is not None) else 0,
+                "permissions": json.loads(chat["permissions_json"]) if ("permissions_json" in chat.keys() and chat["permissions_json"]) else {"sendMessages": True, "sendMedia": True, "addMembers": True},
             }
         )
 
@@ -748,12 +757,29 @@ async def create_group(body: CreateGroupRequest, user: dict = Depends(get_curren
     conn = get_conn()
     try:
         cur = conn.cursor()
+        is_pub = 1 if body.isPublic else 0
+        uname = None
+        if is_pub and body.username and body.username.strip():
+            uname = re.sub(r"[^a-zA-Z0-9_]", "", body.username.strip().lstrip("@"))
+            if uname:
+                taken = conn.execute("SELECT id FROM chats WHERE LOWER(username) = LOWER(?)", (uname,)).fetchone()
+                if taken:
+                    raise HTTPException(status_code=409, detail="Group @username is already taken")
+        inv_code = "grp_" + secrets.token_urlsafe(8).replace("-", "").replace("_", "")[:10]
+        av_url = (body.avatarUrl or "").strip()
+        slow_sec = max(0, min(3600, int(body.slowModeSeconds or 0)))
+        perms = {"sendMessages": True, "sendMedia": True, "addMembers": True}
+        if isinstance(body.permissions, dict):
+            perms.update({k: bool(v) for k, v in body.permissions.items() if k in perms})
         cur.execute(
             """
-            INSERT INTO chats (type, title, description, avatar_color, created_by, created_at)
-            VALUES ('group', ?, ?, 'linear-gradient(135deg, #f093fb, #f5576c)', ?, ?)
+            INSERT INTO chats (
+                type, title, username, description, avatar_color, avatar_url,
+                invite_code, is_public, slow_mode_seconds, permissions_json, created_by, created_at
+            )
+            VALUES ('group', ?, ?, ?, 'linear-gradient(135deg, #f093fb, #f5576c)', ?, ?, ?, ?, ?, ?, ?)
             """,
-            (name, body.description.strip()[:200], user["id"], now),
+            (name, uname, body.description.strip()[:250], av_url, inv_code, is_pub, slow_sec, json.dumps(perms), user["id"], now),
         )
         chat_id = cur.lastrowid
         cur.execute(
@@ -1777,6 +1803,8 @@ class ChannelProfileUpdate(BaseModel):
     isPublic: Optional[bool] = None
     protectContent: Optional[bool] = None
     reactionsEnabled: Optional[bool] = None
+    slowModeSeconds: Optional[int] = None
+    permissions: Optional[dict] = None
 
 class MemberRoleUpdate(BaseModel):
     role: str
@@ -1853,10 +1881,16 @@ async def update_channel_profile(
             """
             UPDATE chats
             SET title = ?, username = ?, description = ?, avatar_url = ?, comments_enabled = ?,
-                sign_messages = ?, is_public = ?, protect_content = ?, reactions_enabled = ?, invite_code = ?
+                sign_messages = ?, is_public = ?, protect_content = ?, reactions_enabled = ?, invite_code = ?,
+                slow_mode_seconds = ?, permissions_json = ?
             WHERE id = ?
             """,
-            (new_title, new_uname, new_desc, new_avatar, c_en, s_msg, is_pub, p_cnt, r_en, inv_code, chat_id),
+            (
+                new_title, new_uname, new_desc, new_avatar, c_en, s_msg, is_pub, p_cnt, r_en, inv_code,
+                max(0, min(3600, int(body.slowModeSeconds))) if body.slowModeSeconds is not None else (int(chat["slow_mode_seconds"]) if "slow_mode_seconds" in chat.keys() and chat["slow_mode_seconds"] is not None else 0),
+                json.dumps(body.permissions) if isinstance(body.permissions, dict) else (chat["permissions_json"] if "permissions_json" in chat.keys() and chat["permissions_json"] else json.dumps({"sendMessages": True, "sendMedia": True, "addMembers": True})),
+                chat_id,
+            ),
         )
         conn.commit()
         updated = serialize_chat_for_user(conn, chat_id, user["id"])
@@ -2116,7 +2150,7 @@ def preview_channel_by_invite(code: str, user: dict = Depends(get_current_user))
         chat = conn.execute(
             """
             SELECT * FROM chats
-            WHERE type = 'channel'
+            WHERE type IN ('channel', 'group')
               AND (LOWER(invite_code) = LOWER(?) OR LOWER(username) = LOWER(?))
             LIMIT 1
             """,
@@ -2182,7 +2216,7 @@ async def join_channel_by_invite(code: str, user: dict = Depends(get_current_use
         chat = conn.execute(
             """
             SELECT * FROM chats
-            WHERE type = 'channel'
+            WHERE type IN ('channel', 'group')
               AND (LOWER(invite_code) = LOWER(?) OR LOWER(username) = LOWER(?))
             LIMIT 1
             """,
