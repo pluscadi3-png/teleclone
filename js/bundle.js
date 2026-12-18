@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_9f1083f8";
+window.__TC_BUILD_VER = "b_bb6f71bf";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -1366,6 +1366,12 @@ window.__TC_BUILD_VER = "b_9f1083f8";
     const chats = getFilteredChats();
     const listEl = els.chatList;
     if (!listEl) return;
+    /* TC_ARCH_SYNC_V125 */
+    if (window._tcViewingArchived) {
+      if (typeof window._tcDecorateChatList === "function") window._tcDecorateChatList();
+      return;
+    }
+    listEl.querySelectorAll(":scope > .archived-view-header").forEach((n) => n.remove());
 
     if (chats.length === 0) {
       const emptyMsg = state.searchQuery ? "No matching chats or @bots found." : "No chats in this folder.";
@@ -10755,6 +10761,7 @@ function renderAttachmentHtml(att, msg) {
   const $ = (id) => document.getElementById(id);
 
   let viewingArchived = false;
+          window._tcViewingArchived = false;
   let longPressTimer = null;
 
   function esc(str) {
@@ -11064,6 +11071,9 @@ function renderAttachmentHtml(att, msg) {
 
   // ==================== 4. ARCHIVED CHATS BANNER & VIEW INSIDE #chat-list ====================
   function decorateChatList() {
+    /* TC_ARCH_SYNC_V125 */
+    window._tcDecorateChatList = decorateChatList;
+    window._tcViewingArchived = Boolean(viewingArchived);
     const chatList = $("chat-list");
     if (!chatList || !window.Store) return;
 
@@ -11145,6 +11155,7 @@ function renderAttachmentHtml(att, msg) {
       banner.onclick = () => {
         document.body.classList.remove("tc-archive-revealed", "tc-stories-open");
         viewingArchived = true;
+        window._tcViewingArchived = true;
         if (window.App) window.App.renderAll();
       };
       chatList.prepend(banner);

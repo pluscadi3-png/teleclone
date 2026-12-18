@@ -8,6 +8,7 @@
   const $ = (id) => document.getElementById(id);
 
   let viewingArchived = false;
+          window._tcViewingArchived = false;
   let longPressTimer = null;
 
   function esc(str) {
@@ -317,6 +318,9 @@
 
   // ==================== 4. ARCHIVED CHATS BANNER & VIEW INSIDE #chat-list ====================
   function decorateChatList() {
+    /* TC_ARCH_SYNC_V125 */
+    window._tcDecorateChatList = decorateChatList;
+    window._tcViewingArchived = Boolean(viewingArchived);
     const chatList = $("chat-list");
     if (!chatList || !window.Store) return;
 
@@ -398,6 +402,7 @@
       banner.onclick = () => {
         document.body.classList.remove("tc-archive-revealed", "tc-stories-open");
         viewingArchived = true;
+        window._tcViewingArchived = true;
         if (window.App) window.App.renderAll();
       };
       chatList.prepend(banner);

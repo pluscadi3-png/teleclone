@@ -269,6 +269,12 @@
     const chats = getFilteredChats();
     const listEl = els.chatList;
     if (!listEl) return;
+    /* TC_ARCH_SYNC_V125 */
+    if (window._tcViewingArchived) {
+      if (typeof window._tcDecorateChatList === "function") window._tcDecorateChatList();
+      return;
+    }
+    listEl.querySelectorAll(":scope > .archived-view-header").forEach((n) => n.remove());
 
     if (chats.length === 0) {
       const emptyMsg = state.searchQuery ? "No matching chats or @bots found." : "No chats in this folder.";

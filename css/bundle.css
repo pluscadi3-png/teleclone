@@ -16066,3 +16066,15 @@ html body .sidebar #fab-btn {
  bottom: calc(env(safe-area-inset-bottom, 0px) + 94px) !important;
  z-index: 47 !important;
 }
+html body .sidebar::after {
+ height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+ background: linear-gradient(180deg, rgba(0,0,0,0) 0%, var(--bg-primary, #000000) 38%, var(--bg-primary, #000000) 100%) !important;
+}
+@media (max-width: 768px) {
+ #active-chat-view.is-channel-view .tc-channel-sub-bar {
+ padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 18px), 54px) !important;
+ }
+ html body #chat-list .archived-view-header {
+ padding-top: max(calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px), 38px) !important;
+ }
+}
