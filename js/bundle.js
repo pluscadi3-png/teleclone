@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_7d919d3d";
+window.__TC_BUILD_VER = "b_1040c4c7";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -1471,14 +1471,15 @@ window.__TC_BUILD_VER = "b_7d919d3d";
           avEl.style.background = chat.avatarColor;
         }
         const avUrl = chat.avatarUrl || "";
+        const nextInit = chat.initials || "";
+        avEl.dataset.initials = nextInit;
         const curImg = avEl.querySelector("img");
-        if (avUrl) {
+        if (avUrl && avEl.dataset.failedSrc !== avUrl) {
           if (!curImg || curImg.getAttribute("src") !== avUrl) {
-            avEl.innerHTML = `<img src="${escapeHtml(avUrl)}" alt="" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+            avEl.innerHTML = `<img src="${escapeHtml(avUrl)}" alt="" referrerpolicy="no-referrer" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
           }
-        } else if (!curImg) {
-          const nextInit = chat.initials || "";
-          if (avEl.textContent !== nextInit) avEl.textContent = nextInit;
+        } else {
+          if (curImg || avEl.textContent !== nextInit) avEl.textContent = nextInit;
         }
       }
 
@@ -1616,7 +1617,8 @@ window.__TC_BUILD_VER = "b_7d919d3d";
     if (els.previewAvatar.dataset.tcPreviewAvSig !== avSig) {
       els.previewAvatar.dataset.tcPreviewAvSig = avSig;
       if (chat.avatarUrl) {
-        els.previewAvatar.innerHTML = `<img src="${escapeHtml(chat.avatarUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+        els.previewAvatar.dataset.initials = chat.initials || "";
+      els.previewAvatar.innerHTML = `<img src="${escapeHtml(chat.avatarUrl)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
       } else {
         els.previewAvatar.textContent = chat.initials;
       }
@@ -29504,6 +29506,25 @@ function renderAttachmentHtml(att, msg) {
         openManageHub(chatId, "settings");
       };
     }
+
+    /* TC_AVATAR_FALLBACK_V128 */
+    document.addEventListener("error", (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      const box = img.closest(".avatar, .tc-cs-mem-av, .tc-cm-av, .msg-group-avatar, .tc-cs-prev-av, #preview-chat-avatar");
+      if (!box) return;
+      const src = img.getAttribute("src") || "";
+      if (src) box.dataset.failedSrc = src;
+      img.remove();
+      let init = box.dataset.initials || "";
+      if (!init) {
+        const row = box.closest(".chat-item, .tc-cs-mem-row, .tc-cm-item, .chat-header");
+        const nameEl = row && row.querySelector(".chat-name, .tc-cs-mem-name, .tc-cm-name-v2, #preview-chat-name, .chat-title");
+        const nm = nameEl ? nameEl.textContent.trim() : "";
+        init = nm ? nm.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "?";
+      }
+      if (!box.textContent.trim()) box.textContent = init;
+    }, true);
 
     // Capture-phase guard so .msg-bubble touch/tap menus never swallow "Leave a comment"
     ["touchstart", "pointerdown", "touchend"].forEach((evt) => {

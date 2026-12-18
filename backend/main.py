@@ -38,7 +38,7 @@ from backend.database import get_conn, init_db
 from backend.ws_manager import ws_manager
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parent / "data"))
+from backend.database import DATA_DIR
 UPLOAD_DIR = DATA_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 

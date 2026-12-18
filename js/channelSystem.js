@@ -899,6 +899,25 @@
       };
     }
 
+    /* TC_AVATAR_FALLBACK_V128 */
+    document.addEventListener("error", (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG") return;
+      const box = img.closest(".avatar, .tc-cs-mem-av, .tc-cm-av, .msg-group-avatar, .tc-cs-prev-av, #preview-chat-avatar");
+      if (!box) return;
+      const src = img.getAttribute("src") || "";
+      if (src) box.dataset.failedSrc = src;
+      img.remove();
+      let init = box.dataset.initials || "";
+      if (!init) {
+        const row = box.closest(".chat-item, .tc-cs-mem-row, .tc-cm-item, .chat-header");
+        const nameEl = row && row.querySelector(".chat-name, .tc-cs-mem-name, .tc-cm-name-v2, #preview-chat-name, .chat-title");
+        const nm = nameEl ? nameEl.textContent.trim() : "";
+        init = nm ? nm.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "?";
+      }
+      if (!box.textContent.trim()) box.textContent = init;
+    }, true);
+
     // Capture-phase guard so .msg-bubble touch/tap menus never swallow "Leave a comment"
     ["touchstart", "pointerdown", "touchend"].forEach((evt) => {
       document.addEventListener(evt, (e) => {

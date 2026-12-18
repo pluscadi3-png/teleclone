@@ -374,14 +374,15 @@
           avEl.style.background = chat.avatarColor;
         }
         const avUrl = chat.avatarUrl || "";
+        const nextInit = chat.initials || "";
+        avEl.dataset.initials = nextInit;
         const curImg = avEl.querySelector("img");
-        if (avUrl) {
+        if (avUrl && avEl.dataset.failedSrc !== avUrl) {
           if (!curImg || curImg.getAttribute("src") !== avUrl) {
-            avEl.innerHTML = `<img src="${escapeHtml(avUrl)}" alt="" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+            avEl.innerHTML = `<img src="${escapeHtml(avUrl)}" alt="" referrerpolicy="no-referrer" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
           }
-        } else if (!curImg) {
-          const nextInit = chat.initials || "";
-          if (avEl.textContent !== nextInit) avEl.textContent = nextInit;
+        } else {
+          if (curImg || avEl.textContent !== nextInit) avEl.textContent = nextInit;
         }
       }
 
@@ -519,7 +520,8 @@
     if (els.previewAvatar.dataset.tcPreviewAvSig !== avSig) {
       els.previewAvatar.dataset.tcPreviewAvSig = avSig;
       if (chat.avatarUrl) {
-        els.previewAvatar.innerHTML = `<img src="${escapeHtml(chat.avatarUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+        els.previewAvatar.dataset.initials = chat.initials || "";
+      els.previewAvatar.innerHTML = `<img src="${escapeHtml(chat.avatarUrl)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
       } else {
         els.previewAvatar.textContent = chat.initials;
       }
