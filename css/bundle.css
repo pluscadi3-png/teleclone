@@ -16285,3 +16285,120 @@ html body .tc-crop-overlay .tc-crop-bottom {
  padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 22px), 64px) !important;
  }
 }
+:root {
+ --tc-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+ --tc-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+html body #chat-list,
+html body #messages-container,
+html body #sidebar-tab-panel {
+ -webkit-overflow-scrolling: touch;
+ overscroll-behavior-y: contain;
+ scroll-behavior: smooth;
+}
+@media (max-width: 768px) {
+ html body .app-container {
+ overflow: hidden !important;
+ background: var(--bg-primary, #000000) !important;
+ }
+ html body .app-container .sidebar {
+ transition: transform 0.32s var(--tc-ease-spring), opacity 0.32s var(--tc-ease-out) !important;
+ backface-visibility: hidden;
+ -webkit-backface-visibility: hidden;
+ }
+ html body .app-container.mobile-chat-open .sidebar {
+ transform: translate3d(-18%, 0, 0) !important;
+ opacity: 0.76 !important;
+ }
+ html body .app-container .chat-workspace {
+ position: fixed !important;
+ inset: 0 !important;
+ z-index: 80 !important;
+ transform: translate3d(100%, 0, 0) !important;
+ transition: transform 0.32s var(--tc-ease-spring), box-shadow 0.32s ease !important;
+ pointer-events: none !important;
+ will-change: transform;
+ backface-visibility: hidden;
+ -webkit-backface-visibility: hidden;
+ box-shadow: none !important;
+ }
+ html body .app-container.mobile-chat-open .chat-workspace {
+ transform: translate3d(0, 0, 0) !important;
+ pointer-events: auto !important;
+ box-shadow: -14px 0 38px rgba(0, 0, 0, 0.52) !important;
+ }
+ html body .app-container.tc-swiping .sidebar,
+ html body .app-container.tc-swiping .chat-workspace {
+ transition: none !important;
+ }
+}
+@keyframes tcViewGlideIn {
+ from { opacity: 0; transform: translate3d(0, 10px, 0); }
+ to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes tcFadeInFast {
+ from { opacity: 0; }
+ to { opacity: 1; }
+}
+@keyframes tcSheetUp {
+ from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.985); }
+ to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes tcPopScale {
+ from { opacity: 0; transform: scale(0.94); }
+ to { opacity: 1; transform: scale(1); }
+}
+html body #sidebar-tab-panel:not(.hidden),
+html body #chat-list.tc-anim-glide,
+html body #chat-list .archived-view-header {
+ animation: tcViewGlideIn 0.22s var(--tc-ease-spring) both;
+}
+html body .tc-ch-overlay,
+html body .tc-cs-overlay,
+html body .tc-av-edit-overlay,
+html body .tc-crop-overlay,
+html body .modal:not(.hidden) {
+ animation: tcFadeInFast 0.18s ease-out both;
+}
+html body .tc-ch-sheet,
+html body .tc-cs-card,
+html body .modal:not(.hidden) .modal-content,
+html body .modal:not(.hidden) .modal-dialog {
+ animation: tcSheetUp 0.26s var(--tc-ease-spring) both;
+ will-change: transform, opacity;
+}
+html body .context-menu:not(.hidden),
+html body .tc-st-more-menu:not(.hidden),
+html body .fab-menu:not(.hidden) {
+ animation: tcPopScale 0.16s var(--tc-ease-spring) both;
+ transform-origin: top right;
+}
+html body .chat-item,
+html body .bottom-nav-item,
+html body .icon-btn,
+html body .fab-btn,
+html body #fab-btn,
+html body .folder-tab,
+html body .tc-av-cover-chip {
+ transition: transform 0.14s var(--tc-ease-out), background-color 0.16s ease, opacity 0.14s ease;
+ -webkit-tap-highlight-color: transparent;
+}
+html body .chat-item:active {
+ transform: scale(0.985);
+}
+html body .bottom-nav-item:active,
+html body .folder-tab:active,
+html body .tc-av-cover-chip:active {
+ transform: scale(0.94);
+}
+html body .icon-btn:active,
+html body .fab-btn:active,
+html body #fab-btn:active {
+ transform: scale(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+ *, *::before, *::after {
+ animation-duration: 0.01ms !important;
+ transition-duration: 0.01ms !important;
+ }
+}

@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_072432b3";
+window.__TC_BUILD_VER = "b_1259418f";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -29506,6 +29506,109 @@ function renderAttachmentHtml(att, msg) {
         openManageHub(chatId, "settings");
       };
     }
+
+    /* TC_SMOOTH_ANIM_V133 */
+    (function bindSmoothTransitionsAndSwipe() {
+      if (window._tcSmoothAnimV133) return;
+      window._tcSmoothAnimV133 = true;
+
+      const app = document.querySelector(".app-container");
+      const sidebar = document.querySelector(".sidebar");
+      const workspace = document.querySelector(".chat-workspace");
+
+      // Re-trigger subtle glide animation when switching bottom tabs or folders
+      document.addEventListener("click", (e) => {
+        const navBtn = e.target && e.target.closest ? e.target.closest(".bottom-nav-item, .folder-tab") : null;
+        if (!navBtn) return;
+        const target = navBtn.matches(".folder-tab") || navBtn.dataset.btab === "chats"
+          ? document.getElementById("chat-list")
+          : document.getElementById("sidebar-tab-panel");
+        if (!target) return;
+        target.classList.remove("tc-anim-glide");
+        void target.offsetWidth;
+        target.classList.add("tc-anim-glide");
+        setTimeout(() => target.classList.remove("tc-anim-glide"), 260);
+      }, true);
+
+      if (!app || !sidebar || !workspace) return;
+
+      // Native Telegram-style interactive left-edge swipe-back on mobile
+      let tracking = false, locked = false, sx = 0, sy = 0, st = 0, lastDx = 0, rafId = 0;
+
+      const hasBlockingOverlay = () => Boolean(
+        document.querySelector(".tc-av-edit-overlay, .tc-crop-overlay, .tc-ch-overlay, .tc-cs-overlay, .modal:not(.hidden)")
+      );
+
+      const applyFrame = () => {
+        rafId = 0;
+        const vw = Math.max(window.innerWidth || 360, 1);
+        const p = Math.min(1, Math.max(0, lastDx / vw));
+        workspace.style.setProperty("transform", `translate3d(${lastDx}px, 0, 0)`, "important");
+        sidebar.style.setProperty("transform", `translate3d(${(-18 * (1 - p)).toFixed(2)}%, 0, 0)`, "important");
+        sidebar.style.setProperty("opacity", (0.76 + 0.24 * p).toFixed(3), "important");
+      };
+
+      const clearInline = () => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        app.classList.remove("tc-swiping");
+        workspace.style.removeProperty("transform");
+        sidebar.style.removeProperty("transform");
+        sidebar.style.removeProperty("opacity");
+      };
+
+      document.addEventListener("touchstart", (e) => {
+        if (window.innerWidth > 768 || !app.classList.contains("mobile-chat-open")) return;
+        if (!e.touches || e.touches.length !== 1 || hasBlockingOverlay()) return;
+        const t = e.touches[0];
+        if (t.clientX > 36) return;
+        tracking = true;
+        locked = false;
+        sx = t.clientX;
+        sy = t.clientY;
+        st = Date.now();
+        lastDx = 0;
+      }, { passive: true });
+
+      document.addEventListener("touchmove", (e) => {
+        if (!tracking || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - sx;
+        const dy = t.clientY - sy;
+        if (!locked) {
+          if (Math.abs(dy) > 16 && Math.abs(dy) > dx) { tracking = false; return; }
+          if (dx > 12 && dx > Math.abs(dy) * 1.2) {
+            locked = true;
+            app.classList.add("tc-swiping");
+          } else {
+            return;
+          }
+        }
+        lastDx = Math.max(0, dx);
+        if (!rafId) rafId = requestAnimationFrame(applyFrame);
+      }, { passive: true });
+
+      const finishSwipe = () => {
+        if (!tracking) return;
+        const wasLocked = locked;
+        const dx = lastDx;
+        const dt = Math.max(1, Date.now() - st);
+        tracking = false;
+        locked = false;
+        if (!wasLocked) return;
+
+        const vw = Math.max(window.innerWidth || 360, 1);
+        const shouldClose = dx > Math.min(125, vw * 0.28) || (dx > 45 && dx / dt > 0.42);
+        clearInline();
+        if (shouldClose) {
+          const backBtn = document.getElementById("back-to-chats-btn");
+          if (backBtn) backBtn.click();
+          else app.classList.remove("mobile-chat-open");
+        }
+      };
+
+      document.addEventListener("touchend", finishSwipe, { passive: true });
+      document.addEventListener("touchcancel", finishSwipe, { passive: true });
+    })();
 
     /* TC_AVATAR_FALLBACK_V128 */
     document.addEventListener("error", (e) => {
