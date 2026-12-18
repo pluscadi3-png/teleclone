@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_1040c4c7";
+window.__TC_BUILD_VER = "b_f9f11c58";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -28779,7 +28779,7 @@ function renderAttachmentHtml(att, msg) {
             const fd = new FormData();
             fd.append("file", f);
             const up = await api("/api/upload", { method: "POST", body: fd });
-            if (up.url) { state.avatarUrl = up.url; render(); }
+            const u = up.url || (up.attachment && up.attachment.src); if (u) { state.avatarUrl = u; render(); }
           } catch (err) { toast(err.message); }
         };
         body.querySelector("#tc-cw-next").onclick = () => {
@@ -28960,7 +28960,7 @@ function renderAttachmentHtml(att, msg) {
             const fd = new FormData();
             fd.append("file", f);
             const up = await api("/api/upload", { method: "POST", body: fd });
-            if (up.url) { draftAvatar = up.url; renderTab(); }
+            const u = up.url || (up.attachment && up.attachment.src); if (u) { draftAvatar = u; renderTab(); }
           } catch (err) { toast(err.message); }
         };
         body.querySelector("#tc-mh-save").onclick = async () => {
@@ -29769,7 +29769,7 @@ function renderAttachmentHtml(att, msg) {
             const fd = new FormData();
             fd.append("file", f);
             const up = await api("/api/upload", { method: "POST", body: fd });
-            if (up.url) { state.avatarUrl = up.url; render(); }
+            const u = up.url || (up.attachment && up.attachment.src); if (u) { state.avatarUrl = u; render(); }
           } catch (err) { toast(err.message); }
         };
         body.querySelector("#tc-gw-next").onclick = () => {
@@ -29933,7 +29933,7 @@ function renderAttachmentHtml(att, msg) {
             const fd = new FormData();
             fd.append("file", f);
             const up = await api("/api/upload", { method: "POST", body: fd });
-            if (up.url) { draftAvatar = up.url; renderTab(); }
+            const u = up.url || (up.attachment && up.attachment.src); if (u) { draftAvatar = u; renderTab(); }
           } catch (err) { toast(err.message); }
         };
         body.querySelector("#tc-gm-save").onclick = async () => {

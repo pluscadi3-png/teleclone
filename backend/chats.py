@@ -1574,6 +1574,7 @@ async def upload_media(request: Request, user: dict = Depends(get_current_user))
 
     return {
         "ok": True,
+        "url": file_url,
         "attachment": {
             "type": att_type,
             "name": orig_name,

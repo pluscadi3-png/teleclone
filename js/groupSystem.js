@@ -155,7 +155,7 @@
             const fd = new FormData();
             fd.append("file", f);
             const up = await api("/api/upload", { method: "POST", body: fd });
-            if (up.url) { state.avatarUrl = up.url; render(); }
+            const u = up.url || (up.attachment && up.attachment.src); if (u) { state.avatarUrl = u; render(); }
           } catch (err) { toast(err.message); }
         };
         body.querySelector("#tc-gw-next").onclick = () => {
@@ -319,7 +319,7 @@
             const fd = new FormData();
             fd.append("file", f);
             const up = await api("/api/upload", { method: "POST", body: fd });
-            if (up.url) { draftAvatar = up.url; renderTab(); }
+            const u = up.url || (up.attachment && up.attachment.src); if (u) { draftAvatar = u; renderTab(); }
           } catch (err) { toast(err.message); }
         };
         body.querySelector("#tc-gm-save").onclick = async () => {
