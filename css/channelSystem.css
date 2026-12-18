@@ -736,3 +736,49 @@ html body #messages-container .msg-row.channel-post .msg-bubble > .ch-comments-b
   cursor: pointer;
   flex-shrink: 0;
 }
+
+/* === TC_CHAT_HEADER_SOLID_V130 === */
+/* Keep chat shell a strict flex column so messages clip cleanly below header bar */
+html body #active-chat-shell,
+html body #active-chat-view {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* Lock chat header in normal flow with solid backdrop covering status bar + header pills */
+html body #active-chat-shell .chat-header,
+html body #chat-header {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) 10px 8px !important;
+  min-height: calc(58px + var(--tc-safe-top, env(safe-area-inset-top, 0px))) !important;
+  background: var(--bg-primary, #0b0e11) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  z-index: 35 !important;
+  box-sizing: border-box !important;
+}
+
+html[data-theme="light"] body #active-chat-shell .chat-header,
+html[data-theme="light"] body #chat-header {
+  background: var(--bg-primary, #ffffff) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Messages scroll strictly inside the region below the header bar (never under it) */
+html body #active-chat-shell #messages-container {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  margin-top: 0 !important;
+  padding-top: 10px !important;
+  overflow-y: auto !important;
+}
+
+html body #active-chat-shell:has(#tc-translate-pill:not(.hidden)) #messages-container {
+  padding-top: 56px !important;
+}
