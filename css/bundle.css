@@ -16245,3 +16245,43 @@ html body #active-chat-shell #messages-container {
 html body #active-chat-shell:has(#tc-translate-pill:not(.hidden)) #messages-container {
  padding-top: 56px !important;
 }
+html body .tc-av-edit-overlay,
+html body .tc-crop-overlay {
+ position: fixed !important;
+ inset: 0 !important;
+ height: 100dvh !important;
+ max-height: 100dvh !important;
+ display: flex !important;
+ flex-direction: column !important;
+ overflow: hidden !important;
+ box-sizing: border-box !important;
+}
+html body .tc-av-edit-overlay .tc-av-edit-top,
+html body .tc-crop-overlay .tc-crop-topbar {
+ flex: 0 0 auto !important;
+ padding-top: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 14px) !important;
+ padding-bottom: 12px !important;
+ box-sizing: border-box !important;
+}
+html body .tc-av-edit-overlay .tc-av-stage-wrap,
+html body .tc-crop-overlay .tc-crop-stage {
+ flex: 1 1 auto !important;
+ min-height: 0 !important;
+ overflow: hidden !important;
+}
+html body .tc-av-edit-overlay .tc-av-controls,
+html body .tc-crop-overlay .tc-crop-bottom {
+ flex: 0 0 auto !important;
+ padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px) !important;
+ box-sizing: border-box !important;
+}
+@media (max-width: 768px) {
+ html body .tc-av-edit-overlay .tc-av-edit-top,
+ html body .tc-crop-overlay .tc-crop-topbar {
+ padding-top: max(calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 14px), 44px) !important;
+ }
+ html body .tc-av-edit-overlay .tc-av-controls,
+ html body .tc-crop-overlay .tc-crop-bottom {
+ padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 22px), 64px) !important;
+ }
+}
