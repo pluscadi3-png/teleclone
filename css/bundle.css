@@ -16078,3 +16078,98 @@ html body .sidebar::after {
  padding-top: max(calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 10px), 38px) !important;
  }
 }
+html body #messages-container .msg-row.channel-post {
+ display: flex !important;
+ flex-direction: row !important;
+ align-items: flex-end !important;
+ justify-content: flex-start !important;
+ gap: 8px !important;
+ padding: 4px 10px !important;
+}
+html body #messages-container .msg-row.channel-post .ch-share-fab {
+ display: none !important;
+}
+html body #messages-container .msg-row.channel-post .msg-bubble {
+ display: flex !important;
+ flex-direction: column !important;
+ align-items: stretch !important;
+ background: var(--msg-in-bg, #182533) !important;
+ background-color: var(--msg-in-bg, #182533) !important;
+ border: 1px solid rgba(255, 255, 255, 0.08) !important;
+ border-radius: 16px 16px 16px 4px !important;
+ box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
+ padding: 10px 13px 7px !important;
+ min-width: 235px !important;
+ max-width: min(84%, 520px) !important;
+ width: fit-content !important;
+ gap: 4px !important;
+}
+html body #messages-container .msg-row.channel-post .msg-bubble > .ch-post-author {
+ order: 1 !important;
+ font-size: 13.5px !important;
+ font-weight: 700 !important;
+ color: var(--accent-color, #5eb5f7) !important;
+ margin: 0 0 2px 0 !important;
+}
+html body #messages-container .msg-row.channel-post .msg-bubble > .tc-fwd-header { order: 2 !important; }
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-reply-box { order: 3 !important; }
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-media-wrap,
+html body #messages-container .msg-row.channel-post .msg-bubble > .tc-album-grid,
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-file-card,
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-voice-card,
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-poll { order: 4 !important; }
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-text {
+ order: 5 !important;
+ font-size: 14.5px !important;
+ line-height: 1.42 !important;
+ color: var(--text-primary, #f5f5f5) !important;
+ margin: 2px 0 3px 0 !important;
+}
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-reactions {
+ order: 6 !important;
+ margin-top: 4px !important;
+}
+html body #messages-container .msg-row.channel-post .msg-bubble > .msg-meta {
+ order: 7 !important;
+ width: 100% !important;
+ display: flex !important;
+ align-items: center !important;
+ justify-content: flex-end !important;
+ gap: 6px !important;
+ margin-top: 3px !important;
+ font-size: 11.5px !important;
+ color: var(--text-muted, #8e9ba8) !important;
+}
+html body #messages-container .msg-row.channel-post .msg-bubble > .ch-comments-bar {
+ order: 8 !important;
+ width: 100% !important;
+ display: flex !important;
+ align-items: center !important;
+ justify-content: space-between !important;
+ margin-top: 6px !important;
+ padding: 8px 2px 2px !important;
+ border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+html body #messages-container .msg-row.channel-post .tc-ch-post-share-fab {
+ position: static !important;
+ flex-shrink: 0 !important;
+ margin-bottom: 4px !important;
+}
+html body.tc-active-is-channel .chat-header-actions .tc-ch-hide-call,
+html body.tc-active-is-channel .chat-header-actions [id*="call"],
+html body.tc-active-is-channel .chat-header-actions [data-action*="call"] {
+ display: none !important;
+}
+html body .tc-channel-sub-bar {
+ position: relative !important;
+ z-index: 28 !important;
+ padding: 8px 12px max(calc(env(safe-area-inset-bottom, 0px) + 16px), 56px) !important;
+ background: var(--bg-secondary, #17212b) !important;
+}
+html body.tc-active-is-channel #scroll-bottom-btn,
+html body.tc-active-is-channel .scroll-bottom-btn,
+html body.tc-active-is-channel .scroll-to-bottom-btn {
+ bottom: max(calc(env(safe-area-inset-bottom, 0px) + 84px), 124px) !important;
+ right: 14px !important;
+ z-index: 32 !important;
+}

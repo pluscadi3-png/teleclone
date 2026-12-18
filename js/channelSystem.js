@@ -632,14 +632,17 @@
   function syncEnhancedUI(chat) {
     const c = chat || getActiveChat();
     const isCh = Boolean(c && c.type === "channel");
+    /* TC_CH_JS_FIX_V3 */
     const admin = isAdmin(c);
+    document.body.classList.toggle("tc-active-is-channel", isCh);
 
     // 4a. Channel Header Quick Buttons (Stats / Manage / Copy Invite Link)
     const hdrActions = document.querySelector(".chat-header-actions");
     if (hdrActions) {
       hdrActions.querySelectorAll("button").forEach((b) => {
         const sig = ((b.id || "") + " " + (b.title || "") + " " + (b.getAttribute("aria-label") || "") + " " + (b.dataset.action || "")).toLowerCase();
-        if (sig.includes("call") || sig.includes("voice") || sig.includes("video")) {
+        const cls = (b.className || "").toLowerCase();
+        if (sig.includes("call") || sig.includes("voice") || sig.includes("video") || cls.includes("call")) {
           b.classList.toggle("tc-ch-hide-call", isCh);
         }
       });
@@ -819,6 +822,10 @@
       }, 1200);
     }
 
+    if (window.App && typeof window.App.renderAll === "function") {
+      const _origRA = window.App.renderAll;
+      window.App.renderAll = function () { _origRA.apply(this, arguments); syncEnhancedUI(getActiveChat()); };
+    }
     window.TCChannelSystem = {
       openCreateChannelWizard,
       openManageHub,
