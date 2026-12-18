@@ -433,3 +433,118 @@
   line-height: 1.4;
 }
 .tc-cs-prev-post small { display: block; margin-top: 4px; color: var(--text-muted, #8e9ba8); font-size: 11px; }
+
+/* === TC_CH_FIX_V2 === */
+/* 1. Authentic Telegram Channel Post Card (overrides uiFixes transparent/order rules) */
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  padding: 4px 10px !important;
+}
+
+/* Hide legacy duplicate left forward button */
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .ch-share-fab {
+  display: none !important;
+}
+
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  background: var(--msg-in-bg, #182533) !important;
+  background-color: var(--msg-in-bg, #182533) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 15px 15px 15px 4px !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28) !important;
+  padding: 9px 13px 7px !important;
+  min-width: 220px !important;
+  max-width: min(84%, 520px) !important;
+  gap: 4px !important;
+}
+
+/* Exact Telegram vertical element order inside Channel Post */
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .ch-post-author {
+  order: 1 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: var(--accent-color, #5eb5f7) !important;
+  margin: 0 0 2px 0 !important;
+}
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .tc-fwd-header { order: 2 !important; }
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-reply-box { order: 3 !important; }
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-media-wrap,
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .tc-album-grid,
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-file-card,
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-voice-card,
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-poll { order: 4 !important; }
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-text {
+  order: 5 !important;
+  font-size: 14.5px !important;
+  line-height: 1.42 !important;
+  color: var(--text-primary, #f5f5f5) !important;
+  margin: 1px 0 3px 0 !important;
+}
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-reactions {
+  order: 6 !important;
+  margin-top: 4px !important;
+}
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .msg-meta {
+  order: 7 !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  margin-top: 3px !important;
+  font-size: 11.5px !important;
+  color: var(--text-muted, #8e9ba8) !important;
+}
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .msg-bubble > .ch-comments-bar {
+  order: 8 !important;
+  margin-top: 6px !important;
+  padding: 8px 2px 2px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  width: 100% !important;
+}
+
+/* Crisp SVG Eye icon inside views counter */
+.ch-post-views {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+.ch-post-views svg { width: 13px; height: 13px; }
+
+/* Single Share button neatly beside bottom-right of the post card */
+html body #active-chat-view.is-channel-view #messages-container .msg-row.channel-post .tc-ch-post-share-fab {
+  position: static !important;
+  flex-shrink: 0 !important;
+  margin-bottom: 4px !important;
+  width: 32px !important;
+  height: 32px !important;
+}
+
+/* 2. Hide Voice/Video Call buttons inside Channel Header so title & subscribers fit cleanly */
+#active-chat-view.is-channel-view .chat-header-actions .tc-ch-hide-call,
+#active-chat-view.is-channel-view .chat-header-actions [id*="call"],
+#active-chat-view.is-channel-view .chat-header-actions [data-action*="call"] {
+  display: none !important;
+}
+
+/* 3. Bottom Mute Bar safe clearance + lift scroll-to-bottom button above it */
+#active-chat-view.is-channel-view .tc-channel-sub-bar {
+  position: relative !important;
+  z-index: 25 !important;
+  padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--bg-secondary, #17212b) !important;
+}
+#active-chat-view.is-channel-view #scroll-bottom-btn,
+#active-chat-view.is-channel-view .scroll-bottom-btn,
+#active-chat-view.is-channel-view .scroll-to-bottom-btn {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  right: 14px !important;
+  z-index: 30 !important;
+}

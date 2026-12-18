@@ -16,6 +16,7 @@
     camera: `<svg ${S}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
     copy: `<svg ${S}><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
     refresh: `<svg ${S}><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
+    eye: `<svg ${S}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
     lock: `<svg ${S}><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
     megaphone: `<svg ${S}><path d="M3 11v2a1 1 0 0 0 1 1h2l4.5 4.5a.8.8 0 0 0 1.3-.6V6.1a.8.8 0 0 0-1.3-.6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>`
   };
@@ -636,6 +637,14 @@
     // 4a. Channel Header Quick Buttons (Stats / Manage / Copy Invite Link)
     const hdrActions = document.querySelector(".chat-header-actions");
     if (hdrActions) {
+      hdrActions.querySelectorAll("button").forEach((b) => {
+        const sig = ((b.id || "") + " " + (b.title || "") + " " + (b.getAttribute("aria-label") || "") + " " + (b.dataset.action || "")).toLowerCase();
+        if (sig.includes("call") || sig.includes("voice") || sig.includes("video")) {
+          b.classList.toggle("tc-ch-hide-call", isCh);
+        }
+      });
+    }
+    if (hdrActions) {
       let wrap = document.getElementById("tc-ch-hdr-tools");
       if (isCh) {
         if (!wrap) {
@@ -713,6 +722,12 @@
       if (container) {
         container.querySelectorAll(".msg-row.channel-post").forEach((row) => {
           // Upgrade Comments Bar icon
+          /* TC_CH_JS_FIX_V2 */
+          const vwSpan = row.querySelector(".ch-post-views");
+          if (vwSpan && !vwSpan.querySelector("svg")) {
+            const numTxt = vwSpan.textContent.replace(/[^0-9KMkm.,]/g, "").trim() || "1";
+            vwSpan.innerHTML = SVG.eye + "<span>" + esc(numTxt) + "</span>";
+          }
           const cmSpan = row.querySelector(".ch-comments-bar span:first-child");
           if (cmSpan && !cmSpan.querySelector("svg")) {
             const cleanTxt = cmSpan.textContent.replace(/💬/g, "").trim();
