@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_f63c56e1";
+window.__TC_BUILD_VER = "b_7d919d3d";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -29368,6 +29368,126 @@ function renderAttachmentHtml(att, msg) {
     }
   }
 
+
+  /* TC_COMMENTS_FIX_V127 */
+  async function openCommentsModal(chatId, msgId) {
+    const chat = getActiveChat(chatId);
+    if (!chat) { toast("Channel not loaded"); return; }
+    const cid = String(chat.id);
+    const mid = String(msgId || "").trim();
+    if (!mid || mid.startsWith("temp_")) { toast("Wait for post to finish sending"); return; }
+    const msg = (chat.messages || []).find((m) => String(m.id) === mid);
+
+    const old = document.getElementById("tc-ch-comments-overlay");
+    if (old) old.remove();
+
+    const ov = document.createElement("div");
+    ov.id = "tc-ch-comments-overlay";
+    ov.className = "tc-ch-overlay tc-cm-overlay-v2";
+    ov.innerHTML = `
+      <div class="tc-ch-sheet tc-cm-sheet-v2">
+        <div class="tc-ch-sheet-hdr">
+          <div>
+            <div class="tc-ch-sheet-title">Comments</div>
+            <div class="tc-ch-sheet-sub">${esc(chat.name)}</div>
+          </div>
+          <button type="button" class="tc-ch-close" id="tc-cm-close">&times;</button>
+        </div>
+        ${msg && msg.text ? `<div class="tc-cm-post-preview">${esc(msg.text.slice(0, 140))}</div>` : ""}
+        <div class="tc-cm-list" id="tc-cm-list">
+          <div class="tc-cm-empty">Loading comments...</div>
+        </div>
+        <form class="tc-cm-form tc-cm-form-v2" id="tc-cm-form">
+          <input type="text" id="tc-cm-input" class="tc-cs-input" placeholder="Write a comment..." autocomplete="off" maxlength="1000" />
+          <button type="submit" class="tc-cm-send-v2" id="tc-cm-send-btn">Send</button>
+        </form>
+      </div>
+    `;
+    const close = () => ov.remove();
+    ov.addEventListener("click", (ev) => { if (ev.target === ov) close(); });
+    ov.querySelector("#tc-cm-close").onclick = close;
+    document.body.appendChild(ov);
+
+    const listEl = ov.querySelector("#tc-cm-list");
+    const inp = ov.querySelector("#tc-cm-input");
+    const sendBtn = ov.querySelector("#tc-cm-send-btn");
+
+    function updatePostCount(cnt) {
+      if (msg) msg.commentsCount = cnt;
+      const bar = document.querySelector(`.ch-comments-bar[data-ch-comments="${mid}"] span:first-child`);
+      if (bar) {
+        const label = cnt > 0 ? `${cnt} ${cnt === 1 ? "Comment" : "Comments"}` : "Leave a comment";
+        bar.innerHTML = SVG.comment + esc(label);
+      }
+    }
+
+    function renderList(items) {
+      if (!items || !items.length) {
+        listEl.innerHTML = '<div class="tc-cm-empty">No comments yet. Be the first to reply!</div>';
+        return;
+      }
+      listEl.innerHTML = items.map((cm) => `
+        <div class="tc-cm-item" data-cm-id="${cm.id}">
+          <div class="tc-cm-av" style="background:${esc(cm.avatarColor || "#3390ec")}">
+            ${cm.avatarUrl ? `<img src="${esc(cm.avatarUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />` : esc(cm.initials || (cm.name || "U").slice(0, 2).toUpperCase())}
+          </div>
+          <div class="tc-cm-body-v2">
+            <div class="tc-cm-top-v2">
+              <span class="tc-cm-name-v2">${esc(cm.name || "User")}</span>
+              <span class="tc-cm-time-v2">${esc(cm.time || "")}</span>
+              ${cm.canDelete ? `<button type="button" class="tc-cm-del-v2" data-del-cm="${cm.id}" title="Delete">&times;</button>` : ""}
+            </div>
+            <div class="tc-cm-text-v2">${esc(cm.text || "")}</div>
+          </div>
+        </div>
+      `).join("");
+      listEl.scrollTop = listEl.scrollHeight;
+    }
+
+    let items = [];
+    try {
+      const data = await api(`/api/chats/${cid}/messages/${mid}/comments`);
+      items = data.comments || [];
+      renderList(items);
+      updatePostCount(items.length);
+    } catch (err) {
+      listEl.innerHTML = `<div class="tc-cm-empty" style="color:#ef4444;">${esc(err.message || "Failed to load comments")}</div>`;
+    }
+
+    listEl.addEventListener("click", async (ev) => {
+      const del = ev.target.closest("[data-del-cm]");
+      if (!del) return;
+      const cmId = del.getAttribute("data-del-cm");
+      try {
+        const res = await api(`/api/chats/${cid}/messages/${mid}/comments/${cmId}`, { method: "DELETE" });
+        items = items.filter((x) => String(x.id) !== String(cmId));
+        renderList(items);
+        updatePostCount(res.commentsCount != null ? res.commentsCount : items.length);
+      } catch (err) { toast(err.message || "Failed to delete"); }
+    });
+
+    ov.querySelector("#tc-cm-form").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const text = inp.value.trim();
+      if (!text) return;
+      sendBtn.disabled = true;
+      try {
+        const res = await api(`/api/chats/${cid}/messages/${mid}/comments`, {
+          method: "POST",
+          body: { text }
+        });
+        inp.value = "";
+        if (res.comment) items.push(res.comment);
+        renderList(items);
+        updatePostCount(res.commentsCount != null ? res.commentsCount : items.length);
+      } catch (err) {
+        toast(err.message || "Failed to post comment");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    };
+  }
+
   // ==================== 5. HOOKS & BOOTSTRAP ====================
   function boot() {
     // Wrap TCChannelPro so all existing triggers use the upgraded UI & Hub
@@ -29377,10 +29497,32 @@ function renderAttachmentHtml(att, msg) {
         if (typeof origSync === "function") origSync(chat);
         syncEnhancedUI(chat);
       };
+      window.TCChannelPro.openCommentsSheet = function (chatId, msgId) {
+        openCommentsModal(chatId, msgId);
+      };
       window.TCChannelPro.openManageModal = function (chatId) {
         openManageHub(chatId, "settings");
       };
     }
+
+    // Capture-phase guard so .msg-bubble touch/tap menus never swallow "Leave a comment"
+    ["touchstart", "pointerdown", "touchend"].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        if (e.target && e.target.closest && e.target.closest("[data-ch-comments]")) {
+          e.stopPropagation();
+        }
+      }, true);
+    });
+    document.addEventListener("click", (e) => {
+      const cmBtn = e.target && e.target.closest ? e.target.closest("[data-ch-comments]") : null;
+      if (!cmBtn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const cid = window.Store && Store.getState().activeChatId;
+      const mid = cmBtn.getAttribute("data-ch-comments") || (cmBtn.closest("[data-msg-id]") && cmBtn.closest("[data-msg-id]").getAttribute("data-msg-id"));
+      if (cid && mid) openCommentsModal(cid, mid);
+    }, true);
 
     // Intercept "New Channel" buttons to launch 2-Step Telegram Channel Wizard
     document.addEventListener("click", (e) => {
