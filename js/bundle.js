@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_e68630e3";
+window.__TC_BUILD_VER = "b_9f1083f8";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -11071,6 +11071,9 @@ function renderAttachmentHtml(att, msg) {
     const archivedChats = allChats.filter((c) => c.archived);
 
     if (viewingArchived) {
+      /* TC_ARCH_DOM_FIX_V124 */
+      document.body.classList.remove("tc-archive-revealed", "tc-stories-open");
+      chatList.dataset.tcListSig = "";
       chatList.innerHTML = `
         <div class="archived-view-header">
           <button type="button" id="archived-back-btn" class="icon-btn tc-arch-back-btn" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
@@ -11108,13 +11111,16 @@ function renderAttachmentHtml(att, msg) {
       if (backBtn) {
         backBtn.onclick = () => {
           viewingArchived = false;
+          chatList.querySelectorAll(".archived-view-header").forEach((el) => el.remove());
+          chatList.dataset.tcListSig = "";
           if (window.App) window.App.renderAll();
         };
       }
       return;
     }
 
-    // Normal mode: ensure archived chats stay hidden from main list
+    // Normal mode: remove any leftover archived view header + hide archived chats
+    chatList.querySelectorAll(".archived-view-header").forEach((el) => el.remove());
     chatList.querySelectorAll(".chat-item[data-chat-id]").forEach((row) => {
       const chat = Store.getChatById(row.dataset.chatId);
       if (chat && chat.archived) row.remove();
@@ -11161,6 +11167,14 @@ function renderAttachmentHtml(att, msg) {
       window.App.renderAll = function () {
         sortChatsList();
         origRenderAll.apply(this, arguments);
+        decorateChatList();
+      };
+    }
+    if (window.App && typeof window.App.renderChatList === "function") {
+      const origRenderChatList = window.App.renderChatList;
+      window.App.renderChatList = function () {
+        sortChatsList();
+        origRenderChatList.apply(this, arguments);
         decorateChatList();
       };
     }

@@ -548,3 +548,38 @@ html body #active-chat-view.is-channel-view #messages-container .msg-row.channel
   right: 14px !important;
   z-index: 30 !important;
 }
+
+/* === TC_ARCH_NAV_FIX_V124 === */
+/* Never show #archived-banner-row when Archived view header is active */
+#chat-list:has(.archived-view-header) #archived-banner-row {
+  display: none !important;
+}
+
+/* Give #chat-list clean bottom clearance so last rows scroll above FAB & bottom nav */
+html body .sidebar #chat-list {
+  padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Prevent chat rows from peeking below the floating bottom nav behind Android nav bar */
+html body .sidebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(54px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg-primary, #000000) 48%, var(--bg-primary, #000000) 100%);
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* Keep floating bottom-nav & FAB neatly above Android system bar */
+html body .sidebar .bottom-nav {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px) !important;
+  z-index: 48 !important;
+}
+html body .sidebar .fab-btn,
+html body .sidebar #fab-btn {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 94px) !important;
+  z-index: 47 !important;
+}

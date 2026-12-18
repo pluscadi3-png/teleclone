@@ -16040,3 +16040,29 @@ html body #active-chat-view.is-channel-view #messages-container .msg-row.channel
  right: 14px !important;
  z-index: 30 !important;
 }
+#chat-list:has(.archived-view-header) #archived-banner-row {
+ display: none !important;
+}
+html body .sidebar #chat-list {
+ padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important;
+}
+html body .sidebar::after {
+ content: "";
+ position: absolute;
+ left: 0;
+ right: 0;
+ bottom: 0;
+ height: calc(54px + env(safe-area-inset-bottom, 0px));
+ background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg-primary, #000000) 48%, var(--bg-primary, #000000) 100%);
+ pointer-events: none;
+ z-index: 40;
+}
+html body .sidebar .bottom-nav {
+ bottom: calc(env(safe-area-inset-bottom, 0px) + 18px) !important;
+ z-index: 48 !important;
+}
+html body .sidebar .fab-btn,
+html body .sidebar #fab-btn {
+ bottom: calc(env(safe-area-inset-bottom, 0px) + 94px) !important;
+ z-index: 47 !important;
+}
