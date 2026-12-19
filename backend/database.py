@@ -253,6 +253,12 @@ def init_db():
     "ALTER TABLE chats ADD COLUMN slow_mode_seconds INTEGER DEFAULT 0;",
         "ALTER TABLE chats ADD COLUMN auto_delete_seconds INTEGER DEFAULT 0;",
         "ALTER TABLE chats ADD COLUMN welcome_message TEXT DEFAULT '';",
+        "ALTER TABLE chats ADD COLUMN welcome_attachment_json TEXT DEFAULT '';",
+        "ALTER TABLE chats ADD COLUMN allowed_reactions_json TEXT DEFAULT '';",
+        "ALTER TABLE chats ADD COLUMN max_reactions INTEGER DEFAULT 11;",
+        "ALTER TABLE chats ADD COLUMN paid_reactions_enabled INTEGER DEFAULT 0;",
+        "ALTER TABLE chats ADD COLUMN discussion_chat_id INTEGER DEFAULT 0;",
+        "ALTER TABLE chats ADD COLUMN discussion_members_only INTEGER DEFAULT 0;",
         "ALTER TABLE chat_members ADD COLUMN joined_at INTEGER DEFAULT 0;",
     "ALTER TABLE chats ADD COLUMN permissions_json TEXT DEFAULT '{\"sendMessages\":true,\"sendMedia\":true,\"addMembers\":true}';",
     ):

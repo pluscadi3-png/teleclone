@@ -1920,16 +1920,11 @@
         draft.isPublic = nextPub;
         render();
       };
-      scr.querySelector("#tcEDiscuss").onclick = () => { draft.commentsEnabled = !draft.commentsEnabled; render(); };
+      scr.querySelector("#tcEDiscuss").onclick = () => { if (window.TCChannelSystem.openDiscussionScreen) window.TCChannelSystem.openDiscussionScreen(ch.id, (p) => { Object.assign(draft, p); render(); }); };
       scr.querySelector("#tcEProtect").onclick = () => { draft.protectContent = !draft.protectContent; render(); };
       scr.querySelector("#tcESign").onclick = () => { draft.signMessages = !draft.signMessages; render(); };
-      scr.querySelector("#tcEReact").onclick = () => { draft.reactionsEnabled = !draft.reactionsEnabled; render(); };
-      scr.querySelector("#tcEWelcome").onclick = () => {
-        const w = prompt("Enter welcome message for new subscribers (leave empty to turn Off):", draft.welcomeMessage || "");
-        if (w === null) return;
-        draft.welcomeMessage = w.trim();
-        render();
-      };
+      scr.querySelector("#tcEReact").onclick = () => { if (window.TCChannelSystem.openReactionsScreen) window.TCChannelSystem.openReactionsScreen(ch.id, (p) => { Object.assign(draft, p); render(); }); };
+      scr.querySelector("#tcEWelcome").onclick = () => { if (window.TCChannelSystem.openWelcomeMessageScreen) window.TCChannelSystem.openWelcomeMessageScreen(ch.id, (p) => { Object.assign(draft, p); render(); }); };
       scr.querySelector("#tcEAd").onclick = (e) => {
         openChannelPopupMenu(ch.id, e.currentTarget, (sec) => { draft.autoDeleteSeconds = sec; render(); });
       };
@@ -2204,6 +2199,7 @@
 
   // ==================== 6. CHANNEL STATISTICS SCREEN ====================
   async function openChannelStats(chatId) {
+    if (typeof window._tcOpenRichChannelStats === "function") return window._tcOpenRichChannelStats(chatId);
     const scr = pushScreen("tc-tgch-stats-scr", `<div class="tc-tgch-loading">Loading statistics...</div>`);
     try {
       const st = await api(`/api/chats/${chatId}/stats`);
@@ -2365,4 +2361,646 @@
 
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", wireNativeChannelSystem);
   else setTimeout(wireNativeChannelSystem, 40);
+})();
+
+/* === TC_TG_CHANNEL_SUBSCREENS_V138 === */
+(function () {
+  if (window._tcTgChannelSubscreensV138) return;
+  window._tcTgChannelSubscreensV138 = true;
+
+  const DEFAULT_EMOJIS = [
+    "??","??","??","??","??","??","??","??","??","??","??",
+    "??","??","??","??","??","??","??","???","??","??","??",
+    "??","??","?????","??","??","??","??","?","??","??","??",
+    "??","??","??","??","??","??","??","??","??","??","??",
+    "?????","??","??","??"
+  ];
+
+  const IC = {
+    back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+    clip: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+    send: '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>',
+    waveBubble: '<svg viewBox="0 0 64 64" width="64" height="64"><path fill="#ffffff" d="M32 6C17.6 6 6 16.5 6 29.5c0 6.1 2.6 11.6 6.8 15.8L10 56l12.4-4.2c3 .9 6.2 1.4 9.6 1.4 14.4 0 26-10.5 26-23.5S46.4 6 32 6z"/><path fill="#1b1d1e" d="M37.5 18.5c-1.1 0-2 .9-2 2v9h-1v-12c0-1.1-.9-2-2-2s-2 .9-2 2v12h-1v-10.5c0-1.1-.9-2-2-2s-2 .9-2 2V31h-1.2l-2.3-4.1c-.6-1-1.8-1.3-2.8-.7-1 .6-1.3 1.8-.7 2.8l4.7 8.4c1.7 3 4.8 4.8 8.3 4.8h2c5 0 9-4 9-9V20.5c0-1.1-.9-2-2-2z"/></svg>',
+    minusCircle: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    plusCircle: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    statTab: '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="4" opacity="0.22"/><rect x="7" y="12" width="2.4" height="5" rx="1"/><rect x="10.8" y="8" width="2.4" height="9" rx="1"/><rect x="14.6" y="10" width="2.4" height="7" rx="1"/></svg>',
+    boostTab: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    moneyTab: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2A2.6 2.6 0 0 0 12 7.5c-1.5 0-2.6.8-2.6 2.1 0 2.6 5.2 1.6 5.2 4.3 0 1.3-1.1 2.2-2.6 2.2a2.8 2.8 0 0 1-2.8-1.8M12 6v1.5M12 16.5V18"/></svg>'
+  };
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function toast(m) {
+    if (window.App && typeof window.App.showToast === "function") window.App.showToast(m);
+  }
+  async function api(path, opts = {}) {
+    if (typeof window._tcChApi === "function") return window._tcChApi(path, opts);
+    const res = await fetch(path, Object.assign({ credentials: "include" }, opts));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Request failed");
+    return data;
+  }
+  function fmtNum(n) {
+    const x = Number(n || 0);
+    if (x >= 1000000) return (x / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+    if (x >= 1000) return (x / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+    return x.toLocaleString();
+  }
+  function openSubScreen(id, cls = "") {
+    const old = document.getElementById(id);
+    if (old) old.remove();
+    const el = document.createElement("div");
+    el.id = id;
+    el.className = "tc-tgch-screen " + cls;
+    el.style.zIndex = String(100060 + document.querySelectorAll(".tc-tgch-screen").length * 4);
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("is-open"));
+    return el;
+  }
+  function closeSubScreen(el) {
+    if (!el) return;
+    el.classList.remove("is-open");
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 240);
+  }
+
+  // ==================== 1. WELCOME MESSAGE SCREEN ====================
+  async function openWelcomeMessageScreen(chatId, onSaved) {
+    const scr = openSubScreen("tc-tgch-welcome-scr", "tc-tgch-doodle-bg");
+    scr.innerHTML = `<div class="tc-tgch-loading">Loading...</div>`;
+    let msg = "";
+    let att = null;
+    try {
+      const d = await api(`/api/chats/${chatId}/channel-details`);
+      msg = (d.channel && d.channel.welcomeMessage) || "";
+      att = (d.channel && d.channel.welcomeAttachment) || null;
+    } catch (err) {
+      toast(err.message || "Failed to load");
+      closeSubScreen(scr);
+      return;
+    }
+
+    function render() {
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar transparent">
+          <button type="button" class="tc-tgch-pill-btn" id="tcWmBack">${IC.back}</button>
+          <div class="tc-tgch-title-pill">Welcome Message</div>
+          <div style="width:42px;"></div>
+        </div>
+        <div class="tc-tgch-wm-stage">
+          ${msg || att ? `
+            <div class="tc-tgch-wm-bubble-wrap">
+              <div class="tc-tgch-wm-bubble">
+                ${att && att.src ? `<img class="tc-tgch-wm-media" src="${esc(att.src)}" alt="" />` : ""}
+                ${msg ? `<div class="tc-tgch-wm-txt">${esc(msg)}</div>` : ""}
+                <div class="tc-tgch-wm-meta">
+                  <span>Auto-sent to new subscribers</span>
+                  <button type="button" class="tc-tgch-wm-clear" id="tcWmClear">Remove</button>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="tc-tgch-wm-empty-card">
+              <div class="tc-tgch-wm-ic">${IC.waveBubble}</div>
+              <div class="tc-tgch-wm-h">Create a Welcome Message</div>
+              <div class="tc-tgch-wm-p">Automatically greet new members when they join.</div>
+            </div>
+          `}
+        </div>
+        <div class="tc-tgch-wm-composer">
+          <div class="tc-tgch-wm-pill">
+            <span class="tc-tgch-gif-badge">GIF</span>
+            <input type="text" id="tcWmInp" class="tc-tgch-wm-inp" placeholder="Add a message" maxlength="500" value="${esc(msg)}" autocomplete="off" />
+            <button type="button" class="tc-tgch-wm-clip" id="tcWmClip" title="Attach image">${IC.clip}</button>
+            <input type="file" id="tcWmFile" accept="image/*" style="display:none;" />
+          </div>
+          <button type="button" class="tc-tgch-wm-send" id="tcWmSend" title="Save Welcome Message">${IC.send}</button>
+        </div>
+      `;
+
+      scr.querySelector("#tcWmBack").onclick = () => closeSubScreen(scr);
+      const clr = scr.querySelector("#tcWmClear");
+      if (clr) {
+        clr.onclick = async () => {
+          try {
+            await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { welcomeMessage: "", welcomeAttachment: {} } });
+            msg = "";
+            att = null;
+            toast("Welcome message removed");
+            if (onSaved) onSaved({ welcomeMessage: "" });
+            render();
+          } catch (err) { toast(err.message || "Failed"); }
+        };
+      }
+      scr.querySelector("#tcWmClip").onclick = () => scr.querySelector("#tcWmFile").click();
+      scr.querySelector("#tcWmFile").onchange = async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        toast("Uploading media...");
+        try {
+          const fd = new FormData();
+          fd.append("file", f);
+          const up = await api("/api/upload", { method: "POST", body: fd });
+          const src = up.url || (up.attachment && up.attachment.src);
+          if (src) {
+            att = { type: "photo", src };
+            await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { welcomeMessage: msg, welcomeAttachment: att } });
+            toast("Media attached to Welcome Message");
+            if (onSaved) onSaved({ welcomeMessage: msg || "Media" });
+            render();
+          }
+        } catch (err) { toast(err.message || "Upload failed"); }
+      };
+      const inp = scr.querySelector("#tcWmInp");
+      const saveMsg = async () => {
+        const val = (inp.value || "").trim();
+        try {
+          await api(`/api/chats/${chatId}/profile`, {
+            method: "PUT",
+            body: { welcomeMessage: val, welcomeAttachment: att || {} }
+          });
+          msg = val;
+          toast(val ? "Welcome message saved!" : "Welcome message turned off");
+          if (onSaved) onSaved({ welcomeMessage: val });
+          render();
+        } catch (err) { toast(err.message || "Failed to save"); }
+      };
+      scr.querySelector("#tcWmSend").onclick = saveMsg;
+      inp.onkeydown = (e) => { if (e.key === "Enter") saveMsg(); };
+    }
+    render();
+  }
+
+  // ==================== 2. REACTIONS SCREEN ====================
+  async function openReactionsScreen(chatId, onSaved) {
+    const scr = openSubScreen("tc-tgch-rx-scr");
+    scr.innerHTML = `<div class="tc-tgch-loading">Loading reactions...</div>`;
+    let enabled = true;
+    let selected = new Set(DEFAULT_EMOJIS);
+    let maxRx = 11;
+    let paidRx = false;
+
+    try {
+      const d = await api(`/api/chats/${chatId}/channel-details`);
+      const ch = d.channel || {};
+      enabled = ch.reactionsEnabled !== false;
+      if (Array.isArray(ch.allowedReactions) && ch.allowedReactions.length) {
+        selected = new Set(ch.allowedReactions);
+      }
+      maxRx = Number(ch.maxReactions || 11);
+      paidRx = Boolean(ch.paidReactionsEnabled);
+    } catch (err) {
+      toast(err.message || "Failed to load");
+      closeSubScreen(scr);
+      return;
+    }
+
+    function render() {
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcRxBack">${IC.back}</button>
+          <div class="tc-tgch-bar-title center">Reactions</div>
+          <div style="width:42px;"></div>
+        </div>
+        <div class="tc-tgch-scroll tc-tgch-edit-scroll tc-tgch-rx-scroll">
+          <div class="tc-tgch-rx-banner ${enabled ? "on" : ""}" id="tcRxToggleRow">
+            <span>Enable Reactions</span>
+            <label class="tc-tg-switch">
+              <input type="checkbox" id="tcRxEnabled" ${enabled ? "checked" : ""} />
+              <span class="tc-tg-slider"></span>
+            </label>
+          </div>
+          <div class="tc-tgch-rx-hint">You can add emoji from any emoji set as reactions.</div>
+
+          <div class="tc-tgch-card tc-tgch-rx-box ${enabled ? "" : "dimmed"}">
+            <div class="tc-tgch-sec-lbl">Available reactions</div>
+            <div class="tc-tgch-emoji-grid">
+              ${DEFAULT_EMOJIS.map((em) => `
+                <button type="button" class="tc-tgch-em-chip ${selected.has(em) ? "on" : ""}" data-em="${esc(em)}">${em}</button>
+              `).join("")}
+            </div>
+          </div>
+          <div class="tc-tgch-rx-hint">Tap any emoji above to enable or disable it for subscribers in this channel.</div>
+
+          <div class="tc-tgch-card tc-tgch-rx-box ${enabled ? "" : "dimmed"}">
+            <div class="tc-tgch-sec-lbl">Maximum number of reactions</div>
+            <div class="tc-tgch-slider-meta">
+              <span>1</span>
+              <span id="tcRxMaxLbl">${maxRx} ${maxRx === 1 ? "reaction" : "reactions"} per post</span>
+              <span>11</span>
+            </div>
+            <input type="range" id="tcRxRange" class="tc-tgch-range" min="1" max="11" value="${maxRx}" />
+          </div>
+          <div class="tc-tgch-rx-hint">Limit the number of different reactions that can be added to a post, including already published ones.</div>
+
+          <div class="tc-tgch-card tc-tgch-rx-paid-row">
+            <span>Enable Paid Reactions</span>
+            <label class="tc-tg-switch">
+              <input type="checkbox" id="tcRxPaid" ${paidRx ? "checked" : ""} />
+              <span class="tc-tg-slider"></span>
+            </label>
+          </div>
+          <div class="tc-tgch-rx-hint">Switch this on to let your subscribers react to posts with Stars to support your channel.</div>
+        </div>
+
+        <div class="tc-tgch-sticky-foot">
+          <button type="button" class="tc-tgch-green-pill-btn" id="tcRxSave">Update Reactions</button>
+        </div>
+      `;
+
+      scr.querySelector("#tcRxBack").onclick = () => closeSubScreen(scr);
+      scr.querySelector("#tcRxEnabled").onchange = (e) => { enabled = e.target.checked; render(); };
+      scr.querySelector("#tcRxPaid").onchange = (e) => { paidRx = e.target.checked; };
+      scr.querySelector("#tcRxRange").oninput = (e) => {
+        maxRx = Number(e.target.value);
+        const lbl = scr.querySelector("#tcRxMaxLbl");
+        if (lbl) lbl.textContent = `${maxRx} ${maxRx === 1 ? "reaction" : "reactions"} per post`;
+      };
+      scr.querySelectorAll("[data-em]").forEach((btn) => {
+        btn.onclick = () => {
+          const em = btn.dataset.em;
+          if (selected.has(em)) {
+            if (selected.size > 1) selected.delete(em);
+          } else {
+            selected.add(em);
+          }
+          btn.classList.toggle("on", selected.has(em));
+        };
+      });
+      const saveBtn = scr.querySelector("#tcRxSave");
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        try {
+          await api(`/api/chats/${chatId}/profile`, {
+            method: "PUT",
+            body: {
+              reactionsEnabled: enabled,
+              allowedReactions: Array.from(selected),
+              maxReactions: maxRx,
+              paidReactionsEnabled: paidRx
+            }
+          });
+          toast("Reactions updated!");
+          if (onSaved) onSaved({ reactionsEnabled: enabled });
+          closeSubScreen(scr);
+        } catch (err) {
+          saveBtn.disabled = false;
+          toast(err.message || "Failed to update reactions");
+        }
+      };
+    }
+    render();
+  }
+
+  // ==================== 3. DISCUSSION SCREEN ====================
+  async function openDiscussionScreen(chatId, onSaved) {
+    const scr = openSubScreen("tc-tgch-disc-scr");
+    scr.innerHTML = `<div class="tc-tgch-loading">Loading discussion...</div>`;
+
+    async function load() {
+      let data = null;
+      try {
+        data = await api(`/api/chats/${chatId}/discussion`);
+      } catch (err) {
+        toast(err.message || "Failed to load discussion");
+        closeSubScreen(scr);
+        return;
+      }
+      const grp = data.linkedGroup;
+      const membersOnly = Boolean(data.membersOnly);
+      const eligible = data.eligibleGroups || [];
+
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcDBack">${IC.back}</button>
+          <div class="tc-tgch-bar-title center">Discussion</div>
+          <div style="width:42px;"></div>
+        </div>
+        <div class="tc-tgch-scroll tc-tgch-edit-scroll">
+          <div class="tc-tgch-disc-hero">
+            <div class="tc-tgch-disc-art">??</div>
+            <div class="tc-tgch-disc-sub">
+              ${grp
+                ? `<strong>${esc(grp.title)}</strong> is selected as the group that hosts comments for your channel.`
+                : `Add a discussion group so subscribers can leave comments on every post in <strong>${esc(data.channelTitle)}</strong>.`}
+            </div>
+          </div>
+
+          ${grp ? `
+            <div class="tc-tgch-card tc-tgch-list-card">
+              <div class="tc-tgch-sub-row">
+                <div class="tc-tgch-sub-av" style="background:${esc(grp.avatarColor)}">
+                  ${grp.avatarUrl ? `<img src="${esc(grp.avatarUrl)}" alt="" />` : esc(grp.initials)}
+                </div>
+                <div class="tc-tgch-sub-info">
+                  <div class="tc-tgch-sub-name">${esc(grp.title)}</div>
+                  <div class="tc-tgch-sub-meta">${grp.memberCount} ${grp.memberCount === 1 ? "member" : "members"}</div>
+                </div>
+              </div>
+              <button type="button" class="tc-tgch-row danger" id="tcDUnlink">
+                <span class="tc-tgch-row-ic" style="color:#ef5350;">${IC.minusCircle}</span>
+                <span class="tc-tgch-row-lbl">Unlink Group</span>
+              </button>
+            </div>
+            <div class="tc-tgch-rx-hint">Everything you post in the channel will be forwarded to this group.</div>
+
+            <div class="tc-tgch-card tc-tgch-rx-box">
+              <div class="tc-tgch-sec-lbl">Who can send messages?</div>
+              <div class="tc-tgch-disc-tog-row">
+                <span>Only members</span>
+                <label class="tc-tg-switch">
+                  <input type="checkbox" id="tcDMemOnly" ${membersOnly ? "checked" : ""} />
+                  <span class="tc-tg-slider"></span>
+                </label>
+              </div>
+            </div>
+            <div class="tc-tgch-rx-hint">Turn this on if you expect users to join your group before being able to send messages.</div>
+          ` : `
+            <div class="tc-tgch-card tc-tgch-list-card">
+              <button type="button" class="tc-tgch-row accent" id="tcDCreate">
+                <span class="tc-tgch-row-ic">${IC.plusCircle}</span>
+                <span class="tc-tgch-row-lbl">Create a New Group</span>
+              </button>
+              ${eligible.map((g) => `
+                <button type="button" class="tc-tgch-row" data-link-gid="${g.id}">
+                  <div class="tc-tgch-sub-av" style="width:36px;height:36px;font-size:13px;background:${esc(g.avatarColor)}">
+                    ${g.avatarUrl ? `<img src="${esc(g.avatarUrl)}" alt="" />` : esc(g.initials)}
+                  </div>
+                  <div class="tc-tgch-sub-info">
+                    <div class="tc-tgch-sub-name">${esc(g.title)}</div>
+                    <div class="tc-tgch-sub-meta">${g.memberCount} members</div>
+                  </div>
+                </button>
+              `).join("")}
+            </div>
+          `}
+        </div>
+      `;
+
+      scr.querySelector("#tcDBack").onclick = () => closeSubScreen(scr);
+      const unlinkBtn = scr.querySelector("#tcDUnlink");
+      if (unlinkBtn) {
+        unlinkBtn.onclick = async () => {
+          try {
+            await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { discussionChatId: 0, commentsEnabled: false } });
+            toast("Discussion group unlinked");
+            if (onSaved) onSaved({ commentsEnabled: false });
+            load();
+          } catch (err) { toast(err.message || "Failed"); }
+        };
+      }
+      const memChk = scr.querySelector("#tcDMemOnly");
+      if (memChk) {
+        memChk.onchange = async () => {
+          try {
+            await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { discussionMembersOnly: memChk.checked } });
+            toast(memChk.checked ? "Only group members can comment" : "Anyone can comment");
+          } catch (err) { toast(err.message || "Failed"); }
+        };
+      }
+      const createBtn = scr.querySelector("#tcDCreate");
+      if (createBtn) {
+        createBtn.onclick = async () => {
+          createBtn.disabled = true;
+          try {
+            await api(`/api/chats/${chatId}/discussion/create`, { method: "POST" });
+            toast("Discussion group created & linked!");
+            if (onSaved) onSaved({ commentsEnabled: true });
+            if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") window.LiveBridge.syncAll().catch(() => {});
+            load();
+          } catch (err) {
+            createBtn.disabled = false;
+            toast(err.message || "Failed");
+          }
+        };
+      }
+      scr.querySelectorAll("[data-link-gid]").forEach((b) => {
+        b.onclick = async () => {
+          try {
+            await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { discussionChatId: Number(b.dataset.linkGid), commentsEnabled: true } });
+            toast("Discussion group linked!");
+            if (onSaved) onSaved({ commentsEnabled: true });
+            load();
+          } catch (err) { toast(err.message || "Failed"); }
+        };
+      });
+    }
+    load();
+  }
+
+  // ==================== 4. RICH TELEGRAM STATISTICS HUB ====================
+  function buildLineSvg(seriesList, labels, height = 160) {
+    const W = 320, H = height, padL = 34, padR = 10, padT = 14, padB = 26;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const allVals = seriesList.flatMap((s) => s.visible === false ? [] : s.values);
+    const maxV = Math.max(4, ...allVals);
+    const gridSteps = 4;
+
+    let grid = "";
+    for (let i = 0; i <= gridSteps; i++) {
+      const y = padT + (plotH * i) / gridSteps;
+      const val = Math.round(maxV * (1 - i / gridSteps));
+      grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+      grid += `<text x="2" y="${(y + 3).toFixed(1)}" fill="#7f858b" font-size="9.5">${esc(fmtNum(val))}</text>`;
+    }
+
+    const n = Math.max(2, labels.length);
+    let paths = "";
+    seriesList.forEach((s) => {
+      if (s.visible === false) return;
+      const pts = s.values.map((v, idx) => {
+        const x = padL + (plotW * idx) / Math.max(1, s.values.length - 1);
+        const y = padT + plotH - (plotH * Math.max(0, v)) / maxV;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      paths += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(" ")}"/>`;
+    });
+
+    const stepIdx = labels.length > 8 ? Math.ceil(labels.length / 5) : Math.max(1, Math.floor(labels.length / 4));
+    let xLbls = "";
+    labels.forEach((lb, idx) => {
+      if (idx % stepIdx !== 0 && idx !== labels.length - 1) return;
+      const x = padL + (plotW * idx) / Math.max(1, n - 1);
+      xLbls += `<text x="${x.toFixed(1)}" y="${H - 6}" fill="#7f858b" font-size="9.5" text-anchor="${idx === 0 ? "start" : (idx === labels.length - 1 ? "end" : "middle")}">${esc(lb)}</text>`;
+    });
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="tc-stat-svg">${grid}${paths}${xLbls}</svg>`;
+  }
+
+  async function openRichChannelStats(chatId) {
+    const scr = openSubScreen("tc-tgch-stats-scr");
+    scr.innerHTML = `<div class="tc-tgch-loading">Loading analytics...</div>`;
+
+    let data = null;
+    try {
+      data = await api(`/api/chats/${chatId}/channel-analytics`);
+    } catch (err) {
+      toast(err.message || "Could not load statistics");
+      closeSubScreen(scr);
+      return;
+    }
+
+    let tab = "stats";
+    const vis = { joined: true, left: true, muted: true, unmuted: true, curW: true, prevW: true };
+    const srcVis = { URL: true, PM: true, Search: true, Groups: true };
+    const ch = data.channel;
+    const ov = data.overview;
+
+    function render() {
+      const lastGrowth = (data.growthSeries || []).slice(-1)[0] || { fullDate: "Today", total: ov.followers };
+      const gLabels = (data.growthSeries || []).map((x) => x.label);
+      const hrLabels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+
+      const activeSrcEntries = Object.entries(data.sources || {}).filter(([k]) => k !== "Followers" && srcVis[k]);
+      const srcTotal = Math.max(1, activeSrcEntries.reduce((a, [, v]) => a + Number(v || 0), 0));
+      const srcColors = { URL: "#4da3ff", PM: "#ef5350", Search: "#a86cf0", Groups: "#46c25b" };
+
+      let bodyHtml = "";
+      if (tab === "stats") {
+        bodyHtml = `
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Overview</span><span class="tc-stat-date">${esc(data.dateRange)}</span></div>
+            <div class="tc-stat-ov-grid">
+              <div>
+                <div class="tc-stat-big">${fmtNum(ov.followers)} <span class="tc-stat-delta">+${fmtNum(ov.growthDelta)} (${ov.growthPct}%)</span></div>
+                <div class="tc-stat-sub">Followers</div>
+              </div>
+              <div>
+                <div class="tc-stat-big">${ov.enabledNotificationsPct}%</div>
+                <div class="tc-stat-sub">Enabled Notifications</div>
+              </div>
+              <div>
+                <div class="tc-stat-big">${fmtNum(ov.viewsPerPost)}</div>
+                <div class="tc-stat-sub">Views Per Post</div>
+              </div>
+              <div>
+                <div class="tc-stat-big">${fmtNum(ov.sharesPerPost)}</div>
+                <div class="tc-stat-sub">Shares Per Post</div>
+              </div>
+              <div>
+                <div class="tc-stat-big">${fmtNum(ov.reactionsPerPost)}</div>
+                <div class="tc-stat-sub">Reactions Per Post</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Growth</span><span class="tc-stat-date">${esc(data.dateRange)}</span></div>
+            <div class="tc-stat-chart-wrap">
+              ${buildLineSvg([{ color: "#4da3ff", values: (data.growthSeries || []).map((x) => x.total) }], gLabels)}
+              <div class="tc-stat-tooltip">
+                <div class="tc-stat-tt-d">${esc(lastGrowth.fullDate)}</div>
+                <div class="tc-stat-tt-row"><span>Total followers</span><strong>${Number(lastGrowth.total || 0).toLocaleString()}</strong></div>
+              </div>
+            </div>
+            <div class="tc-stat-scrubber"></div>
+          </div>
+
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Followers</span><span class="tc-stat-date">${esc(data.dateRange)}</span></div>
+            ${buildLineSvg([
+              { color: "#34c759", visible: vis.joined, values: (data.joinedLeft || []).map((x) => x.joined) },
+              { color: "#ef5350", visible: vis.left, values: (data.joinedLeft || []).map((x) => x.left) }
+            ], gLabels)}
+            <div class="tc-stat-scrubber"></div>
+            <div class="tc-stat-pills">
+              <button type="button" class="tc-stat-pill ${vis.joined ? "on" : ""}" style="--pc:#34c759" data-t="joined">${vis.joined ? "? " : ""}Joined</button>
+              <button type="button" class="tc-stat-pill ${vis.left ? "on" : ""}" style="--pc:#ef5350" data-t="left">${vis.left ? "? " : ""}Left</button>
+            </div>
+          </div>
+
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Notifications</span><span class="tc-stat-date">${esc(data.dateRange)}</span></div>
+            ${buildLineSvg([
+              { color: "#ef5350", visible: vis.muted, values: (data.notificationsSeries || []).map((x) => x.muted) },
+              { color: "#34c759", visible: vis.unmuted, values: (data.notificationsSeries || []).map((x) => x.unmuted) }
+            ], gLabels)}
+            <div class="tc-stat-scrubber"></div>
+            <div class="tc-stat-pills">
+              <button type="button" class="tc-stat-pill ${vis.muted ? "on" : ""}" style="--pc:#ef5350" data-t="muted">${vis.muted ? "? " : ""}Muted</button>
+              <button type="button" class="tc-stat-pill ${vis.unmuted ? "on" : ""}" style="--pc:#34c759" data-t="unmuted">${vis.unmuted ? "? " : ""}Unmuted</button>
+            </div>
+          </div>
+
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Views by hours (UTC)</span></div>
+            ${buildLineSvg([
+              { color: "#4da3ff", visible: vis.curW, values: (data.viewsByHour && data.viewsByHour.current) || [] },
+              { color: "#7dbaff", visible: vis.prevW, values: (data.viewsByHour && data.viewsByHour.prev) || [] }
+            ], hrLabels)}
+            <div class="tc-stat-scrubber"></div>
+            <div class="tc-stat-pills">
+              <button type="button" class="tc-stat-pill ${vis.curW ? "on" : ""}" style="--pc:#4da3ff" data-t="curW">${vis.curW ? "? " : ""}${esc(data.viewsByHour.currentLabel)}</button>
+              <button type="button" class="tc-stat-pill ${vis.prevW ? "on" : ""}" style="--pc:#62adff" data-t="prevW">${vis.prevW ? "? " : ""}${esc(data.viewsByHour.prevLabel)}</button>
+            </div>
+          </div>
+
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>New subscribers by source</span><span class="tc-stat-date">${esc(data.dateRange.split("?").pop().trim())}</span></div>
+            <div class="tc-stat-bar-stack">
+              ${activeSrcEntries.length ? activeSrcEntries.map(([k, v]) => `
+                <div class="tc-stat-bar-seg" style="width:${Math.max(6, Math.round((Number(v || 0) / srcTotal) * 100))}%;background:${srcColors[k] || "#4da3ff"}" title="${k}: ${v}"></div>
+              `).join("") : '<div class="tc-stat-bar-empty"></div>'}
+            </div>
+            <div class="tc-stat-pills">
+              ${["URL", "PM", "Search", "Groups"].map((k) => `
+                <button type="button" class="tc-stat-pill ${srcVis[k] ? "on" : ""}" style="--pc:${srcColors[k]}" data-src="${k}">${srcVis[k] ? "? " : ""}${k}</button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      } else if (tab === "boosts") {
+        bodyHtml = `
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Channel Boosts</span><span class="tc-stat-date">Level 1</span></div>
+            <div class="tc-stat-big" style="margin-bottom:6px;">0 / 4 boosts</div>
+            <div class="tc-stat-sub">Share your channel invite link to unlock custom appearance, stories, and higher posting limits.</div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="tc-tgch-card tc-stat-card">
+            <div class="tc-stat-card-hdr"><span>Monetization & Stars</span></div>
+            <div class="tc-stat-ov-grid">
+              <div><div class="tc-stat-big">${fmtNum(ov.totalViews)}</div><div class="tc-stat-sub">Total Views</div></div>
+              <div><div class="tc-stat-big">${ch.paidReactionsEnabled ? "Active" : "Off"}</div><div class="tc-stat-sub">Paid Reactions</div></div>
+            </div>
+            <div class="tc-stat-sub" style="margin-top:12px;">Enable Paid Reactions in Channel Settings ? Reactions to let subscribers support your posts.</div>
+          </div>
+        `;
+      }
+
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcStBack">${IC.back}</button>
+          <div class="tc-tgch-bar-title center">${esc(ch.title)}</div>
+          <div class="tc-tgch-st-av" style="background:${esc(ch.avatarColor)}">
+            ${ch.avatarUrl ? `<img src="${esc(ch.avatarUrl)}" alt="" />` : esc(ch.initials)}
+          </div>
+        </div>
+        <div class="tc-tgch-scroll tc-tgch-edit-scroll tc-stat-scroll">
+          ${bodyHtml}
+        </div>
+        <div class="tc-stat-bottom-tabs">
+          <button type="button" class="tc-stat-btab ${tab === "stats" ? "active" : ""}" data-tab="stats">${IC.statTab}<span>Statistics</span></button>
+          <button type="button" class="tc-stat-btab ${tab === "boosts" ? "active" : ""}" data-tab="boosts">${IC.boostTab}<span>Boosts</span></button>
+          <button type="button" class="tc-stat-btab ${tab === "money" ? "active" : ""}" data-tab="money">${IC.moneyTab}<span>Monetization</span></button>
+        </div>
+      `;
+
+      scr.querySelector("#tcStBack").onclick = () => closeSubScreen(scr);
+      scr.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; render(); }; });
+      scr.querySelectorAll("[data-t]").forEach((b) => { b.onclick = () => { vis[b.dataset.t] = !vis[b.dataset.t]; render(); }; });
+      scr.querySelectorAll("[data-src]").forEach((b) => { b.onclick = () => { srcVis[b.dataset.src] = !srcVis[b.dataset.src]; render(); }; });
+    }
+    render();
+  }
+
+  window._tcOpenRichChannelStats = openRichChannelStats;
+  window.TCChannelSystem = Object.assign(window.TCChannelSystem || {}, {
+    openWelcomeMessageScreen,
+    openReactionsScreen,
+    openDiscussionScreen,
+    openChannelStats: openRichChannelStats
+  });
 })();
