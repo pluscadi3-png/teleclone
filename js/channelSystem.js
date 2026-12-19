@@ -52,6 +52,8 @@
     return data;
   }
 
+  window._tcChApi = api;
+
   function getActiveChat(chatId) {
     if (!window.Store) return null;
     const id = chatId || Store.getState().activeChatId;
@@ -1152,7 +1154,15 @@
     if (window.App && typeof window.App.showToast === "function") window.App.showToast(m);
   }
   async function api(path, opts = {}) {
-    const token = localStorage.getItem("teleclone_token") || localStorage.getItem("tc_token") || "";
+    if (typeof window._tcChApi === "function") {
+      return window._tcChApi(path, opts);
+    }
+    const keys = ["teleclone_token", "tc_token", "tc_auth_token", "auth_token", "token", "access_token"];
+    let token = "";
+    for (const k of keys) {
+      token = localStorage.getItem(k) || sessionStorage.getItem(k) || "";
+      if (token) break;
+    }
     const headers = Object.assign({}, opts.headers || {});
     if (token) headers.Authorization = "Bearer " + token;
     let body = opts.body;
@@ -1160,7 +1170,7 @@
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(body);
     }
-    const res = await fetch(path, { method: opts.method || "GET", headers, body });
+    const res = await fetch(path, { method: opts.method || "GET", headers, body, credentials: "include" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.message || `Request failed (${res.status})`);
     return data;
@@ -2221,6 +2231,25 @@
   function enhanceChannelFeedDOM() {
     const ch = getChat();
     const isCh = Boolean(ch && ch.type === "channel");
+    document.body.classList.toggle("tc-active-is-channel", isCh);
+
+    // Hide Voice/Video Call buttons inside Channel header (keep only 3-dots menu)
+    const hdr = document.querySelector("#active-chat-shell .chat-header, #chat-header, header.chat-header");
+    if (hdr) {
+      const actions = hdr.querySelector(".chat-header-actions") || hdr;
+      actions.querySelectorAll("button").forEach((btn) => {
+        if (btn.id === "back-to-chats-btn" || btn.closest(".chat-header-info")) return;
+        const sig = `${btn.id || ""} ${btn.className || ""} ${btn.title || ""} ${btn.getAttribute("aria-label") || ""} ${btn.dataset.action || ""}`.toLowerCase();
+        const isMore = sig.includes("more") || sig.includes("menu") || btn.id === "chat-more-btn" || btn.querySelectorAll("circle").length === 3;
+        if (isCh && !isMore) {
+          btn.style.setProperty("display", "none", "important");
+          btn.dataset.tcChHidden = "1";
+        } else if (!isCh && btn.dataset.tcChHidden === "1") {
+          btn.style.removeProperty("display");
+          delete btn.dataset.tcChHidden;
+        }
+      });
+    }
     if (!isCh) return;
 
     // Style Auto-Delete / Channel service messages as centered Telegram pills
@@ -2303,6 +2332,16 @@
     if (msgWrap && window.MutationObserver) {
       new MutationObserver(() => enhanceChannelFeedDOM()).observe(msgWrap, { childList: true });
     }
+    /* TC_CH_SYNC_OPEN_V136 */
+    if (window.Store && typeof Store.subscribe === "function") {
+      Store.subscribe(() => setTimeout(enhanceChannelFeedDOM, 0));
+    }
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest(".chat-item, #back-to-chats-btn")) {
+        setTimeout(enhanceChannelFeedDOM, 30);
+        setTimeout(enhanceChannelFeedDOM, 180);
+      }
+    }, true);
     setTimeout(enhanceChannelFeedDOM, 300);
   }
 

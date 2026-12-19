@@ -17019,3 +17019,39 @@ html body #messages-container .msg-row.tc-ch-service-row .msg-text {
  color: #eceff1 !important;
  margin: 0 !important;
 }
+html body.tc-active-is-channel .chat-header-actions {
+ gap: 0 !important;
+ min-width: 42px !important;
+ justify-content: center !important;
+}
+@media (max-width: 768px) {
+ html body.tc-active-is-channel #message-input,
+ html body.tc-active-is-channel .composer-input,
+ html body.tc-active-is-channel .message-input {
+ min-width: 112px !important;
+ flex: 1 1 112px !important;
+ font-size: 15px !important;
+ padding-left: 4px !important;
+ padding-right: 4px !important;
+ }
+ html body.tc-active-is-channel .composer-input-wrap,
+ html body.tc-active-is-channel .input-pill,
+ html body.tc-active-is-channel .message-composer-pill {
+ gap: 2px !important;
+ padding-left: 6px !important;
+ padding-right: 6px !important;
+ }
+ html body.tc-active-is-channel #tc-translate-btn,
+ html body.tc-active-is-channel [id*="translate-btn"],
+ html body.tc-active-is-channel [title*="Translate"],
+ html body.tc-active-is-channel [aria-label*="Translate"] {
+ display: none !important;
+ }
+ html body.tc-active-is-channel .chat-input-bar .icon-btn,
+ html body.tc-active-is-channel #message-form .icon-btn {
+ width: 32px !important;
+ min-width: 32px !important;
+ height: 32px !important;
+ padding: 0 !important;
+ }
+}
