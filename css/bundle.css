@@ -17055,3 +17055,8 @@ html body.tc-active-is-channel .chat-header-actions {
  padding: 0 !important;
  }
 }
+html body #toast-container,
+html body .toast-container,
+html body .toast {
+ z-index: 100120 !important;
+}

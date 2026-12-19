@@ -1652,3 +1652,10 @@ html body.tc-active-is-channel .chat-header-actions {
     padding: 0 !important;
   }
 }
+
+/* === TC_TG_TOAST_ZINDEX_V137 === */
+html body #toast-container,
+html body .toast-container,
+html body .toast {
+  z-index: 100120 !important;
+}

@@ -48,7 +48,12 @@
       body: isFD ? opts.body : opts.body ? JSON.stringify(opts.body) : undefined
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || "Request failed");
+    if (!res.ok) {
+      const msg = Array.isArray(data.detail)
+        ? data.detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+        : (data.detail || data.message || `Request failed (${res.status})`);
+      throw new Error(msg);
+    }
     return data;
   }
 
@@ -1184,8 +1189,10 @@
   function syncStoreChat(updated) {
     if (!updated || !window.Store) return;
     const st = Store.getState();
-    const idx = (st.chats || []).findIndex((c) => String(c.id) === String(updated.id));
+    if (!Array.isArray(st.chats)) st.chats = [];
+    const idx = st.chats.findIndex((c) => String(c.id) === String(updated.id));
     if (idx >= 0) st.chats[idx] = Object.assign({}, st.chats[idx], updated);
+    else st.chats.unshift(Object.assign({ messages: [] }, updated));
     if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
   }
   function getShareLink(ch) {
@@ -1414,20 +1421,31 @@
             const res = await api("/api/chats/channel", {
               method: "POST",
               body: {
-                title: state.title,
+                name: state.title,
                 username: state.isPublic ? (state.username || "") : "",
                 description: state.description,
                 avatarUrl: state.avatarUrl,
-                isPublic: state.isPublic
+                isPublic: state.isPublic,
+                commentsEnabled: true,
+                signMessages: false,
+                protectContent: false,
+                reactionsEnabled: true
               }
             });
             popScreen(scr);
-            if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") await window.LiveBridge.syncAll();
-            const cid = res && res.chat && res.chat.id;
-            if (cid && window.App && typeof window.App.openChat === "function") window.App.openChat(String(cid));
+            const created = res && res.chat;
+            if (created) syncStoreChat(created);
+            if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") {
+              window.LiveBridge.syncAll().catch(() => {});
+            }
+            if (created && created.id && window.App && typeof window.App.openChat === "function") {
+              window.App.openChat(String(created.id));
+            }
             toast("Channel created!");
           } catch (err) {
             createBtn.disabled = false;
+            const errBox = scr.querySelector("#tcWUserErr");
+            if (errBox) errBox.textContent = err.message || "Could not create channel";
             toast(err.message || "Could not create channel");
           }
         };
