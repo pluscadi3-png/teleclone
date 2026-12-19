@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_71302387";
+window.__TC_BUILD_VER = "b_795b281f";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -6978,12 +6978,19 @@ function renderAttachmentHtml(att, msg) {
       const joinItem = e.target.closest("[data-join-chat]");
       if (joinItem) {
         try {
-          const res = await api(`/api/chats/${joinItem.dataset.joinChat}/join`, { method: "POST" });
+          const cid = joinItem.dataset.joinChat;
+          const res = await api(`/api/chats/${cid}/preview`);
           $("search-clear-btn")?.click();
-          if (res.chat) ensureChatInStore(res.chat);
-          await syncChats(true).catch(() => null);
-          if (res.chat) ensureChatInStore(res.chat);
-          if (res.chat && window.App) window.App.openChat(String(res.chat.id));
+          if (res.isMember) {
+            if (res.chat) ensureChatInStore(res.chat);
+            await syncChats(true).catch(() => null);
+            if (res.chat) ensureChatInStore(res.chat);
+            if (res.chat && window.App) window.App.openChat(String(res.chat.id));
+          } else if (res.chat) {
+            const previewObj = Object.assign({}, res.chat, { isPreview: true, isMember: false, role: "visitor" });
+            ensureChatInStore(previewObj);
+            if (window.App) window.App.openChat(String(previewObj.id));
+          }
         } catch (err) {
           if (window.App) window.App.showToast(err.message);
         }
@@ -29305,9 +29312,41 @@ function renderAttachmentHtml(att, msg) {
       silentBtn.innerHTML = isSil ? SVG.bellOff : SVG.bell;
     }
 
-    // 4c. Upgrade Subscriber Bottom Bar (SVG Mute + Share + Leave)
+    // 4c. Upgrade Subscriber Bottom Bar (JOIN for visitors, Mute + Share + Leave for subscribers)
     const subBar = document.getElementById("tc-channel-sub-bar");
     if (subBar && isCh && !admin) {
+      const isVisitor = Boolean(c.isPreview || c.isMember === false || c.role === "visitor");
+      if (isVisitor) {
+        subBar.innerHTML = `
+          <button type="button" class="tc-ch-sub-btn tc-ch-join-btn" id="tc-ch-join-channel-btn">
+            <span>JOIN CHANNEL</span>
+          </button>
+        `;
+        const jBtn = subBar.querySelector("#tc-ch-join-channel-btn");
+        if (jBtn) {
+          jBtn.onclick = async () => {
+            jBtn.disabled = true;
+            jBtn.innerHTML = "<span>JOINING...</span>";
+            try {
+              const res = await api(`/api/chats/${c.id}/join`, { method: "POST" });
+              c.isPreview = false;
+              c.isMember = true;
+              c.role = "member";
+              if (res && res.chat) patchChatInStore(Object.assign({}, res.chat, { isPreview: false, isMember: true }));
+              if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") {
+                window.LiveBridge.syncAll().catch(() => {});
+              }
+              syncEnhancedUI(getActiveChat(c.id));
+              if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
+              toast("Joined channel!");
+            } catch (err) {
+              jBtn.disabled = false;
+              jBtn.innerHTML = "<span>JOIN CHANNEL</span>";
+              toast(err.message || "Could not join channel");
+            }
+          };
+        }
+      } else {
       const muted = Boolean(c.muted);
       subBar.innerHTML = `
         <button type="button" class="tc-ch-sub-btn" id="tc-ch-mute-toggle">
@@ -29341,6 +29380,7 @@ function renderAttachmentHtml(att, msg) {
           toast("Left channel");
         } catch (err) { toast(err.message); }
       };
+      }
     }
 
     // 4d. Floating Share/Forward Button & SVG Comments Icon on Channel Posts

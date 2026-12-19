@@ -17476,3 +17476,17 @@ html body .chat-workspace #messages-container {
  color: #95bf7a;
  margin-bottom: 12px;
 }
+.tc-ch-sub-btn.tc-ch-join-btn {
+ flex: 1 1 auto !important;
+ background: #84ae64 !important;
+ color: #ffffff !important;
+ font-weight: 700 !important;
+ letter-spacing: 0.6px !important;
+ border-radius: 999px !important;
+ height: 42px !important;
+ font-size: 14.5px !important;
+}
+.tc-ch-sub-btn.tc-ch-join-btn:active {
+ transform: scale(0.98);
+ opacity: 0.9;
+}

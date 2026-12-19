@@ -1025,12 +1025,19 @@
       const joinItem = e.target.closest("[data-join-chat]");
       if (joinItem) {
         try {
-          const res = await api(`/api/chats/${joinItem.dataset.joinChat}/join`, { method: "POST" });
+          const cid = joinItem.dataset.joinChat;
+          const res = await api(`/api/chats/${cid}/preview`);
           $("search-clear-btn")?.click();
-          if (res.chat) ensureChatInStore(res.chat);
-          await syncChats(true).catch(() => null);
-          if (res.chat) ensureChatInStore(res.chat);
-          if (res.chat && window.App) window.App.openChat(String(res.chat.id));
+          if (res.isMember) {
+            if (res.chat) ensureChatInStore(res.chat);
+            await syncChats(true).catch(() => null);
+            if (res.chat) ensureChatInStore(res.chat);
+            if (res.chat && window.App) window.App.openChat(String(res.chat.id));
+          } else if (res.chat) {
+            const previewObj = Object.assign({}, res.chat, { isPreview: true, isMember: false, role: "visitor" });
+            ensureChatInStore(previewObj);
+            if (window.App) window.App.openChat(String(previewObj.id));
+          }
         } catch (err) {
           if (window.App) window.App.showToast(err.message);
         }

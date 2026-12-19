@@ -311,7 +311,7 @@ def serialize_chat_for_user(conn, chat_id: int, user_id: int) -> Optional[dict]:
             for r in m_rows
         ]
 
-    cleared_before = int(mem["cleared_before_id"] or 0) if "cleared_before_id" in mem.keys() else 0
+    cleared_before = int(mem["cleared_before_id"] or 0) if (mem and "cleared_before_id" in mem.keys()) else 0
     last_msg = conn.execute(
         """
         SELECT m.*, u.name AS sender_name
@@ -867,6 +867,56 @@ def create_channel(body: CreateChannelRequest, user: dict = Depends(get_current_
         conn.close()
 
 
+@router.get("/chats/{chat_id}/preview")
+def preview_public_chat(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        chat = conn.execute("SELECT * FROM chats WHERE id = ? AND type IN ('group', 'channel')", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Group or channel not found")
+        mem = conn.execute(
+            "SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (chat_id, user["id"]),
+        ).fetchone()
+        if mem:
+            return {"ok": True, "isMember": True, "chat": serialize_chat_for_user(conn, chat_id, user["id"])}
+
+        ckeys = set(chat.keys())
+        is_pub = bool(chat["is_public"]) if ("is_public" in ckeys and chat["is_public"] is not None) else bool(chat["username"])
+        if chat["type"] == "channel" and not is_pub:
+            raise HTTPException(status_code=403, detail="This is a private channel. Join via invite link.")
+
+        sub_cnt = int(conn.execute("SELECT COUNT(*) FROM chat_members WHERE chat_id = ?", (chat_id,)).fetchone()[0] or 0)
+        title = chat["title"] or "Channel"
+        preview_chat = {
+            "id": str(chat["id"]),
+            "type": chat["type"],
+            "name": title,
+            "title": title,
+            "username": f"@{chat['username']}" if chat["username"] else "",
+            "description": chat["description"] or "",
+            "bio": chat["description"] or "",
+            "initials": make_initials(title),
+            "color": chat["avatar_color"] or "linear-gradient(135deg, #3390ec, #5865f2)",
+            "avatarColor": chat["avatar_color"] or "linear-gradient(135deg, #3390ec, #5865f2)",
+            "avatarUrl": chat["avatar_url"] if "avatar_url" in ckeys and chat["avatar_url"] else "",
+            "role": "visitor",
+            "isPreview": True,
+            "isMember": False,
+            "isPublic": is_pub,
+            "muted": False,
+            "unread": 0,
+            "subscriberCount": sub_cnt,
+            "membersCount": sub_cnt,
+            "statusText": f"{sub_cnt} {'subscriber' if sub_cnt == 1 else 'subscribers'}",
+            "commentsEnabled": bool(chat["comments_enabled"]) if "comments_enabled" in ckeys and chat["comments_enabled"] is not None else True,
+            "messages": [],
+        }
+        return {"ok": True, "isMember": False, "chat": preview_chat}
+    finally:
+        conn.close()
+
+
 @router.post("/chats/{chat_id}/join")
 def join_public_chat(chat_id: int, user: dict = Depends(get_current_user)):
     conn = get_conn()
@@ -1175,10 +1225,22 @@ async def get_messages(
     marked_read = False
     try:
         _ensure_perf_indexes(conn)
-        mem = ensure_member(conn, chat_id, user["id"])
+        mem = conn.execute(
+            "SELECT * FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (chat_id, user["id"]),
+        ).fetchone()
+        if not mem:
+            _pch = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+            _pkeys = set(_pch.keys()) if _pch else set()
+            _is_pub_ch = bool(
+                _pch and _pch["type"] == "channel"
+                and (bool(_pch["is_public"]) if ("is_public" in _pkeys and _pch["is_public"] is not None) else bool(_pch["username"]))
+            )
+            if not _is_pub_ch:
+                raise HTTPException(status_code=403, detail="You are not a member of this chat")
 
         # Only run write transaction when opening latest messages with actual unreads (avoids SQLite locks)
-        if beforeId is None:
+        if beforeId is None and mem:
             has_unread_msgs = conn.execute(
                 "SELECT 1 FROM messages WHERE chat_id = ? AND sender_id != ? AND status != 'read' LIMIT 1",
                 (chat_id, user["id"]),
@@ -2611,10 +2673,19 @@ def _fmt_auto_delete_label(sec: int) -> str:
 def get_channel_details(chat_id: int, user: dict = Depends(get_current_user)):
     conn = get_conn()
     try:
-        mem = ensure_member(conn, chat_id, user["id"])
         chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
         if not chat:
             raise HTTPException(status_code=404, detail="Channel not found")
+        mem = conn.execute(
+            "SELECT * FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (chat_id, user["id"]),
+        ).fetchone()
+        if not mem:
+            _ck = set(chat.keys())
+            _pub = bool(chat["is_public"]) if ("is_public" in _ck and chat["is_public"] is not None) else bool(chat["username"])
+            if not (chat["type"] == "channel" and _pub):
+                raise HTTPException(status_code=403, detail="You are not a member of this channel")
+            mem = {"role": "visitor", "muted": 0}
         ckeys = set(chat.keys())
 
         # Detect saved contacts for grouping "Contacts in this channel"
@@ -2706,7 +2777,7 @@ def get_channel_details(chat_id: int, user: dict = Depends(get_current_user)):
                 "autoDeleteSeconds": int(chat["auto_delete_seconds"]) if "auto_delete_seconds" in ckeys and chat["auto_delete_seconds"] else 0,
                 "welcomeMessage": chat["welcome_message"] if "welcome_message" in ckeys and chat["welcome_message"] else "",
                 "role": mem["role"],
-                "muted": bool(mem["muted"]) if "muted" in mem.keys() else False,
+                "muted": bool(mem["muted"]) if (mem and "muted" in mem.keys()) else False,
                 "subscriberCount": len(members),
                 "welcomeAttachment": safe_json(chat["welcome_attachment_json"], None) if "welcome_attachment_json" in ckeys and chat["welcome_attachment_json"] else None,
                 "allowedReactions": safe_json(chat["allowed_reactions_json"], None) if "allowed_reactions_json" in ckeys and chat["allowed_reactions_json"] else None,
