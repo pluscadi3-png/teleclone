@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_d4fb5fbd";
+window.__TC_BUILD_VER = "b_e0641f83";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -30221,17 +30221,18 @@ function renderAttachmentHtml(att, msg) {
     const baseChat = getChat(chatId);
     if (!baseChat) return;
 
-    const scr = pushScreen("tc-tgch-profile-scr", `<div class="tc-tgch-loading">Loading channel...</div>`);
+    const cache = window._tcChCache;
+    const scr = pushScreen("tc-tgch-profile-scr", "");
+    let lastSig = "";
 
-    async function loadAndRender() {
-      let data = null;
-      try {
-        data = await api(`/api/chats/${baseChat.id}/channel-details`);
-      } catch (err) {
-        scr.innerHTML = `<div class="tc-tgch-bar"><button type="button" class="tc-tgch-bar-btn" id="tcPBack">${I.back}</button><div class="tc-tgch-bar-title">Channel Info</div></div><div class="tc-tgch-loading">${esc(err.message || "Failed to load")}</div>`;
-        scr.querySelector("#tcPBack").onclick = () => popScreen(scr);
-        return;
-      }
+    function renderData(data) {
+      if (!data || !data.channel || !scr.isConnected) return;
+      const sig = JSON.stringify([data.channel, (data.sharedMedia || []).length, data._isFallback ? 1 : 0]);
+      if (sig === lastSig) return;
+      lastSig = sig;
+
+      const prevScrollEl = scr.querySelector(".tc-tgch-prof-scroll");
+      const prevTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
 
       const ch = data.channel;
       const media = data.sharedMedia || [];
@@ -30284,12 +30285,12 @@ function renderAttachmentHtml(att, msg) {
             <button type="button" class="tc-tgch-row" id="tcRowSubs">
               <span class="tc-tgch-row-ic">${I.users}</span>
               <span class="tc-tgch-row-lbl">Subscribers</span>
-              <span class="tc-tgch-row-val">${ch.subscriberCount.toLocaleString()}</span>
+              <span class="tc-tgch-row-val">${Number(ch.subscriberCount || 0).toLocaleString()}</span>
             </button>
             <button type="button" class="tc-tgch-row" id="tcRowAdmins">
               <span class="tc-tgch-row-ic">${I.shield}</span>
               <span class="tc-tgch-row-lbl">Administrators</span>
-              <span class="tc-tgch-row-val">${ch.adminCount.toLocaleString()}</span>
+              <span class="tc-tgch-row-val">${Number(ch.adminCount || 0).toLocaleString()}</span>
             </button>
             ${isAdmin ? `
               <button type="button" class="tc-tgch-row" id="tcRowSettings">
@@ -30318,16 +30319,21 @@ function renderAttachmentHtml(att, msg) {
         </div>
       `;
 
+      const nextScrollEl = scr.querySelector(".tc-tgch-prof-scroll");
+      if (nextScrollEl && prevTop) nextScrollEl.scrollTop = prevTop;
+
       scr.querySelector("#tcPBack").onclick = () => popScreen(scr);
       const editBtn = scr.querySelector("#tcPEdit");
-      if (editBtn) editBtn.onclick = () => openEditChannelScreen(ch.id, loadAndRender);
-      scr.querySelector("#tcPMore").onclick = (e) => openChannelPopupMenu(ch.id, e.currentTarget, loadAndRender);
+      if (editBtn) editBtn.onclick = () => openEditChannelScreen(ch.id, refreshSilent);
+      scr.querySelector("#tcPMore").onclick = (e) => openChannelPopupMenu(ch.id, e.currentTarget, refreshSilent);
 
       scr.querySelector("#tcActLive").onclick = () => toast("Live Streams coming soon!");
-      scr.querySelector("#tcActMute").onclick = async () => {
+      scr.querySelector("#tcActMute").onclick = () => {
         if (window.Store && typeof Store.toggleMute === "function") {
           Store.toggleMute(ch.id);
-          setTimeout(loadAndRender, 250);
+          if (cache) cache.patchChannel(ch.id, { muted: !ch.muted });
+          renderData(cache ? cache.getDetailsSync(ch.id) : data);
+          setTimeout(refreshSilent, 250);
         }
       };
       scr.querySelector("#tcActDiscuss").onclick = () => {
@@ -30370,33 +30376,44 @@ function renderAttachmentHtml(att, msg) {
         qrScr.querySelector("#tcQrCopy").onclick = () => copyText(url, "Link copied!");
       };
 
-      scr.querySelector("#tcRowSubs").onclick = () => openSubscribersScreen(ch.id, "all", loadAndRender);
-      scr.querySelector("#tcRowAdmins").onclick = () => openSubscribersScreen(ch.id, "admins", loadAndRender);
+      scr.querySelector("#tcRowSubs").onclick = () => openSubscribersScreen(ch.id, "all", refreshSilent);
+      scr.querySelector("#tcRowAdmins").onclick = () => openSubscribersScreen(ch.id, "admins", refreshSilent);
       const setRow = scr.querySelector("#tcRowSettings");
-      if (setRow) setRow.onclick = () => openEditChannelScreen(ch.id, loadAndRender);
+      if (setRow) setRow.onclick = () => openEditChannelScreen(ch.id, refreshSilent);
 
       scr.querySelectorAll(".tc-tgch-media-tile").forEach((tile) => {
         tile.onclick = () => window.open(tile.dataset.mediaSrc, "_blank");
       });
     }
 
-    loadAndRender();
+    async function refreshSilent() {
+      try {
+        const fresh = cache
+          ? await cache.refreshDetails(baseChat.id, true)
+          : await api(`/api/chats/${baseChat.id}/channel-details`);
+        renderData(fresh);
+      } catch (_) {}
+    }
+
+    // 1) Render immediately in 0ms from cache or local Store
+    renderData(cache ? cache.getDetailsSync(baseChat.id) : null);
+    // 2) Silently refresh details & warm sub-screens (Discussion + Stats) in background
+    refreshSilent();
+    if (cache) setTimeout(() => cache.prefetchSubscreens(baseChat.id), 120);
   }
 
   // ==================== 4. EDIT CHANNEL SCREEN ====================
   async function openEditChannelScreen(chatId, onSaved) {
-    const scr = pushScreen("tc-tgch-edit-scr", `<div class="tc-tgch-loading">Loading settings...</div>`);
-    let data = null;
-    try {
-      data = await api(`/api/chats/${chatId}/channel-details`);
-    } catch (err) {
-      toast(err.message || "Could not load channel settings");
-      popScreen(scr);
-      return;
+    const cache = window._tcChCache;
+    const scr = pushScreen("tc-tgch-edit-scr", "");
+    let data = cache ? cache.getDetailsSync(chatId) : null;
+    if (!data || !data.channel) {
+      try { data = await api(`/api/chats/${chatId}/channel-details`); }
+      catch (err) { toast(err.message || "Could not load channel settings"); popScreen(scr); return; }
     }
 
-    const ch = data.channel;
-    const isOwner = ch.role === "owner";
+    let ch = data.channel;
+    let dirty = false;
     const draft = {
       title: ch.title,
       description: ch.description,
@@ -30412,6 +30429,8 @@ function renderAttachmentHtml(att, msg) {
     };
 
     function render() {
+      if (!scr.isConnected) return;
+      const isOwner = ch.role === "owner";
       scr.innerHTML = `
         <div class="tc-tgch-float-bar">
           <button type="button" class="tc-tgch-pill-btn" id="tcEBack">${I.back}</button>
@@ -30506,8 +30525,8 @@ function renderAttachmentHtml(att, msg) {
 
       const titleInp = scr.querySelector("#tcETitle");
       const descInp = scr.querySelector("#tcEDesc");
-      titleInp.oninput = () => { draft.title = titleInp.value; };
-      descInp.oninput = () => { draft.description = descInp.value; };
+      titleInp.oninput = () => { dirty = true; draft.title = titleInp.value; };
+      descInp.oninput = () => { dirty = true; draft.description = descInp.value; };
 
       scr.querySelector("#tcEBack").onclick = () => popScreen(scr);
       scr.querySelector("#tcESetPhoto").onclick = () => scr.querySelector("#tcEFile").click();
@@ -30517,7 +30536,7 @@ function renderAttachmentHtml(att, msg) {
         toast("Uploading photo...");
         try {
           const url = await uploadAvatarFile(f);
-          if (url) { draft.avatarUrl = url; render(); toast("Photo updated ? tap Save"); }
+          if (url) { dirty = true; draft.avatarUrl = url; render(); toast("Photo updated ? tap Save"); }
         } catch (err) { toast(err.message || "Upload failed"); }
       };
 
@@ -30530,16 +30549,33 @@ function renderAttachmentHtml(att, msg) {
           if (clean && clean.length < 5) { toast("Username must be at least 5 characters"); return; }
           draft.username = clean;
         }
+        dirty = true;
         draft.isPublic = nextPub;
         render();
       };
-      scr.querySelector("#tcEDiscuss").onclick = () => { if (window.TCChannelSystem.openDiscussionScreen) window.TCChannelSystem.openDiscussionScreen(ch.id, (p) => { Object.assign(draft, p); render(); }); };
-      scr.querySelector("#tcEProtect").onclick = () => { draft.protectContent = !draft.protectContent; render(); };
-      scr.querySelector("#tcESign").onclick = () => { draft.signMessages = !draft.signMessages; render(); };
-      scr.querySelector("#tcEReact").onclick = () => { if (window.TCChannelSystem.openReactionsScreen) window.TCChannelSystem.openReactionsScreen(ch.id, (p) => { Object.assign(draft, p); render(); }); };
-      scr.querySelector("#tcEWelcome").onclick = () => { if (window.TCChannelSystem.openWelcomeMessageScreen) window.TCChannelSystem.openWelcomeMessageScreen(ch.id, (p) => { Object.assign(draft, p); render(); }); };
+      scr.querySelector("#tcEDiscuss").onclick = () => {
+        if (window.TCChannelSystem.openDiscussionScreen) {
+          window.TCChannelSystem.openDiscussionScreen(ch.id, (p) => { Object.assign(draft, p); render(); });
+        }
+      };
+      scr.querySelector("#tcEProtect").onclick = () => { dirty = true; draft.protectContent = !draft.protectContent; render(); };
+      scr.querySelector("#tcESign").onclick = () => { dirty = true; draft.signMessages = !draft.signMessages; render(); };
+      scr.querySelector("#tcEReact").onclick = () => {
+        if (window.TCChannelSystem.openReactionsScreen) {
+          window.TCChannelSystem.openReactionsScreen(ch.id, (p) => { Object.assign(draft, p); render(); });
+        }
+      };
+      scr.querySelector("#tcEWelcome").onclick = () => {
+        if (window.TCChannelSystem.openWelcomeMessageScreen) {
+          window.TCChannelSystem.openWelcomeMessageScreen(ch.id, (p) => { Object.assign(draft, p); render(); });
+        }
+      };
       scr.querySelector("#tcEAd").onclick = (e) => {
-        openChannelPopupMenu(ch.id, e.currentTarget, (sec) => { draft.autoDeleteSeconds = sec; render(); });
+        openChannelPopupMenu(ch.id, e.currentTarget, (sec) => {
+          draft.autoDeleteSeconds = sec;
+          if (cache) cache.patchChannel(ch.id, { autoDeleteSeconds: sec });
+          render();
+        });
       };
       scr.querySelector("#tcEAdmins").onclick = () => openSubscribersScreen(ch.id, "admins", onSaved);
       scr.querySelector("#tcESubs").onclick = () => openSubscribersScreen(ch.id, "all", onSaved);
@@ -30561,21 +30597,20 @@ function renderAttachmentHtml(att, msg) {
         if (!draft.title.trim()) { toast("Channel name cannot be empty"); return; }
         saveBtn.disabled = true;
         try {
-          const res = await api(`/api/chats/${ch.id}/profile`, {
-            method: "PUT",
-            body: {
-              title: draft.title.trim(),
-              description: draft.description.trim(),
-              avatarUrl: draft.avatarUrl,
-              username: draft.isPublic ? (draft.username || "") : "",
-              isPublic: draft.isPublic,
-              commentsEnabled: draft.commentsEnabled,
-              signMessages: draft.signMessages,
-              protectContent: draft.protectContent,
-              reactionsEnabled: draft.reactionsEnabled,
-              welcomeMessage: draft.welcomeMessage
-            }
-          });
+          const payload = {
+            title: draft.title.trim(),
+            description: draft.description.trim(),
+            avatarUrl: draft.avatarUrl,
+            username: draft.isPublic ? (draft.username || "") : "",
+            isPublic: draft.isPublic,
+            commentsEnabled: draft.commentsEnabled,
+            signMessages: draft.signMessages,
+            protectContent: draft.protectContent,
+            reactionsEnabled: draft.reactionsEnabled,
+            welcomeMessage: draft.welcomeMessage
+          };
+          const res = await api(`/api/chats/${ch.id}/profile`, { method: "PUT", body: payload });
+          if (cache) cache.patchChannel(ch.id, payload);
           if (res.chat) syncStoreChat(res.chat);
           toast("Channel saved!");
           popScreen(scr);
@@ -30587,25 +30622,40 @@ function renderAttachmentHtml(att, msg) {
       };
     }
 
+    // 1) Open immediately in 0ms
     render();
+    // 2) If opened from fallback cache, refresh silently without interrupting typing
+    if (cache && data._isFallback) {
+      cache.refreshDetails(chatId, true).then((fresh) => {
+        if (!fresh || !fresh.channel || !scr.isConnected || dirty) return;
+        if (document.activeElement && scr.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+        ch = fresh.channel;
+        Object.assign(draft, {
+          title: ch.title,
+          description: ch.description,
+          avatarUrl: ch.avatarUrl,
+          isPublic: ch.isPublic,
+          username: ch.username,
+          commentsEnabled: ch.commentsEnabled,
+          signMessages: ch.signMessages,
+          protectContent: ch.protectContent,
+          reactionsEnabled: ch.reactionsEnabled,
+          welcomeMessage: ch.welcomeMessage || "",
+          autoDeleteSeconds: ch.autoDeleteSeconds || 0
+        });
+        render();
+      }).catch(() => {});
+    }
   }
 
   // ==================== 5. SUBSCRIBERS / ADMINISTRATORS SCREEN ====================
   async function openSubscribersScreen(chatId, mode = "all", onChanged) {
-    const scr = pushScreen("tc-tgch-subs-scr", `<div class="tc-tgch-loading">Loading subscribers...</div>`);
+    const cache = window._tcChCache;
+    const scr = pushScreen("tc-tgch-subs-scr", "");
     let searchOpen = false;
     let query = "";
-    let data = null;
-
-    async function load() {
-      try {
-        data = await api(`/api/chats/${chatId}/channel-details`);
-        render();
-      } catch (err) {
-        toast(err.message || "Failed to load subscribers");
-        popScreen(scr);
-      }
-    }
+    let data = cache ? cache.getDetailsSync(chatId) : null;
+    let lastMembersSig = "";
 
     function memberRowHtml(m, canManage, isOwner) {
       const subText = m.online
@@ -30628,11 +30678,12 @@ function renderAttachmentHtml(att, msg) {
     }
 
     function render() {
+      if (!data || !data.channel || !scr.isConnected) return;
       const ch = data.channel;
       const isAdmin = ch.role === "owner" || ch.role === "admin";
       const isOwner = ch.role === "owner";
       const q = query.trim().toLowerCase();
-      let list = (data.members || []).filter((m) => {
+      const list = (data.members || []).filter((m) => {
         if (mode === "admins" && m.role !== "owner" && m.role !== "admin") return false;
         if (!q) return true;
         return (m.name || "").toLowerCase().includes(q) || (m.username || "").toLowerCase().includes(q);
@@ -30676,7 +30727,7 @@ function renderAttachmentHtml(att, msg) {
             <div class="tc-tgch-card tc-tgch-list-card">
               ${others.map((m) => memberRowHtml(m, isAdmin, isOwner)).join("")}
             </div>
-          ` : (!contacts.length ? `<div class="tc-tgch-media-empty">No matching users</div>` : "")}
+          ` : (!contacts.length ? `<div class="tc-tgch-media-empty">${data._isFallback ? "Syncing list..." : "No matching users"}</div>` : "")}
         </div>
       `;
 
@@ -30690,6 +30741,7 @@ function renderAttachmentHtml(att, msg) {
       const sInp = scr.querySelector("#tcSSearchInp");
       if (sInp) {
         sInp.focus();
+        sInp.setSelectionRange(sInp.value.length, sInp.value.length);
         sInp.oninput = () => { query = sInp.value; render(); };
       }
 
@@ -30697,7 +30749,7 @@ function renderAttachmentHtml(att, msg) {
       if (invBtn) invBtn.onclick = () => copyText(getFullShareUrl(ch), "Invite link copied!");
 
       const addBtn = scr.querySelector("#tcSAdd");
-      if (addBtn) addBtn.onclick = () => openAddSubscriberModal(ch.id, () => { load(); if (onChanged) onChanged(); });
+      if (addBtn) addBtn.onclick = () => openAddSubscriberModal(ch.id, () => { load(true); if (onChanged) onChanged(); });
 
       scr.querySelectorAll("[data-sub-menu]").forEach((btn) => {
         btn.onclick = (e) => {
@@ -30733,7 +30785,7 @@ function renderAttachmentHtml(att, msg) {
                 body: { role: m.role === "admin" ? "member" : "admin" }
               });
               toast(m.role === "admin" ? "Admin dismissed" : "Promoted to admin");
-              load();
+              load(true);
               if (onChanged) onChanged();
             } catch (err) { toast(err.message || "Failed"); }
           };
@@ -30742,7 +30794,7 @@ function renderAttachmentHtml(att, msg) {
             try {
               await api(`/api/chats/${ch.id}/members/${uid}`, { method: "DELETE" });
               toast("Removed from channel");
-              load();
+              load(true);
               if (onChanged) onChanged();
             } catch (err) { toast(err.message || "Failed"); }
           };
@@ -30750,7 +30802,27 @@ function renderAttachmentHtml(att, msg) {
       });
     }
 
-    load();
+    async function load(force = false) {
+      try {
+        const fresh = cache
+          ? await cache.refreshDetails(chatId, force)
+          : await api(`/api/chats/${chatId}/channel-details`);
+        const sig = JSON.stringify((fresh.members || []).map((x) => `${x.id}:${x.role}:${x.online}`));
+        data = fresh;
+        if (sig !== lastMembersSig || !searchOpen) {
+          lastMembersSig = sig;
+          render();
+        }
+      } catch (_) {}
+    }
+
+    // 1) Instant 0ms render from cache
+    if (data) {
+      lastMembersSig = JSON.stringify((data.members || []).map((x) => `${x.id}:${x.role}:${x.online}`));
+      render();
+    }
+    // 2) Silent refresh in background
+    load(true);
   }
 
   function openAddSubscriberModal(chatId, onAdded) {
@@ -30878,6 +30950,8 @@ function renderAttachmentHtml(att, msg) {
       });
     }
     if (!isCh) return;
+
+    if (window._tcChCache) window._tcChCache.prefetchDetails(ch.id);
 
     // Style Auto-Delete / Channel service messages as centered Telegram pills
     document.querySelectorAll("#messages-container .msg-row").forEach((row) => {
@@ -31039,21 +31113,15 @@ function renderAttachmentHtml(att, msg) {
 
   // ==================== 1. WELCOME MESSAGE SCREEN ====================
   async function openWelcomeMessageScreen(chatId, onSaved) {
+    const cache = window._tcChCache;
     const scr = openSubScreen("tc-tgch-welcome-scr", "tc-tgch-doodle-bg");
-    scr.innerHTML = `<div class="tc-tgch-loading">Loading...</div>`;
-    let msg = "";
-    let att = null;
-    try {
-      const d = await api(`/api/chats/${chatId}/channel-details`);
-      msg = (d.channel && d.channel.welcomeMessage) || "";
-      att = (d.channel && d.channel.welcomeAttachment) || null;
-    } catch (err) {
-      toast(err.message || "Failed to load");
-      closeSubScreen(scr);
-      return;
-    }
+    const init = cache ? cache.getDetailsSync(chatId) : null;
+    let msg = (init && init.channel && init.channel.welcomeMessage) || "";
+    let att = (init && init.channel && init.channel.welcomeAttachment) || null;
+    let touched = false;
 
     function render() {
+      if (!scr.isConnected) return;
       scr.innerHTML = `
         <div class="tc-tgch-float-bar transparent">
           <button type="button" class="tc-tgch-pill-btn" id="tcWmBack">${IC.back}</button>
@@ -31095,10 +31163,12 @@ function renderAttachmentHtml(att, msg) {
       const clr = scr.querySelector("#tcWmClear");
       if (clr) {
         clr.onclick = async () => {
+          touched = true;
           try {
             await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { welcomeMessage: "", welcomeAttachment: {} } });
             msg = "";
             att = null;
+            if (cache) cache.patchChannel(chatId, { welcomeMessage: "", welcomeAttachment: null });
             toast("Welcome message removed");
             if (onSaved) onSaved({ welcomeMessage: "" });
             render();
@@ -31109,6 +31179,7 @@ function renderAttachmentHtml(att, msg) {
       scr.querySelector("#tcWmFile").onchange = async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
+        touched = true;
         toast("Uploading media...");
         try {
           const fd = new FormData();
@@ -31118,6 +31189,7 @@ function renderAttachmentHtml(att, msg) {
           if (src) {
             att = { type: "photo", src };
             await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { welcomeMessage: msg, welcomeAttachment: att } });
+            if (cache) cache.patchChannel(chatId, { welcomeMessage: msg, welcomeAttachment: att });
             toast("Media attached to Welcome Message");
             if (onSaved) onSaved({ welcomeMessage: msg || "Media" });
             render();
@@ -31125,7 +31197,9 @@ function renderAttachmentHtml(att, msg) {
         } catch (err) { toast(err.message || "Upload failed"); }
       };
       const inp = scr.querySelector("#tcWmInp");
+      inp.oninput = () => { touched = true; };
       const saveMsg = async () => {
+        touched = true;
         const val = (inp.value || "").trim();
         try {
           await api(`/api/chats/${chatId}/profile`, {
@@ -31133,6 +31207,7 @@ function renderAttachmentHtml(att, msg) {
             body: { welcomeMessage: val, welcomeAttachment: att || {} }
           });
           msg = val;
+          if (cache) cache.patchChannel(chatId, { welcomeMessage: val, welcomeAttachment: att });
           toast(val ? "Welcome message saved!" : "Welcome message turned off");
           if (onSaved) onSaved({ welcomeMessage: val });
           render();
@@ -31141,34 +31216,32 @@ function renderAttachmentHtml(att, msg) {
       scr.querySelector("#tcWmSend").onclick = saveMsg;
       inp.onkeydown = (e) => { if (e.key === "Enter") saveMsg(); };
     }
+
     render();
+    if (cache && (!init || init._isFallback)) {
+      cache.refreshDetails(chatId, true).then((d) => {
+        if (touched || !d || !d.channel) return;
+        msg = d.channel.welcomeMessage || "";
+        att = d.channel.welcomeAttachment || null;
+        render();
+      }).catch(() => {});
+    }
   }
 
   // ==================== 2. REACTIONS SCREEN ====================
   async function openReactionsScreen(chatId, onSaved) {
+    const cache = window._tcChCache;
     const scr = openSubScreen("tc-tgch-rx-scr");
-    scr.innerHTML = `<div class="tc-tgch-loading">Loading reactions...</div>`;
-    let enabled = true;
-    let selected = new Set(DEFAULT_EMOJIS);
-    let maxRx = 11;
-    let paidRx = false;
-
-    try {
-      const d = await api(`/api/chats/${chatId}/channel-details`);
-      const ch = d.channel || {};
-      enabled = ch.reactionsEnabled !== false;
-      if (Array.isArray(ch.allowedReactions) && ch.allowedReactions.length) {
-        selected = new Set(ch.allowedReactions);
-      }
-      maxRx = Number(ch.maxReactions || 11);
-      paidRx = Boolean(ch.paidReactionsEnabled);
-    } catch (err) {
-      toast(err.message || "Failed to load");
-      closeSubScreen(scr);
-      return;
-    }
+    const init = cache ? cache.getDetailsSync(chatId) : null;
+    const ch0 = (init && init.channel) || {};
+    let enabled = ch0.reactionsEnabled !== false;
+    let selected = new Set(Array.isArray(ch0.allowedReactions) && ch0.allowedReactions.length ? ch0.allowedReactions : DEFAULT_EMOJIS);
+    let maxRx = Number(ch0.maxReactions || 11);
+    let paidRx = Boolean(ch0.paidReactionsEnabled);
+    let touched = false;
 
     function render() {
+      if (!scr.isConnected) return;
       scr.innerHTML = `
         <div class="tc-tgch-float-bar">
           <button type="button" class="tc-tgch-pill-btn" id="tcRxBack">${IC.back}</button>
@@ -31222,15 +31295,17 @@ function renderAttachmentHtml(att, msg) {
       `;
 
       scr.querySelector("#tcRxBack").onclick = () => closeSubScreen(scr);
-      scr.querySelector("#tcRxEnabled").onchange = (e) => { enabled = e.target.checked; render(); };
-      scr.querySelector("#tcRxPaid").onchange = (e) => { paidRx = e.target.checked; };
+      scr.querySelector("#tcRxEnabled").onchange = (e) => { touched = true; enabled = e.target.checked; render(); };
+      scr.querySelector("#tcRxPaid").onchange = (e) => { touched = true; paidRx = e.target.checked; };
       scr.querySelector("#tcRxRange").oninput = (e) => {
+        touched = true;
         maxRx = Number(e.target.value);
         const lbl = scr.querySelector("#tcRxMaxLbl");
         if (lbl) lbl.textContent = `${maxRx} ${maxRx === 1 ? "reaction" : "reactions"} per post`;
       };
       scr.querySelectorAll("[data-em]").forEach((btn) => {
         btn.onclick = () => {
+          touched = true;
           const em = btn.dataset.em;
           if (selected.has(em)) {
             if (selected.size > 1) selected.delete(em);
@@ -31243,16 +31318,13 @@ function renderAttachmentHtml(att, msg) {
       const saveBtn = scr.querySelector("#tcRxSave");
       saveBtn.onclick = async () => {
         saveBtn.disabled = true;
+        const arr = Array.from(selected);
         try {
           await api(`/api/chats/${chatId}/profile`, {
             method: "PUT",
-            body: {
-              reactionsEnabled: enabled,
-              allowedReactions: Array.from(selected),
-              maxReactions: maxRx,
-              paidReactionsEnabled: paidRx
-            }
+            body: { reactionsEnabled: enabled, allowedReactions: arr, maxReactions: maxRx, paidReactionsEnabled: paidRx }
           });
+          if (cache) cache.patchChannel(chatId, { reactionsEnabled: enabled, allowedReactions: arr, maxReactions: maxRx, paidReactionsEnabled: paidRx });
           toast("Reactions updated!");
           if (onSaved) onSaved({ reactionsEnabled: enabled });
           closeSubScreen(scr);
@@ -31262,23 +31334,33 @@ function renderAttachmentHtml(att, msg) {
         }
       };
     }
+
     render();
+    if (cache && (!init || init._isFallback)) {
+      cache.refreshDetails(chatId, true).then((d) => {
+        if (touched || !d || !d.channel) return;
+        const c = d.channel;
+        enabled = c.reactionsEnabled !== false;
+        if (Array.isArray(c.allowedReactions) && c.allowedReactions.length) selected = new Set(c.allowedReactions);
+        maxRx = Number(c.maxReactions || 11);
+        paidRx = Boolean(c.paidReactionsEnabled);
+        render();
+      }).catch(() => {});
+    }
   }
 
   // ==================== 3. DISCUSSION SCREEN ====================
   async function openDiscussionScreen(chatId, onSaved) {
+    const cache = window._tcChCache;
     const scr = openSubScreen("tc-tgch-disc-scr");
-    scr.innerHTML = `<div class="tc-tgch-loading">Loading discussion...</div>`;
+    let lastSig = "";
 
-    async function load() {
-      let data = null;
-      try {
-        data = await api(`/api/chats/${chatId}/discussion`);
-      } catch (err) {
-        toast(err.message || "Failed to load discussion");
-        closeSubScreen(scr);
-        return;
-      }
+    function render(data) {
+      if (!data || !scr.isConnected) return;
+      const sig = JSON.stringify(data);
+      if (sig === lastSig) return;
+      lastSig = sig;
+
       const grp = data.linkedGroup;
       const membersOnly = Boolean(data.membersOnly);
       const eligible = data.eligibleGroups || [];
@@ -31295,7 +31377,7 @@ function renderAttachmentHtml(att, msg) {
             <div class="tc-tgch-disc-sub">
               ${grp
                 ? `<strong>${esc(grp.title)}</strong> is selected as the group that hosts comments for your channel.`
-                : `Add a discussion group so subscribers can leave comments on every post in <strong>${esc(data.channelTitle)}</strong>.`}
+                : `Add a discussion group so subscribers can leave comments on every post in <strong>${esc(data.channelTitle || "this channel")}</strong>.`}
             </div>
           </div>
 
@@ -31356,9 +31438,10 @@ function renderAttachmentHtml(att, msg) {
         unlinkBtn.onclick = async () => {
           try {
             await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { discussionChatId: 0, commentsEnabled: false } });
+            if (cache) cache.patchChannel(chatId, { discussionChatId: 0, commentsEnabled: false });
             toast("Discussion group unlinked");
             if (onSaved) onSaved({ commentsEnabled: false });
-            load();
+            refresh(true);
           } catch (err) { toast(err.message || "Failed"); }
         };
       }
@@ -31367,6 +31450,7 @@ function renderAttachmentHtml(att, msg) {
         memChk.onchange = async () => {
           try {
             await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { discussionMembersOnly: memChk.checked } });
+            if (cache) cache.patchChannel(chatId, { discussionMembersOnly: memChk.checked });
             toast(memChk.checked ? "Only group members can comment" : "Anyone can comment");
           } catch (err) { toast(err.message || "Failed"); }
         };
@@ -31380,7 +31464,7 @@ function renderAttachmentHtml(att, msg) {
             toast("Discussion group created & linked!");
             if (onSaved) onSaved({ commentsEnabled: true });
             if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") window.LiveBridge.syncAll().catch(() => {});
-            load();
+            refresh(true);
           } catch (err) {
             createBtn.disabled = false;
             toast(err.message || "Failed");
@@ -31391,14 +31475,24 @@ function renderAttachmentHtml(att, msg) {
         b.onclick = async () => {
           try {
             await api(`/api/chats/${chatId}/profile`, { method: "PUT", body: { discussionChatId: Number(b.dataset.linkGid), commentsEnabled: true } });
+            if (cache) cache.patchChannel(chatId, { discussionChatId: Number(b.dataset.linkGid), commentsEnabled: true });
             toast("Discussion group linked!");
             if (onSaved) onSaved({ commentsEnabled: true });
-            load();
+            refresh(true);
           } catch (err) { toast(err.message || "Failed"); }
         };
       });
     }
-    load();
+
+    async function refresh(force = false) {
+      try {
+        const fresh = cache ? await cache.refreshDiscussion(chatId, force) : await api(`/api/chats/${chatId}/discussion`);
+        render(fresh);
+      } catch (_) {}
+    }
+
+    render(cache ? cache.getDiscussionSync(chatId) : { channelTitle: "Channel", linkedGroup: null, membersOnly: false, eligibleGroups: [] });
+    refresh(true);
   }
 
   // ==================== 4. RICH TELEGRAM STATISTICS HUB ====================
@@ -31441,25 +31535,22 @@ function renderAttachmentHtml(att, msg) {
   }
 
   async function openRichChannelStats(chatId) {
+    const cache = window._tcChCache;
     const scr = openSubScreen("tc-tgch-stats-scr");
-    scr.innerHTML = `<div class="tc-tgch-loading">Loading analytics...</div>`;
-
-    let data = null;
-    try {
-      data = await api(`/api/chats/${chatId}/channel-analytics`);
-    } catch (err) {
-      toast(err.message || "Could not load statistics");
-      closeSubScreen(scr);
-      return;
+    let data = cache ? cache.getAnalyticsSync(chatId) : null;
+    if (!data) {
+      try { data = await api(`/api/chats/${chatId}/channel-analytics`); }
+      catch (err) { toast(err.message || "Could not load statistics"); closeSubScreen(scr); return; }
     }
 
     let tab = "stats";
     const vis = { joined: true, left: true, muted: true, unmuted: true, curW: true, prevW: true };
     const srcVis = { URL: true, PM: true, Search: true, Groups: true };
-    const ch = data.channel;
-    const ov = data.overview;
 
     function render() {
+      if (!data || !scr.isConnected) return;
+      const ch = data.channel;
+      const ov = data.overview;
       const lastGrowth = (data.growthSeries || []).slice(-1)[0] || { fullDate: "Today", total: ov.followers };
       const gLabels = (data.growthSeries || []).map((x) => x.label);
       const hrLabels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
@@ -31607,6 +31698,13 @@ function renderAttachmentHtml(att, msg) {
       scr.querySelectorAll("[data-src]").forEach((b) => { b.onclick = () => { srcVis[b.dataset.src] = !srcVis[b.dataset.src]; render(); }; });
     }
     render();
+    if (cache) {
+      cache.refreshAnalytics(chatId, true).then((fresh) => {
+        if (!fresh || !scr.isConnected) return;
+        data = fresh;
+        render();
+      }).catch(() => {});
+    }
   }
 
   window._tcOpenRichChannelStats = openRichChannelStats;
@@ -31616,6 +31714,208 @@ function renderAttachmentHtml(att, msg) {
     openDiscussionScreen,
     openChannelStats: openRichChannelStats
   });
+})();
+
+/* === TC_TG_INSTANT_CACHE_V139 === */
+(function () {
+  if (window._tcChCache) return;
+
+  const detailsMap = new Map();
+  const detailsTs = new Map();
+  const detailsInflight = new Map();
+  const discMap = new Map();
+  const discInflight = new Map();
+  const statsMap = new Map();
+  const statsInflight = new Map();
+
+  function getStoreChat(chatId) {
+    if (!window.Store) return null;
+    const st = Store.getState();
+    return (st.chats || []).find((c) => String(c.id) === String(chatId)) || null;
+  }
+
+  async function apiGet(path) {
+    if (typeof window._tcChApi === "function") return window._tcChApi(path);
+    const res = await fetch(path, { credentials: "include" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Request failed");
+    return data;
+  }
+
+  function buildFallbackDetails(chatId) {
+    const c = getStoreChat(chatId) || {};
+    const title = c.name || c.title || "Channel";
+    const init = c.initials || title.trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "CH";
+    const sharedMedia = [];
+    const msgs = Array.isArray(c.messages) ? c.messages : [];
+    for (let i = msgs.length - 1; i >= 0 && sharedMedia.length < 30; i--) {
+      const a = msgs[i] && msgs[i].attachment;
+      if (a && (a.type === "photo" || a.type === "video") && a.src) {
+        sharedMedia.push({ id: msgs[i].id, type: a.type, src: a.src, createdAt: msgs[i].createdAt || 0 });
+      }
+    }
+    const rawMembers = Array.isArray(c.members) ? c.members : [];
+    const subCount = Number(c.subscriberCount || c.membersCount || c.memberCount || rawMembers.length || 1);
+    return {
+      ok: true,
+      _isFallback: true,
+      channel: {
+        id: c.id || chatId,
+        type: c.type || "channel",
+        title,
+        username: String(c.username || "").replace(/^@/, ""),
+        description: c.description || c.bio || "",
+        avatarUrl: c.avatarUrl || "",
+        avatarColor: c.avatarColor || c.color || "#5fa8d3",
+        initials: init,
+        isPublic: c.isPublic !== false,
+        inviteCode: c.inviteCode || "",
+        commentsEnabled: c.commentsEnabled !== false,
+        signMessages: Boolean(c.signMessages),
+        protectContent: Boolean(c.protectContent),
+        reactionsEnabled: c.reactionsEnabled !== false,
+        autoDeleteSeconds: Number(c.autoDeleteSeconds || 0),
+        welcomeMessage: c.welcomeMessage || "",
+        welcomeAttachment: c.welcomeAttachment || null,
+        allowedReactions: c.allowedReactions || null,
+        maxReactions: Number(c.maxReactions || 11),
+        paidReactionsEnabled: Boolean(c.paidReactionsEnabled),
+        discussionChatId: Number(c.discussionChatId || 0),
+        discussionMembersOnly: Boolean(c.discussionMembersOnly),
+        role: c.role || "owner",
+        muted: Boolean(c.muted),
+        subscriberCount: subCount,
+        adminCount: Number(c.adminCount || 1)
+      },
+      members: rawMembers,
+      sharedMedia
+    };
+  }
+
+  function getDetailsSync(chatId) {
+    const k = String(chatId);
+    return detailsMap.get(k) || buildFallbackDetails(chatId);
+  }
+
+  function refreshDetails(chatId, force = false) {
+    const k = String(chatId);
+    const now = Date.now();
+    if (!force && detailsMap.has(k) && now - (detailsTs.get(k) || 0) < 15000) {
+      return Promise.resolve(detailsMap.get(k));
+    }
+    if (detailsInflight.has(k)) return detailsInflight.get(k);
+    const p = apiGet(`/api/chats/${k}/channel-details`).then((d) => {
+      if (d && d.channel) {
+        d._isFallback = false;
+        detailsMap.set(k, d);
+        detailsTs.set(k, Date.now());
+      }
+      return d;
+    }).finally(() => { detailsInflight.delete(k); });
+    detailsInflight.set(k, p);
+    return p;
+  }
+
+  function patchChannel(chatId, patch) {
+    const k = String(chatId);
+    const cur = detailsMap.get(k) || buildFallbackDetails(chatId);
+    if (cur && cur.channel) {
+      cur.channel = Object.assign({}, cur.channel, patch);
+      detailsMap.set(k, cur);
+    }
+  }
+
+  function getDiscussionSync(chatId) {
+    const k = String(chatId);
+    if (discMap.has(k)) return discMap.get(k);
+    const d = getDetailsSync(chatId);
+    return {
+      ok: true,
+      _isFallback: true,
+      channelTitle: (d.channel && d.channel.title) || "Channel",
+      linkedGroup: null,
+      membersOnly: Boolean(d.channel && d.channel.discussionMembersOnly),
+      eligibleGroups: []
+    };
+  }
+
+  function refreshDiscussion(chatId, force = false) {
+    const k = String(chatId);
+    if (!force && discMap.has(k)) return Promise.resolve(discMap.get(k));
+    if (discInflight.has(k)) return discInflight.get(k);
+    const p = apiGet(`/api/chats/${k}/discussion`).then((d) => {
+      if (d) { d._isFallback = false; discMap.set(k, d); }
+      return d;
+    }).finally(() => { discInflight.delete(k); });
+    discInflight.set(k, p);
+    return p;
+  }
+
+  function getAnalyticsSync(chatId) {
+    const k = String(chatId);
+    if (statsMap.has(k)) return statsMap.get(k);
+    const d = getDetailsSync(chatId);
+    const ch = d.channel || {};
+    const subs = Number(ch.subscriberCount || 1);
+    return {
+      ok: true,
+      _isFallback: true,
+      channel: {
+        id: ch.id || chatId,
+        title: ch.title || "Channel",
+        initials: ch.initials || "CH",
+        avatarColor: ch.avatarColor || "#5fa8d3",
+        avatarUrl: ch.avatarUrl || "",
+        paidReactionsEnabled: Boolean(ch.paidReactionsEnabled)
+      },
+      dateRange: "Last 7 days",
+      overview: {
+        followers: subs,
+        growthDelta: 0,
+        growthPct: 0,
+        enabledNotificationsPct: 100,
+        viewsPerPost: 0,
+        sharesPerPost: 0,
+        reactionsPerPost: 0,
+        totalPosts: 0,
+        totalViews: 0,
+        totalComments: 0
+      },
+      growthSeries: [{ label: "Start", fullDate: "Today", total: subs }, { label: "Now", fullDate: "Today", total: subs }],
+      joinedLeft: [{ label: "Start", joined: 0, left: 0 }, { label: "Now", joined: 0, left: 0 }],
+      notificationsSeries: [{ label: "Start", muted: 0, unmuted: subs }, { label: "Now", muted: 0, unmuted: subs }],
+      viewsByHour: { currentLabel: "This week", prevLabel: "Last week", current: new Array(24).fill(0), prev: new Array(24).fill(0) },
+      sources: { URL: subs, PM: 0, Search: 0, Groups: 0, Followers: subs },
+      recentPosts: []
+    };
+  }
+
+  function refreshAnalytics(chatId, force = false) {
+    const k = String(chatId);
+    if (!force && statsMap.has(k)) return Promise.resolve(statsMap.get(k));
+    if (statsInflight.has(k)) return statsInflight.get(k);
+    const p = apiGet(`/api/chats/${k}/channel-analytics`).then((d) => {
+      if (d) { d._isFallback = false; statsMap.set(k, d); }
+      return d;
+    }).finally(() => { statsInflight.delete(k); });
+    statsInflight.set(k, p);
+    return p;
+  }
+
+  window._tcChCache = {
+    getDetailsSync,
+    refreshDetails,
+    patchChannel,
+    getDiscussionSync,
+    refreshDiscussion,
+    getAnalyticsSync,
+    refreshAnalytics,
+    prefetchDetails: (chatId) => { refreshDetails(chatId, false).catch(() => {}); },
+    prefetchSubscreens: (chatId) => {
+      refreshDiscussion(chatId, false).catch(() => {});
+      refreshAnalytics(chatId, false).catch(() => {});
+    }
+  };
 })();
 
 ;
