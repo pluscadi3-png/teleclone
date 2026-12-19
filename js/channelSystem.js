@@ -961,9 +961,10 @@
           : document.getElementById("sidebar-tab-panel");
         if (!target) return;
         target.classList.remove("tc-anim-glide");
-        void target.offsetWidth;
-        target.classList.add("tc-anim-glide");
-        setTimeout(() => target.classList.remove("tc-anim-glide"), 260);
+        requestAnimationFrame(() => {
+          target.classList.add("tc-anim-glide");
+          setTimeout(() => target.classList.remove("tc-anim-glide"), 180);
+        });
       }, true);
 
       if (!app || !sidebar || !workspace) return;
@@ -981,7 +982,7 @@
         const p = Math.min(1, Math.max(0, lastDx / vw));
         workspace.style.setProperty("transform", `translate3d(${lastDx}px, 0, 0)`, "important");
         sidebar.style.setProperty("transform", `translate3d(${(-18 * (1 - p)).toFixed(2)}%, 0, 0)`, "important");
-        sidebar.style.setProperty("opacity", (0.76 + 0.24 * p).toFixed(3), "important");
+        // opacity untouched during swipe for smooth GPU compositing
       };
 
       const clearInline = () => {
@@ -1102,7 +1103,11 @@
     const msgCont = document.getElementById("messages-container");
     if (msgCont) {
       let raf = false;
+      let _tcMoRafV144 = 0;
       const mo = new MutationObserver(() => {
+        if (_tcMoRafV144) return;
+        _tcMoRafV144 = requestAnimationFrame(() => {
+          _tcMoRafV144 = 0;
         if (raf) return;
         raf = true;
         requestAnimationFrame(() => {
@@ -1110,6 +1115,7 @@
           const c = getActiveChat();
           if (c && c.type === "channel") syncEnhancedUI(c);
         });
+      });
       });
       mo.observe(msgCont, { childList: true, subtree: false });
     }
@@ -1757,7 +1763,7 @@
                 ${media.map((m) => `
                   <div class="tc-tgch-media-tile" data-media-src="${esc(m.src)}" data-media-type="${esc(m.type)}">
                     ${m.type === "video"
-                      ? `<video src="${esc(m.src)}" muted playsinline preload="metadata"></video><span class="tc-tgch-vid-tag">VIDEO</span>`
+                      ? `<video src="${esc(m.src)}" muted playsinline preload="none"></video><span class="tc-tgch-vid-tag">VIDEO</span>`
                       : `<img src="${esc(m.src)}" loading="lazy" alt="" />`}
                   </div>
                 `).join("")}
@@ -2512,30 +2518,37 @@
       openChannelPopupMenu(ch.id, moreBtn);
     }, true);
 
-    // Keep channel feed DOM synced after renders
+    /* TC_RAF_FEED_SCHED_V144 */
+    let _enhRaf = 0;
+    const scheduleEnhanceFeed = () => {
+      if (_enhRaf) return;
+      _enhRaf = requestAnimationFrame(() => {
+        _enhRaf = 0;
+        enhanceChannelFeedDOM();
+      });
+    };
+
     if (window.App && typeof window.App.renderAll === "function") {
       const _orig = window.App.renderAll;
       window.App.renderAll = function () {
         const out = _orig.apply(this, arguments);
-        setTimeout(enhanceChannelFeedDOM, 0);
+        scheduleEnhanceFeed();
         return out;
       };
     }
     const msgWrap = document.getElementById("messages-container");
     if (msgWrap && window.MutationObserver) {
-      new MutationObserver(() => enhanceChannelFeedDOM()).observe(msgWrap, { childList: true });
+      new MutationObserver(scheduleEnhanceFeed).observe(msgWrap, { childList: true });
     }
-    /* TC_CH_SYNC_OPEN_V136 */
     if (window.Store && typeof Store.subscribe === "function") {
-      Store.subscribe(() => setTimeout(enhanceChannelFeedDOM, 0));
+      Store.subscribe(scheduleEnhanceFeed);
     }
     document.addEventListener("click", (e) => {
       if (e.target && e.target.closest && e.target.closest(".chat-item, #back-to-chats-btn")) {
-        setTimeout(enhanceChannelFeedDOM, 30);
-        setTimeout(enhanceChannelFeedDOM, 180);
+        scheduleEnhanceFeed();
       }
     }, true);
-    setTimeout(enhanceChannelFeedDOM, 300);
+    scheduleEnhanceFeed();
   }
 
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", wireNativeChannelSystem);

@@ -15563,7 +15563,6 @@ html[data-theme="light"] body {
  border-radius: 50%;
  border: none;
  background: rgba(15, 23, 34, 0.55);
- backdrop-filter: blur(6px);
  color: #ffffff;
  display: inline-flex;
  align-items: center;
@@ -15667,7 +15666,6 @@ html[data-theme="light"] body {
  inset: 0;
  z-index: 9998;
  background: rgba(0, 0, 0, 0.62);
- backdrop-filter: blur(4px);
  display: flex;
  align-items: center;
  justify-content: center;
@@ -16294,7 +16292,6 @@ html body #messages-container,
 html body #sidebar-tab-panel {
  -webkit-overflow-scrolling: touch;
  overscroll-behavior-y: contain;
- scroll-behavior: smooth;
 }
 @media (max-width: 768px) {
  html body .app-container {
@@ -16317,7 +16314,6 @@ html body #sidebar-tab-panel {
  transform: translate3d(100%, 0, 0) !important;
  transition: transform 0.32s var(--tc-ease-spring), box-shadow 0.32s ease !important;
  pointer-events: none !important;
- will-change: transform;
  backface-visibility: hidden;
  -webkit-backface-visibility: hidden;
  box-shadow: none !important;
@@ -16365,7 +16361,6 @@ html body .tc-cs-card,
 html body .modal:not(.hidden) .modal-content,
 html body .modal:not(.hidden) .modal-dialog {
  animation: tcSheetUp 0.26s var(--tc-ease-spring) both;
- will-change: transform, opacity;
 }
 html body .context-menu:not(.hidden),
 html body .tc-st-more-menu:not(.hidden),
@@ -16421,7 +16416,6 @@ html body #fab-btn:active {
  transform: translate3d(100%, 0, 0);
  opacity: 0.92;
  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
- will-change: transform;
  font-family: inherit;
 }
 .tc-tgch-screen.is-open {
@@ -17311,7 +17305,6 @@ html body .toast {
  right: 14px;
  bottom: max(calc(env(safe-area-inset-bottom, 0px) + 12px), 56px);
  background: rgba(24, 26, 28, 0.94);
- backdrop-filter: blur(14px);
  border: 1px solid rgba(255, 255, 255, 0.09);
  border-radius: 999px;
  padding: 5px;
@@ -17489,4 +17482,61 @@ html body .chat-workspace #messages-container {
 .tc-ch-sub-btn.tc-ch-join-btn:active {
  transform: scale(0.98);
  opacity: 0.9;
+}
+html body *,
+html body *::before,
+html body *::after {
+ backdrop-filter: none !important;
+ -webkit-backdrop-filter: none !important;
+}
+html body .tc-stat-bottom-tabs,
+html body .tc-tgch-pop-card,
+html body .tc-tgch-wm-empty-card,
+html body .bottom-nav,
+html body .tc-bottom-nav,
+html body #mobile-bottom-nav {
+ background-color: rgba(20, 22, 24, 0.97) !important;
+}
+html body #chat-list,
+html body #messages-container,
+html body #sidebar-tab-panel {
+ scroll-behavior: auto !important;
+ contain: layout style;
+}
+.tc-tgch-screen {
+ transition: transform 0.21s cubic-bezier(0.22, 1, 0.36, 1) !important;
+ opacity: 1 !important;
+ contain: layout style;
+}
+@media (max-width: 768px) {
+ html body .app-container .sidebar {
+ transition: transform 0.21s cubic-bezier(0.22, 1, 0.36, 1) !important;
+ opacity: 1 !important;
+ }
+ html body .app-container.mobile-chat-open .sidebar {
+ transform: translate3d(-14%, 0, 0) !important;
+ opacity: 1 !important;
+ }
+ html body .app-container .chat-workspace {
+ transition: transform 0.21s cubic-bezier(0.22, 1, 0.36, 1) !important;
+ box-shadow: none !important;
+ contain: layout style;
+ }
+ html body .app-container.mobile-chat-open .chat-workspace {
+ box-shadow: none !important;
+ }
+ html body .app-container.tc-swiping .sidebar,
+ html body .app-container.tc-swiping .chat-workspace {
+ will-change: transform !important;
+ }
+}
+html body #sidebar-tab-panel:not(.hidden),
+html body #chat-list.tc-anim-glide {
+ animation-duration: 0.16s !important;
+}
+html body .tc-ch-sheet,
+html body .tc-cs-card,
+html body .modal:not(.hidden) .modal-content,
+html body .modal:not(.hidden) .modal-dialog {
+ animation-duration: 0.18s !important;
 }
