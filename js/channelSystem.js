@@ -1104,3 +1104,1201 @@
     boot();
   }
 })();
+
+/* === TC_TG_NATIVE_CHANNEL_V134 === */
+(function () {
+  if (window._tcTgNativeChannelV134) return;
+  window._tcTgNativeChannelV134 = true;
+
+  const I = {
+    back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    camPlus: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    emoji: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    dots: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    live: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="8" y1="8" x2="8" y2="16"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="16" y1="9" x2="16" y2="15"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    bellOff: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+    discuss: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+    story: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.5"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    qr: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-1M14 20h6"/></svg>',
+    users: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    userPlus: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polygon points="12 8 13.3 10.6 16.2 11 14.1 13 14.6 15.9 12 14.5 9.4 15.9 9.9 13 7.8 11 10.7 10.6 12 8"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    timer: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.5"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+    share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>',
+    link: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    leave: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    mega: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a2 2 0 0 0 2 2h2l5 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+    wave: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-2a2 2 0 0 0-4 0"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>'
+  };
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function toast(m) {
+    if (window.App && typeof window.App.showToast === "function") window.App.showToast(m);
+  }
+  async function api(path, opts = {}) {
+    const token = localStorage.getItem("teleclone_token") || localStorage.getItem("tc_token") || "";
+    const headers = Object.assign({}, opts.headers || {});
+    if (token) headers.Authorization = "Bearer " + token;
+    let body = opts.body;
+    if (body && !(body instanceof FormData) && typeof body === "object") {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(body);
+    }
+    const res = await fetch(path, { method: opts.method || "GET", headers, body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || data.message || `Request failed (${res.status})`);
+    return data;
+  }
+  function getChat(chatId) {
+    if (!window.Store) return null;
+    const st = Store.getState();
+    const id = chatId || st.activeChatId;
+    return (st.chats || []).find((c) => String(c.id) === String(id)) || null;
+  }
+  function syncStoreChat(updated) {
+    if (!updated || !window.Store) return;
+    const st = Store.getState();
+    const idx = (st.chats || []).findIndex((c) => String(c.id) === String(updated.id));
+    if (idx >= 0) st.chats[idx] = Object.assign({}, st.chats[idx], updated);
+    if (window.App && typeof window.App.renderAll === "function") window.App.renderAll();
+  }
+  function getShareLink(ch) {
+    const origin = window.location.origin.replace(/^https?:\/\//, "");
+    if (ch && ch.isPublic !== false && ch.username) {
+      return `${origin}/@${String(ch.username).replace(/^@/, "")}`;
+    }
+    if (ch && ch.inviteCode) return `${origin}/?join=${ch.inviteCode}`;
+    return `${origin}/`;
+  }
+  function getFullShareUrl(ch) {
+    const origin = window.location.origin;
+    if (ch && ch.isPublic !== false && ch.username) return `${origin}/@${String(ch.username).replace(/^@/, "")}`;
+    if (ch && ch.inviteCode) return `${origin}/?join=${ch.inviteCode}`;
+    return origin;
+  }
+  function copyText(txt, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast(msg || "Link copied")).catch(() => toast(msg || "Link copied"));
+    } else {
+      toast(msg || "Link copied");
+    }
+  }
+  function fmtNum(n) {
+    const x = Number(n || 0);
+    if (x >= 1000000) return (x / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+    if (x >= 1000) return (x / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+    return x.toLocaleString();
+  }
+  function fmtJoined(ts) {
+    if (!ts) return "subscriber";
+    try {
+      const d = new Date(ts);
+      const mon = d.toLocaleString(undefined, { month: "short" });
+      const day = d.getDate();
+      const tm = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      return `joined ${mon} ${day} at ${tm}`;
+    } catch (_) { return "subscriber"; }
+  }
+  function fmtAdShort(sec) {
+    sec = Number(sec || 0);
+    if (sec <= 0) return "Off";
+    if (sec === 86400) return "1 day";
+    if (sec === 604800) return "1 week";
+    if (sec === 2592000) return "1 month";
+    if (sec < 3600) return `${Math.max(1, Math.round(sec / 60))}m`;
+    if (sec < 86400) return `${Math.max(1, Math.round(sec / 3600))}h`;
+    return `${Math.max(1, Math.round(sec / 86400))}d`;
+  }
+  async function uploadAvatarFile(file) {
+    let f = file;
+    if (window.TCPhotoCropper && typeof window.TCPhotoCropper.openAvatarEditor === "function") {
+      try {
+        const edited = await window.TCPhotoCropper.openAvatarEditor(file, { title: "Crop Channel Photo" });
+        if (edited) f = edited;
+      } catch (_) {}
+    }
+    const fd = new FormData();
+    fd.append("file", f);
+    const up = await api("/api/upload", { method: "POST", body: fd });
+    return up.url || (up.attachment && up.attachment.src) || "";
+  }
+
+  // Screen stack manager so Back works natively across Profile -> Edit -> Subscribers
+  const stack = [];
+  function pushScreen(id, html) {
+    const old = document.getElementById(id);
+    if (old) old.remove();
+    const el = document.createElement("div");
+    el.id = id;
+    el.className = "tc-tgch-screen";
+    el.style.zIndex = String(100020 + stack.length * 4);
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    stack.push(el);
+    requestAnimationFrame(() => el.classList.add("is-open"));
+    return el;
+  }
+  function popScreen(el) {
+    if (!el) return;
+    el.classList.remove("is-open");
+    const i = stack.indexOf(el);
+    if (i >= 0) stack.splice(i, 1);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 240);
+  }
+  function closeAllScreens() {
+    while (stack.length) {
+      const el = stack.pop();
+      if (el && el.parentNode) el.remove();
+    }
+  }
+
+  // ==================== 1. NATIVE 2-STEP NEW CHANNEL WIZARD ====================
+  function openNewChannelWizard() {
+    const state = { step: 1, title: "", description: "", avatarUrl: "", isPublic: true, username: "" };
+    const scr = pushScreen("tc-tgch-wizard-scr", "");
+
+    function render() {
+      if (state.step === 1) {
+        scr.innerHTML = `
+          <div class="tc-tgch-bar">
+            <button type="button" class="tc-tgch-bar-btn" id="tcWBack">${I.back}</button>
+            <div class="tc-tgch-bar-title">New Channel</div>
+            <button type="button" class="tc-tgch-bar-btn" id="tcWNext">${I.check}</button>
+          </div>
+          <div class="tc-tgch-scroll tc-tgch-wiz-body">
+            <div class="tc-tgch-wiz-top">
+              <button type="button" class="tc-tgch-cam-btn" id="tcWCam" title="Set Channel Photo">
+                ${state.avatarUrl ? `<img src="${esc(state.avatarUrl)}" alt="" />` : I.camPlus}
+              </button>
+              <input type="file" id="tcWFile" accept="image/*" style="display:none;" />
+              <div class="tc-tgch-line-wrap">
+                <input type="text" id="tcWTitle" class="tc-tgch-line-inp" placeholder="Channel name" maxlength="80" value="${esc(state.title)}" autocomplete="off" />
+                <button type="button" class="tc-tgch-emoji-btn" id="tcWEmoji" title="Add emoji">${I.emoji}</button>
+              </div>
+            </div>
+            <div class="tc-tgch-desc-wrap">
+              <input type="text" id="tcWDesc" class="tc-tgch-line-inp sub" placeholder="Description" maxlength="250" value="${esc(state.description)}" autocomplete="off" />
+              <div class="tc-tgch-helper">You can provide an optional description for your channel.</div>
+            </div>
+          </div>
+        `;
+        const titleInp = scr.querySelector("#tcWTitle");
+        const descInp = scr.querySelector("#tcWDesc");
+        setTimeout(() => titleInp && titleInp.focus(), 60);
+        scr.querySelector("#tcWBack").onclick = () => popScreen(scr);
+        scr.querySelector("#tcWCam").onclick = () => scr.querySelector("#tcWFile").click();
+        scr.querySelector("#tcWEmoji").onclick = () => {
+          const picks = ["??", "??", "??", "?", "??", "??", "??"];
+          titleInp.value = (titleInp.value + " " + picks[Math.floor(Math.random() * picks.length)]).trim();
+          state.title = titleInp.value;
+          titleInp.focus();
+        };
+        scr.querySelector("#tcWFile").onchange = async (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          toast("Uploading photo...");
+          try {
+            const url = await uploadAvatarFile(f);
+            if (url) { state.avatarUrl = url; render(); toast("Photo set"); }
+          } catch (err) { toast(err.message || "Upload failed"); }
+        };
+        const goNext = () => {
+          state.title = (titleInp.value || "").trim();
+          state.description = (descInp.value || "").trim();
+          if (!state.title) { toast("Enter a channel name"); titleInp.focus(); return; }
+          state.step = 2;
+          render();
+        };
+        scr.querySelector("#tcWNext").onclick = goNext;
+        titleInp.onkeydown = (e) => { if (e.key === "Enter") goNext(); };
+      } else {
+        const hostPrefix = window.location.host.replace(/^www\./, "") + "/@";
+        scr.innerHTML = `
+          <div class="tc-tgch-bar">
+            <button type="button" class="tc-tgch-bar-btn" id="tcWBack2">${I.back}</button>
+            <div class="tc-tgch-bar-title">Channel Settings</div>
+            <button type="button" class="tc-tgch-bar-btn" id="tcWCreate">${I.check}</button>
+          </div>
+          <div class="tc-tgch-scroll">
+            <div class="tc-tgch-block">
+              <div class="tc-tgch-sec-lbl">Channel type</div>
+              <label class="tc-tgch-radio-row" data-pub="1">
+                <span class="tc-tgch-radio ${state.isPublic ? "on" : ""}"></span>
+                <div class="tc-tgch-radio-txt">
+                  <div class="tc-tgch-radio-title">Public Channel</div>
+                  <div class="tc-tgch-radio-sub">Public channels can be found in search, anyone can join them.</div>
+                </div>
+              </label>
+              <label class="tc-tgch-radio-row" data-pub="0">
+                <span class="tc-tgch-radio ${!state.isPublic ? "on" : ""}"></span>
+                <div class="tc-tgch-radio-txt">
+                  <div class="tc-tgch-radio-title">Private Channel</div>
+                  <div class="tc-tgch-radio-sub">Private channels can only be joined via invite link.</div>
+                </div>
+              </label>
+            </div>
+            <div class="tc-tgch-gap"></div>
+            ${state.isPublic ? `
+              <div class="tc-tgch-block">
+                <div class="tc-tgch-sec-lbl">Public link</div>
+                <div class="tc-tgch-link-input-row">
+                  <span class="tc-tgch-link-prefix">${esc(hostPrefix)}</span>
+                  <input type="text" id="tcWUser" class="tc-tgch-link-inp" placeholder="link" maxlength="32" value="${esc(state.username)}" autocomplete="off" />
+                </div>
+                <div id="tcWUserErr" class="tc-tgch-err"></div>
+              </div>
+              <div class="tc-tgch-helper pad">
+                If you set a public link, other people will be able to find and join your channel.<br/><br/>
+                You can use a?z, 0?9 and underscores.<br/>Minimum length is 5 characters.
+              </div>
+            ` : `
+              <div class="tc-tgch-block">
+                <div class="tc-tgch-sec-lbl">Invite Link</div>
+                <div class="tc-tgch-priv-box">Private invite link will be generated automatically after creating the channel.</div>
+              </div>
+              <div class="tc-tgch-helper pad">People can join your private channel by following this invite link. You can revoke it anytime.</div>
+            `}
+          </div>
+        `;
+        scr.querySelector("#tcWBack2").onclick = () => { state.step = 1; render(); };
+        scr.querySelectorAll(".tc-tgch-radio-row").forEach((r) => {
+          r.onclick = () => { state.isPublic = r.dataset.pub === "1"; render(); };
+        });
+        const uInp = scr.querySelector("#tcWUser");
+        const uErr = scr.querySelector("#tcWUserErr");
+        if (uInp) {
+          uInp.oninput = () => {
+            state.username = uInp.value.replace(/[^a-zA-Z0-9_]/g, "");
+            if (uInp.value !== state.username) uInp.value = state.username;
+            if (state.username && state.username.length < 5) {
+              uErr.textContent = "A username must have at least 5 characters.";
+            } else {
+              uErr.textContent = "";
+            }
+          };
+        }
+        const createBtn = scr.querySelector("#tcWCreate");
+        createBtn.onclick = async () => {
+          if (state.isPublic && state.username && state.username.length < 5) {
+            toast("Public link must be at least 5 characters");
+            return;
+          }
+          createBtn.disabled = true;
+          try {
+            const res = await api("/api/chats/channel", {
+              method: "POST",
+              body: {
+                title: state.title,
+                username: state.isPublic ? (state.username || "") : "",
+                description: state.description,
+                avatarUrl: state.avatarUrl,
+                isPublic: state.isPublic
+              }
+            });
+            popScreen(scr);
+            if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") await window.LiveBridge.syncAll();
+            const cid = res && res.chat && res.chat.id;
+            if (cid && window.App && typeof window.App.openChat === "function") window.App.openChat(String(cid));
+            toast("Channel created!");
+          } catch (err) {
+            createBtn.disabled = false;
+            toast(err.message || "Could not create channel");
+          }
+        };
+      }
+    }
+    render();
+  }
+
+  // ==================== 2. 3-DOTS POPUP MENU + AUTO-DELETE SUBMENU ====================
+  function openChannelPopupMenu(chatId, anchorEl, onUpdated) {
+    const old = document.getElementById("tc-tgch-pop-backdrop");
+    if (old) old.remove();
+
+    const chat = getChat(chatId);
+    if (!chat) return;
+    const isAdmin = chat.role === "owner" || chat.role === "admin";
+    const isOwner = chat.role === "owner";
+
+    const bd = document.createElement("div");
+    bd.id = "tc-tgch-pop-backdrop";
+    bd.className = "tc-tgch-pop-backdrop";
+    const pop = document.createElement("div");
+    pop.className = "tc-tgch-pop-card";
+    bd.appendChild(pop);
+    document.body.appendChild(bd);
+
+    const close = () => bd.remove();
+    bd.onclick = (e) => { if (e.target === bd) close(); };
+
+    let currentAdSec = Number(chat.autoDeleteSeconds || 0);
+    api(`/api/chats/${chat.id}/channel-details`).then((d) => {
+      if (d && d.channel) {
+        currentAdSec = Number(d.channel.autoDeleteSeconds || 0);
+        const badge = pop.querySelector("#tcPopAdSub");
+        if (badge) badge.textContent = currentAdSec > 0 ? fmtAdShort(currentAdSec) : "";
+      }
+    }).catch(() => {});
+
+    function renderMain() {
+      pop.innerHTML = `
+        ${isAdmin ? `
+          <button type="button" class="tc-tgch-pop-item" id="tcPopAd">
+            <span class="tc-tgch-pop-ic">${I.timer}</span>
+            <span class="tc-tgch-pop-lbl">Auto-Delete</span>
+            <span class="tc-tgch-pop-meta" id="tcPopAdSub">${currentAdSec > 0 ? esc(fmtAdShort(currentAdSec)) : ""}</span>
+            <span class="tc-tgch-pop-chev">${I.chev}</span>
+          </button>
+          <button type="button" class="tc-tgch-pop-item" id="tcPopStats">
+            <span class="tc-tgch-pop-ic">${I.stats}</span>
+            <span class="tc-tgch-pop-lbl">Statistics</span>
+          </button>
+        ` : ""}
+        <button type="button" class="tc-tgch-pop-item" id="tcPopShare">
+          <span class="tc-tgch-pop-ic">${I.share}</span>
+          <span class="tc-tgch-pop-lbl">Share</span>
+        </button>
+        <button type="button" class="tc-tgch-pop-item" id="tcPopInfo">
+          <span class="tc-tgch-pop-ic">${I.discuss}</span>
+          <span class="tc-tgch-pop-lbl">Channel Info</span>
+        </button>
+        <div class="tc-tgch-pop-div"></div>
+        ${!isOwner ? `
+          <button type="button" class="tc-tgch-pop-item" id="tcPopLeave">
+            <span class="tc-tgch-pop-ic">${I.leave}</span>
+            <span class="tc-tgch-pop-lbl">Leave Channel</span>
+          </button>
+        ` : ""}
+        ${isOwner ? `
+          <button type="button" class="tc-tgch-pop-item danger" id="tcPopDel">
+            <span class="tc-tgch-pop-ic">${I.trash}</span>
+            <span class="tc-tgch-pop-lbl">Delete Channel</span>
+          </button>
+        ` : ""}
+      `;
+      const adBtn = pop.querySelector("#tcPopAd");
+      if (adBtn) adBtn.onclick = () => renderAutoDelete();
+      const stBtn = pop.querySelector("#tcPopStats");
+      if (stBtn) stBtn.onclick = () => { close(); openChannelStats(chat.id); };
+      pop.querySelector("#tcPopShare").onclick = () => {
+        copyText(getFullShareUrl(chat), "Channel link copied!");
+        close();
+      };
+      pop.querySelector("#tcPopInfo").onclick = () => { close(); openChannelProfile(chat.id); };
+      const lvBtn = pop.querySelector("#tcPopLeave");
+      if (lvBtn) lvBtn.onclick = async () => {
+        if (!confirm(`Leave "${chat.name}"?`)) return;
+        close();
+        try {
+          await api(`/api/chats/${chat.id}/leave`, { method: "POST" });
+          closeAllScreens();
+          if (window.LiveBridge) await window.LiveBridge.syncAll();
+          toast("Left channel");
+        } catch (err) { toast(err.message || "Failed"); }
+      };
+      const delBtn = pop.querySelector("#tcPopDel");
+      if (delBtn) delBtn.onclick = async () => {
+        if (!confirm(`Delete "${chat.name}" permanently for all subscribers?`)) return;
+        close();
+        try {
+          await api(`/api/chats/${chat.id}`, { method: "DELETE" });
+          closeAllScreens();
+          if (window.LiveBridge) await window.LiveBridge.syncAll();
+          toast("Channel deleted");
+        } catch (err) { toast(err.message || "Failed"); }
+      };
+    }
+
+    function renderAutoDelete() {
+      const opts = [
+        { sec: 0, badge: "OFF", label: "Off" },
+        { sec: 86400, badge: "1D", label: "1 day" },
+        { sec: 604800, badge: "1W", label: "1 week" },
+        { sec: 2592000, badge: "1M", label: "1 month" }
+      ];
+      pop.innerHTML = `
+        <button type="button" class="tc-tgch-pop-item" id="tcAdBack">
+          <span class="tc-tgch-pop-ic">${I.back}</span>
+          <span class="tc-tgch-pop-lbl">Back</span>
+        </button>
+        ${opts.map((o) => `
+          <button type="button" class="tc-tgch-pop-item ${currentAdSec === o.sec ? "active" : ""}" data-ad-sec="${o.sec}">
+            <span class="tc-tgch-ad-badge">${o.badge}</span>
+            <span class="tc-tgch-pop-lbl">${o.label}</span>
+            ${currentAdSec === o.sec ? `<span class="tc-tgch-pop-chk">${I.check}</span>` : ""}
+          </button>
+        `).join("")}
+        <button type="button" class="tc-tgch-pop-item" id="tcAdCustom">
+          <span class="tc-tgch-pop-ic">${I.sliders}</span>
+          <span class="tc-tgch-pop-lbl">Custom</span>
+        </button>
+        <div class="tc-tgch-pop-note">Automatically delete new messages sent in this chat after a certain period of time.</div>
+      `;
+      pop.querySelector("#tcAdBack").onclick = () => renderMain();
+      const applySec = async (sec) => {
+        close();
+        try {
+          const res = await api(`/api/chats/${chat.id}/auto-delete`, { method: "POST", body: { seconds: sec } });
+          chat.autoDeleteSeconds = res.autoDeleteSeconds;
+          if (onUpdated) onUpdated(res.autoDeleteSeconds);
+          toast(sec > 0 ? `Auto-delete set to ${res.label}` : "Auto-delete turned off");
+        } catch (err) { toast(err.message || "Failed to set Auto-Delete"); }
+      };
+      pop.querySelectorAll("[data-ad-sec]").forEach((b) => {
+        b.onclick = () => applySec(Number(b.dataset.adSec));
+      });
+      pop.querySelector("#tcAdCustom").onclick = () => {
+        const hrs = prompt("Auto-delete after how many hours? (Enter 0 to turn off)", "48");
+        if (hrs === null) return;
+        const n = Math.max(0, Math.round(Number(hrs) * 3600));
+        if (!Number.isFinite(n)) return;
+        applySec(n);
+      };
+    }
+
+    renderMain();
+  }
+
+  // ==================== 3. CHANNEL PROFILE / INFO SCREEN ====================
+  async function openChannelProfile(chatId) {
+    const baseChat = getChat(chatId);
+    if (!baseChat) return;
+
+    const scr = pushScreen("tc-tgch-profile-scr", `<div class="tc-tgch-loading">Loading channel...</div>`);
+
+    async function loadAndRender() {
+      let data = null;
+      try {
+        data = await api(`/api/chats/${baseChat.id}/channel-details`);
+      } catch (err) {
+        scr.innerHTML = `<div class="tc-tgch-bar"><button type="button" class="tc-tgch-bar-btn" id="tcPBack">${I.back}</button><div class="tc-tgch-bar-title">Channel Info</div></div><div class="tc-tgch-loading">${esc(err.message || "Failed to load")}</div>`;
+        scr.querySelector("#tcPBack").onclick = () => popScreen(scr);
+        return;
+      }
+
+      const ch = data.channel;
+      const media = data.sharedMedia || [];
+      const isAdmin = ch.role === "owner" || ch.role === "admin";
+      const linkText = getShareLink(ch);
+
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcPBack">${I.back}</button>
+          <div class="tc-tgch-pill-group">
+            ${isAdmin ? `<button type="button" class="tc-tgch-pill-btn" id="tcPEdit" title="Edit Channel">${I.edit}</button>` : ""}
+            <button type="button" class="tc-tgch-pill-btn" id="tcPMore" title="More">${I.dots}</button>
+          </div>
+        </div>
+
+        <div class="tc-tgch-scroll tc-tgch-prof-scroll">
+          <div class="tc-tgch-prof-hero">
+            <div class="tc-tgch-prof-av" style="background:${esc(ch.avatarColor)}">
+              ${ch.avatarUrl ? `<img src="${esc(ch.avatarUrl)}" alt="" referrerpolicy="no-referrer" />` : esc(ch.initials)}
+            </div>
+            <div class="tc-tgch-prof-name">${esc(ch.title)}</div>
+            <div class="tc-tgch-prof-sub">${ch.isPublic ? "public channel" : "private channel"}</div>
+            ${ch.description ? `<div class="tc-tgch-prof-desc">${esc(ch.description)}</div>` : ""}
+          </div>
+
+          <div class="tc-tgch-act-grid">
+            <button type="button" class="tc-tgch-act-card" id="tcActLive">
+              ${I.live}<span>Live Stream</span>
+            </button>
+            <button type="button" class="tc-tgch-act-card" id="tcActMute">
+              ${ch.muted ? I.bellOff : I.bell}<span>${ch.muted ? "Unmute" : "Mute"}</span>
+            </button>
+            <button type="button" class="tc-tgch-act-card" id="tcActDiscuss">
+              ${I.discuss}<span>Discuss</span>
+            </button>
+            <button type="button" class="tc-tgch-act-card" id="tcActStory">
+              ${I.story}<span>${isAdmin ? "New Post" : "Share"}</span>
+            </button>
+          </div>
+
+          <div class="tc-tgch-card tc-tgch-link-card" id="tcPLinkCard">
+            <div class="tc-tgch-link-meta">
+              <div class="tc-tgch-link-val">${esc(linkText)}</div>
+              <div class="tc-tgch-link-sub">Invite Link</div>
+            </div>
+            <button type="button" class="tc-tgch-qr-btn" id="tcPQr" title="Show QR">${I.qr}</button>
+          </div>
+
+          <div class="tc-tgch-card tc-tgch-list-card">
+            <button type="button" class="tc-tgch-row" id="tcRowSubs">
+              <span class="tc-tgch-row-ic">${I.users}</span>
+              <span class="tc-tgch-row-lbl">Subscribers</span>
+              <span class="tc-tgch-row-val">${ch.subscriberCount.toLocaleString()}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcRowAdmins">
+              <span class="tc-tgch-row-ic">${I.shield}</span>
+              <span class="tc-tgch-row-lbl">Administrators</span>
+              <span class="tc-tgch-row-val">${ch.adminCount.toLocaleString()}</span>
+            </button>
+            ${isAdmin ? `
+              <button type="button" class="tc-tgch-row" id="tcRowSettings">
+                <span class="tc-tgch-row-ic">${I.sliders}</span>
+                <span class="tc-tgch-row-lbl">Channel Settings</span>
+              </button>
+            ` : ""}
+          </div>
+
+          <div class="tc-tgch-media-sec">
+            <div class="tc-tgch-media-pill-wrap">
+              <span class="tc-tgch-media-pill">Shared Media</span>
+            </div>
+            ${media.length ? `
+              <div class="tc-tgch-media-grid">
+                ${media.map((m) => `
+                  <div class="tc-tgch-media-tile" data-media-src="${esc(m.src)}" data-media-type="${esc(m.type)}">
+                    ${m.type === "video"
+                      ? `<video src="${esc(m.src)}" muted playsinline preload="metadata"></video><span class="tc-tgch-vid-tag">VIDEO</span>`
+                      : `<img src="${esc(m.src)}" loading="lazy" alt="" />`}
+                  </div>
+                `).join("")}
+              </div>
+            ` : `<div class="tc-tgch-media-empty">No shared media yet</div>`}
+          </div>
+        </div>
+      `;
+
+      scr.querySelector("#tcPBack").onclick = () => popScreen(scr);
+      const editBtn = scr.querySelector("#tcPEdit");
+      if (editBtn) editBtn.onclick = () => openEditChannelScreen(ch.id, loadAndRender);
+      scr.querySelector("#tcPMore").onclick = (e) => openChannelPopupMenu(ch.id, e.currentTarget, loadAndRender);
+
+      scr.querySelector("#tcActLive").onclick = () => toast("Live Streams coming soon!");
+      scr.querySelector("#tcActMute").onclick = async () => {
+        if (window.Store && typeof Store.toggleMute === "function") {
+          Store.toggleMute(ch.id);
+          setTimeout(loadAndRender, 250);
+        }
+      };
+      scr.querySelector("#tcActDiscuss").onclick = () => {
+        popScreen(scr);
+        const lastBar = Array.from(document.querySelectorAll("#messages-container .ch-comments-bar")).pop();
+        if (lastBar) lastBar.click();
+        else toast(ch.commentsEnabled ? "Tap 'Leave a comment' on any post" : "Comments are turned off");
+      };
+      scr.querySelector("#tcActStory").onclick = () => {
+        if (isAdmin) {
+          popScreen(scr);
+          const inp = document.getElementById("message-input");
+          if (inp) inp.focus();
+        } else {
+          copyText(getFullShareUrl(ch), "Channel link copied!");
+        }
+      };
+      scr.querySelector("#tcPLinkCard").onclick = (e) => {
+        if (e.target.closest("#tcPQr")) return;
+        copyText(getFullShareUrl(ch), "Invite link copied!");
+      };
+      scr.querySelector("#tcPQr").onclick = () => {
+        const url = getFullShareUrl(ch);
+        const qrScr = pushScreen("tc-tgch-qr-scr", `
+          <div class="tc-tgch-float-bar">
+            <button type="button" class="tc-tgch-pill-btn" id="tcQrBack">${I.back}</button>
+            <div class="tc-tgch-bar-title center">Channel QR Code</div>
+            <div style="width:42px;"></div>
+          </div>
+          <div class="tc-tgch-qr-center">
+            <div class="tc-tgch-qr-card">
+              <img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}" alt="QR" />
+              <div class="tc-tgch-qr-name">${esc(ch.title)}</div>
+              <div class="tc-tgch-qr-url">${esc(linkText)}</div>
+              <button type="button" class="tc-tgch-green-btn" id="tcQrCopy">Copy Invite Link</button>
+            </div>
+          </div>
+        `);
+        qrScr.querySelector("#tcQrBack").onclick = () => popScreen(qrScr);
+        qrScr.querySelector("#tcQrCopy").onclick = () => copyText(url, "Link copied!");
+      };
+
+      scr.querySelector("#tcRowSubs").onclick = () => openSubscribersScreen(ch.id, "all", loadAndRender);
+      scr.querySelector("#tcRowAdmins").onclick = () => openSubscribersScreen(ch.id, "admins", loadAndRender);
+      const setRow = scr.querySelector("#tcRowSettings");
+      if (setRow) setRow.onclick = () => openEditChannelScreen(ch.id, loadAndRender);
+
+      scr.querySelectorAll(".tc-tgch-media-tile").forEach((tile) => {
+        tile.onclick = () => window.open(tile.dataset.mediaSrc, "_blank");
+      });
+    }
+
+    loadAndRender();
+  }
+
+  // ==================== 4. EDIT CHANNEL SCREEN ====================
+  async function openEditChannelScreen(chatId, onSaved) {
+    const scr = pushScreen("tc-tgch-edit-scr", `<div class="tc-tgch-loading">Loading settings...</div>`);
+    let data = null;
+    try {
+      data = await api(`/api/chats/${chatId}/channel-details`);
+    } catch (err) {
+      toast(err.message || "Could not load channel settings");
+      popScreen(scr);
+      return;
+    }
+
+    const ch = data.channel;
+    const isOwner = ch.role === "owner";
+    const draft = {
+      title: ch.title,
+      description: ch.description,
+      avatarUrl: ch.avatarUrl,
+      isPublic: ch.isPublic,
+      username: ch.username,
+      commentsEnabled: ch.commentsEnabled,
+      signMessages: ch.signMessages,
+      protectContent: ch.protectContent,
+      reactionsEnabled: ch.reactionsEnabled,
+      welcomeMessage: ch.welcomeMessage || "",
+      autoDeleteSeconds: ch.autoDeleteSeconds || 0
+    };
+
+    function render() {
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcEBack">${I.back}</button>
+          <div class="tc-tgch-bar-title center">Edit</div>
+          <button type="button" class="tc-tgch-pill-btn text" id="tcESave">Save</button>
+        </div>
+
+        <div class="tc-tgch-scroll tc-tgch-edit-scroll">
+          <div class="tc-tgch-card tc-tgch-edit-card">
+            <div class="tc-tgch-edit-head">
+              <div class="tc-tgch-edit-av" style="background:${esc(ch.avatarColor)}">
+                ${draft.avatarUrl ? `<img src="${esc(draft.avatarUrl)}" alt="" />` : esc(ch.initials)}
+              </div>
+              <div class="tc-tgch-line-wrap">
+                <input type="text" id="tcETitle" class="tc-tgch-line-inp" value="${esc(draft.title)}" maxlength="80" placeholder="Channel name" />
+              </div>
+            </div>
+            <button type="button" class="tc-tgch-row accent" id="tcESetPhoto">
+              <span class="tc-tgch-row-ic">${I.camPlus}</span>
+              <span class="tc-tgch-row-lbl">Set Photo</span>
+            </button>
+            <input type="file" id="tcEFile" accept="image/*" style="display:none;" />
+            <div class="tc-tgch-edit-desc">
+              <input type="text" id="tcEDesc" class="tc-tgch-plain-inp" value="${esc(draft.description)}" maxlength="250" placeholder="Description (optional)" />
+            </div>
+          </div>
+
+          <div class="tc-tgch-card tc-tgch-list-card">
+            <button type="button" class="tc-tgch-row" id="tcEType">
+              <span class="tc-tgch-row-ic">${I.mega}</span>
+              <span class="tc-tgch-row-lbl">Channel Type</span>
+              <span class="tc-tgch-row-val">${draft.isPublic ? "Public" : "Private"}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcEDiscuss">
+              <span class="tc-tgch-row-ic">${I.discuss}</span>
+              <span class="tc-tgch-row-lbl">Discussion & Comments</span>
+              <span class="tc-tgch-row-val">${draft.commentsEnabled ? "On" : "Off"}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcEAd">
+              <span class="tc-tgch-row-ic">${I.timer}</span>
+              <span class="tc-tgch-row-lbl">Auto-Delete Messages</span>
+              <span class="tc-tgch-row-val">${esc(fmtAdShort(draft.autoDeleteSeconds))}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcEProtect">
+              <span class="tc-tgch-row-ic">${I.lock}</span>
+              <span class="tc-tgch-row-lbl">Protect Content</span>
+              <span class="tc-tgch-row-val">${draft.protectContent ? "On" : "Off"}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcESign">
+              <span class="tc-tgch-row-ic">${I.edit}</span>
+              <span class="tc-tgch-row-lbl">Sign Messages</span>
+              <span class="tc-tgch-row-val">${draft.signMessages ? "On" : "Off"}</span>
+            </button>
+          </div>
+
+          <div class="tc-tgch-card tc-tgch-list-card">
+            <button type="button" class="tc-tgch-row" id="tcEReact">
+              <span class="tc-tgch-row-ic">${I.heart}</span>
+              <span class="tc-tgch-row-lbl">Reactions</span>
+              <span class="tc-tgch-row-val">${draft.reactionsEnabled ? "All" : "Off"}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcEWelcome">
+              <span class="tc-tgch-row-ic">${I.wave}</span>
+              <span class="tc-tgch-row-lbl">Welcome Message</span>
+              <span class="tc-tgch-row-val">${draft.welcomeMessage ? "On" : "Off"}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcEAdmins">
+              <span class="tc-tgch-row-ic">${I.shield}</span>
+              <span class="tc-tgch-row-lbl">Administrators</span>
+              <span class="tc-tgch-row-val">${ch.adminCount}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcESubs">
+              <span class="tc-tgch-row-ic">${I.users}</span>
+              <span class="tc-tgch-row-lbl">Subscribers</span>
+              <span class="tc-tgch-row-val">${ch.subscriberCount}</span>
+            </button>
+            <button type="button" class="tc-tgch-row" id="tcEStats">
+              <span class="tc-tgch-row-ic">${I.stats}</span>
+              <span class="tc-tgch-row-lbl">Statistics</span>
+            </button>
+          </div>
+
+          ${isOwner ? `
+            <div class="tc-tgch-card tc-tgch-list-card">
+              <button type="button" class="tc-tgch-row danger" id="tcEDel">
+                <span class="tc-tgch-row-lbl">Delete Channel</span>
+              </button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+
+      const titleInp = scr.querySelector("#tcETitle");
+      const descInp = scr.querySelector("#tcEDesc");
+      titleInp.oninput = () => { draft.title = titleInp.value; };
+      descInp.oninput = () => { draft.description = descInp.value; };
+
+      scr.querySelector("#tcEBack").onclick = () => popScreen(scr);
+      scr.querySelector("#tcESetPhoto").onclick = () => scr.querySelector("#tcEFile").click();
+      scr.querySelector("#tcEFile").onchange = async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        toast("Uploading photo...");
+        try {
+          const url = await uploadAvatarFile(f);
+          if (url) { draft.avatarUrl = url; render(); toast("Photo updated ? tap Save"); }
+        } catch (err) { toast(err.message || "Upload failed"); }
+      };
+
+      scr.querySelector("#tcEType").onclick = () => {
+        const nextPub = !draft.isPublic;
+        if (nextPub) {
+          const u = prompt("Enter public channel username (min 5 chars, a-z 0-9 _):", draft.username || "");
+          if (u === null) return;
+          const clean = u.replace(/[^a-zA-Z0-9_]/g, "");
+          if (clean && clean.length < 5) { toast("Username must be at least 5 characters"); return; }
+          draft.username = clean;
+        }
+        draft.isPublic = nextPub;
+        render();
+      };
+      scr.querySelector("#tcEDiscuss").onclick = () => { draft.commentsEnabled = !draft.commentsEnabled; render(); };
+      scr.querySelector("#tcEProtect").onclick = () => { draft.protectContent = !draft.protectContent; render(); };
+      scr.querySelector("#tcESign").onclick = () => { draft.signMessages = !draft.signMessages; render(); };
+      scr.querySelector("#tcEReact").onclick = () => { draft.reactionsEnabled = !draft.reactionsEnabled; render(); };
+      scr.querySelector("#tcEWelcome").onclick = () => {
+        const w = prompt("Enter welcome message for new subscribers (leave empty to turn Off):", draft.welcomeMessage || "");
+        if (w === null) return;
+        draft.welcomeMessage = w.trim();
+        render();
+      };
+      scr.querySelector("#tcEAd").onclick = (e) => {
+        openChannelPopupMenu(ch.id, e.currentTarget, (sec) => { draft.autoDeleteSeconds = sec; render(); });
+      };
+      scr.querySelector("#tcEAdmins").onclick = () => openSubscribersScreen(ch.id, "admins", onSaved);
+      scr.querySelector("#tcESubs").onclick = () => openSubscribersScreen(ch.id, "all", onSaved);
+      scr.querySelector("#tcEStats").onclick = () => openChannelStats(ch.id);
+
+      const delBtn = scr.querySelector("#tcEDel");
+      if (delBtn) delBtn.onclick = async () => {
+        if (!confirm(`Delete "${draft.title}" permanently?`)) return;
+        try {
+          await api(`/api/chats/${ch.id}`, { method: "DELETE" });
+          closeAllScreens();
+          if (window.LiveBridge) await window.LiveBridge.syncAll();
+          toast("Channel deleted");
+        } catch (err) { toast(err.message || "Delete failed"); }
+      };
+
+      const saveBtn = scr.querySelector("#tcESave");
+      saveBtn.onclick = async () => {
+        if (!draft.title.trim()) { toast("Channel name cannot be empty"); return; }
+        saveBtn.disabled = true;
+        try {
+          const res = await api(`/api/chats/${ch.id}/profile`, {
+            method: "PUT",
+            body: {
+              title: draft.title.trim(),
+              description: draft.description.trim(),
+              avatarUrl: draft.avatarUrl,
+              username: draft.isPublic ? (draft.username || "") : "",
+              isPublic: draft.isPublic,
+              commentsEnabled: draft.commentsEnabled,
+              signMessages: draft.signMessages,
+              protectContent: draft.protectContent,
+              reactionsEnabled: draft.reactionsEnabled,
+              welcomeMessage: draft.welcomeMessage
+            }
+          });
+          if (res.chat) syncStoreChat(res.chat);
+          toast("Channel saved!");
+          popScreen(scr);
+          if (onSaved) onSaved();
+        } catch (err) {
+          saveBtn.disabled = false;
+          toast(err.message || "Could not save changes");
+        }
+      };
+    }
+
+    render();
+  }
+
+  // ==================== 5. SUBSCRIBERS / ADMINISTRATORS SCREEN ====================
+  async function openSubscribersScreen(chatId, mode = "all", onChanged) {
+    const scr = pushScreen("tc-tgch-subs-scr", `<div class="tc-tgch-loading">Loading subscribers...</div>`);
+    let searchOpen = false;
+    let query = "";
+    let data = null;
+
+    async function load() {
+      try {
+        data = await api(`/api/chats/${chatId}/channel-details`);
+        render();
+      } catch (err) {
+        toast(err.message || "Failed to load subscribers");
+        popScreen(scr);
+      }
+    }
+
+    function memberRowHtml(m, canManage, isOwner) {
+      const subText = m.online
+        ? `<span class="tc-tgch-online">online</span>`
+        : (m.role === "owner" ? "owner" : (m.role === "admin" ? "admin" : esc(fmtJoined(m.joinedAt))));
+      return `
+        <div class="tc-tgch-sub-row" data-uid="${m.id}">
+          <div class="tc-tgch-sub-av" style="background:${esc(m.avatarColor)}">
+            ${m.avatarUrl ? `<img src="${esc(m.avatarUrl)}" alt="" referrerpolicy="no-referrer" />` : esc(m.initials)}
+          </div>
+          <div class="tc-tgch-sub-info">
+            <div class="tc-tgch-sub-name">${esc(m.name)} ${m.role === "owner" ? '<span class="tc-tgch-role-tag">owner</span>' : (m.role === "admin" ? '<span class="tc-tgch-role-tag">admin</span>' : "")}</div>
+            <div class="tc-tgch-sub-meta">${subText}</div>
+          </div>
+          ${canManage && m.role !== "owner" && (isOwner || m.role !== "admin") ? `
+            <button type="button" class="tc-tgch-sub-dots" data-sub-menu="${m.id}" title="Manage">${I.dots}</button>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function render() {
+      const ch = data.channel;
+      const isAdmin = ch.role === "owner" || ch.role === "admin";
+      const isOwner = ch.role === "owner";
+      const q = query.trim().toLowerCase();
+      let list = (data.members || []).filter((m) => {
+        if (mode === "admins" && m.role !== "owner" && m.role !== "admin") return false;
+        if (!q) return true;
+        return (m.name || "").toLowerCase().includes(q) || (m.username || "").toLowerCase().includes(q);
+      });
+      const contacts = list.filter((m) => m.isContact);
+      const others = list.filter((m) => !m.isContact);
+      const titleText = mode === "admins" ? "Administrators" : "Subscribers";
+
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcSBack">${I.back}</button>
+          ${searchOpen
+            ? `<input type="text" id="tcSSearchInp" class="tc-tgch-search-pill" placeholder="Search ${titleText.toLowerCase()}..." value="${esc(query)}" autocomplete="off" />`
+            : `<div class="tc-tgch-bar-title center">${titleText}</div>`}
+          <button type="button" class="tc-tgch-pill-btn" id="tcSSearchBtn">${I.search}</button>
+        </div>
+
+        <div class="tc-tgch-scroll tc-tgch-edit-scroll">
+          ${isAdmin && mode !== "admins" ? `
+            <div class="tc-tgch-card tc-tgch-list-card">
+              <button type="button" class="tc-tgch-row accent" id="tcSAdd">
+                <span class="tc-tgch-row-ic">${I.userPlus}</span>
+                <span class="tc-tgch-row-lbl">Add subscribers</span>
+              </button>
+              <button type="button" class="tc-tgch-row accent" id="tcSInvite">
+                <span class="tc-tgch-row-ic">${I.link}</span>
+                <span class="tc-tgch-row-lbl">Invite via Link</span>
+              </button>
+            </div>
+          ` : ""}
+
+          ${contacts.length ? `
+            <div class="tc-tgch-group-lbl">Contacts in this channel</div>
+            <div class="tc-tgch-card tc-tgch-list-card">
+              ${contacts.map((m) => memberRowHtml(m, isAdmin, isOwner)).join("")}
+            </div>
+          ` : ""}
+
+          ${others.length ? `
+            <div class="tc-tgch-group-lbl">${mode === "admins" ? "Channel Administrators" : (contacts.length ? "Other subscribers" : "Subscribers")}</div>
+            <div class="tc-tgch-card tc-tgch-list-card">
+              ${others.map((m) => memberRowHtml(m, isAdmin, isOwner)).join("")}
+            </div>
+          ` : (!contacts.length ? `<div class="tc-tgch-media-empty">No matching users</div>` : "")}
+        </div>
+      `;
+
+      scr.querySelector("#tcSBack").onclick = () => popScreen(scr);
+      scr.querySelector("#tcSSearchBtn").onclick = () => {
+        searchOpen = !searchOpen;
+        if (!searchOpen) query = "";
+        render();
+        if (searchOpen) { const i = scr.querySelector("#tcSSearchInp"); if (i) i.focus(); }
+      };
+      const sInp = scr.querySelector("#tcSSearchInp");
+      if (sInp) {
+        sInp.focus();
+        sInp.oninput = () => { query = sInp.value; render(); };
+      }
+
+      const invBtn = scr.querySelector("#tcSInvite");
+      if (invBtn) invBtn.onclick = () => copyText(getFullShareUrl(ch), "Invite link copied!");
+
+      const addBtn = scr.querySelector("#tcSAdd");
+      if (addBtn) addBtn.onclick = () => openAddSubscriberModal(ch.id, () => { load(); if (onChanged) onChanged(); });
+
+      scr.querySelectorAll("[data-sub-menu]").forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const uid = btn.dataset.subMenu;
+          const m = (data.members || []).find((x) => String(x.id) === String(uid));
+          if (!m) return;
+          const bd = document.createElement("div");
+          bd.className = "tc-tgch-pop-backdrop";
+          bd.innerHTML = `
+            <div class="tc-tgch-pop-card">
+              ${isOwner ? `
+                <button type="button" class="tc-tgch-pop-item" id="tcSubRole">
+                  <span class="tc-tgch-pop-ic">${I.shield}</span>
+                  <span class="tc-tgch-pop-lbl">${m.role === "admin" ? "Dismiss Admin" : "Promote to Admin"}</span>
+                </button>
+              ` : ""}
+              <button type="button" class="tc-tgch-pop-item danger" id="tcSubRem">
+                <span class="tc-tgch-pop-ic">${I.trash}</span>
+                <span class="tc-tgch-pop-lbl">Remove from channel</span>
+              </button>
+            </div>
+          `;
+          bd.onclick = (ev) => { if (ev.target === bd) bd.remove(); };
+          document.body.appendChild(bd);
+
+          const roleBtn = bd.querySelector("#tcSubRole");
+          if (roleBtn) roleBtn.onclick = async () => {
+            bd.remove();
+            try {
+              await api(`/api/chats/${ch.id}/members/${uid}/role`, {
+                method: "PUT",
+                body: { role: m.role === "admin" ? "member" : "admin" }
+              });
+              toast(m.role === "admin" ? "Admin dismissed" : "Promoted to admin");
+              load();
+              if (onChanged) onChanged();
+            } catch (err) { toast(err.message || "Failed"); }
+          };
+          bd.querySelector("#tcSubRem").onclick = async () => {
+            bd.remove();
+            try {
+              await api(`/api/chats/${ch.id}/members/${uid}`, { method: "DELETE" });
+              toast("Removed from channel");
+              load();
+              if (onChanged) onChanged();
+            } catch (err) { toast(err.message || "Failed"); }
+          };
+        };
+      });
+    }
+
+    load();
+  }
+
+  function openAddSubscriberModal(chatId, onAdded) {
+    const scr = pushScreen("tc-tgch-addsub-scr", `
+      <div class="tc-tgch-float-bar">
+        <button type="button" class="tc-tgch-pill-btn" id="tcAsBack">${I.back}</button>
+        <input type="text" id="tcAsInp" class="tc-tgch-search-pill" placeholder="Search users by name or @username..." autocomplete="off" />
+      </div>
+      <div class="tc-tgch-scroll tc-tgch-edit-scroll" id="tcAsList">
+        <div class="tc-tgch-media-empty">Type a name or @username to add</div>
+      </div>
+    `);
+    scr.querySelector("#tcAsBack").onclick = () => popScreen(scr);
+    const inp = scr.querySelector("#tcAsInp");
+    const listEl = scr.querySelector("#tcAsList");
+    setTimeout(() => inp.focus(), 60);
+    let timer = null;
+    inp.oninput = () => {
+      clearTimeout(timer);
+      const q = inp.value.trim();
+      if (!q) { listEl.innerHTML = '<div class="tc-tgch-media-empty">Type a name or @username to add</div>'; return; }
+      timer = setTimeout(async () => {
+        try {
+          const res = await api(`/api/search?q=${encodeURIComponent(q)}`);
+          const users = (res.users || []).slice(0, 20);
+          if (!users.length) { listEl.innerHTML = '<div class="tc-tgch-media-empty">No users found</div>'; return; }
+          listEl.innerHTML = `<div class="tc-tgch-card tc-tgch-list-card">${users.map((u) => `
+            <div class="tc-tgch-sub-row">
+              <div class="tc-tgch-sub-av" style="background:${esc(u.avatarColor || "#3390ec")}">
+                ${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="" />` : esc((u.name || "U").slice(0, 2).toUpperCase())}
+              </div>
+              <div class="tc-tgch-sub-info">
+                <div class="tc-tgch-sub-name">${esc(u.name || "User")}</div>
+                <div class="tc-tgch-sub-meta">${esc(u.username || "")}</div>
+              </div>
+              <button type="button" class="tc-tgch-add-pill" data-add-uid="${u.id}">Add</button>
+            </div>
+          `).join("")}</div>`;
+          listEl.querySelectorAll("[data-add-uid]").forEach((b) => {
+            b.onclick = async () => {
+              b.disabled = true;
+              try {
+                await api(`/api/chats/${chatId}/members`, { method: "POST", body: { userIds: [Number(b.dataset.addUid)] } });
+                b.textContent = "Added";
+                toast("Subscriber added!");
+                if (onAdded) onAdded();
+              } catch (err) {
+                b.disabled = false;
+                toast(err.message || "Could not add user");
+              }
+            };
+          });
+        } catch (err) {
+          listEl.innerHTML = `<div class="tc-tgch-media-empty">${esc(err.message || "Search error")}</div>`;
+        }
+      }, 240);
+    };
+  }
+
+  // ==================== 6. CHANNEL STATISTICS SCREEN ====================
+  async function openChannelStats(chatId) {
+    const scr = pushScreen("tc-tgch-stats-scr", `<div class="tc-tgch-loading">Loading statistics...</div>`);
+    try {
+      const st = await api(`/api/chats/${chatId}/stats`);
+      scr.innerHTML = `
+        <div class="tc-tgch-float-bar">
+          <button type="button" class="tc-tgch-pill-btn" id="tcStBack">${I.back}</button>
+          <div class="tc-tgch-bar-title center">Statistics</div>
+          <div style="width:42px;"></div>
+        </div>
+        <div class="tc-tgch-scroll tc-tgch-edit-scroll">
+          <div class="tc-tgch-stat-grid">
+            <div class="tc-tgch-stat-box"><div class="tc-tgch-stat-num">${fmtNum(st.subscribers)}</div><div class="tc-tgch-stat-lbl">Subscribers</div></div>
+            <div class="tc-tgch-stat-box"><div class="tc-tgch-stat-num">${fmtNum(st.totalPosts)}</div><div class="tc-tgch-stat-lbl">Total Posts</div></div>
+            <div class="tc-tgch-stat-box"><div class="tc-tgch-stat-num">${fmtNum(st.totalViews)}</div><div class="tc-tgch-stat-lbl">Total Views</div></div>
+            <div class="tc-tgch-stat-box"><div class="tc-tgch-stat-num">${fmtNum(st.avgViewsPerPost)}</div><div class="tc-tgch-stat-lbl">Avg Views/Post</div></div>
+            <div class="tc-tgch-stat-box"><div class="tc-tgch-stat-num">${fmtNum(st.totalComments)}</div><div class="tc-tgch-stat-lbl">Comments</div></div>
+            <div class="tc-tgch-stat-box"><div class="tc-tgch-stat-num">${fmtNum(st.totalReactions)}</div><div class="tc-tgch-stat-lbl">Reactions</div></div>
+          </div>
+          ${(st.recentPosts || []).length ? `
+            <div class="tc-tgch-group-lbl">Recent Posts Performance</div>
+            <div class="tc-tgch-card tc-tgch-list-card">
+              ${st.recentPosts.map((p) => `
+                <div class="tc-tgch-sub-row">
+                  <div class="tc-tgch-sub-info">
+                    <div class="tc-tgch-sub-name">${esc((p.text || "Media post").slice(0, 56))}</div>
+                    <div class="tc-tgch-sub-meta">${esc(p.time || "")}</div>
+                  </div>
+                  <div class="tc-tgch-row-val">?? ${fmtNum(p.views)}</div>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+      scr.querySelector("#tcStBack").onclick = () => popScreen(scr);
+    } catch (err) {
+      toast(err.message || "Could not load stats");
+      popScreen(scr);
+    }
+  }
+
+  // ==================== 7. CHANNEL FEED ENHANCER (SERVICE PILLS + COMPOSER + HEADER ?) ====================
+  function enhanceChannelFeedDOM() {
+    const ch = getChat();
+    const isCh = Boolean(ch && ch.type === "channel");
+    if (!isCh) return;
+
+    // Style Auto-Delete / Channel service messages as centered Telegram pills
+    document.querySelectorAll("#messages-container .msg-row").forEach((row) => {
+      const txtEl = row.querySelector(".msg-text");
+      const txt = txtEl ? txtEl.textContent.trim() : "";
+      if (txt.startsWith("Messages in this channel will ")) {
+        row.classList.add("tc-ch-service-row");
+      }
+    });
+
+    // Update Admin Broadcast composer placeholder & silent mode state
+    const inp = document.getElementById("message-input");
+    if (inp && (ch.role === "owner" || ch.role === "admin")) {
+      const silent = window.TCChannelPro && typeof window.TCChannelPro.isSilentMode === "function" && window.TCChannelPro.isSilentMode();
+      inp.placeholder = silent ? "Silent Broadcast" : "Broadcast";
+    }
+  }
+
+  // Wire into existing systems & capture-phase intercepts
+  function wireNativeChannelSystem() {
+    window.TCChannelSystem = Object.assign(window.TCChannelSystem || {}, {
+      openCreateChannelWizard: openNewChannelWizard,
+      openChannelProfile,
+      openEditChannelScreen,
+      openSubscribersScreen,
+      openChannelPopupMenu,
+      openChannelStats,
+      openManageHub: (chatId, tab) => {
+        if (tab === "stats") openChannelStats(chatId);
+        else if (tab === "subscribers" || tab === "admins") openSubscribersScreen(chatId, tab === "admins" ? "admins" : "all");
+        else openChannelProfile(chatId);
+      }
+    });
+
+    if (window.TCChannelPro) {
+      window.TCChannelPro.openManageModal = (chatId) => openEditChannelScreen(chatId);
+    }
+
+    // Intercept "New Channel" clicks globally -> Native 2-Step Wizard
+    document.addEventListener("click", (e) => {
+      const btn = e.target && e.target.closest
+        ? e.target.closest("#fab-new-channel, [data-action='new-channel'], [data-fab='channel'], .tc-new-channel-btn")
+        : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      openNewChannelWizard();
+    }, true);
+
+    // Intercept 3-dots button in Channel chat header -> Native Telegram Channel Menu
+    document.addEventListener("click", (e) => {
+      const ch = getChat();
+      if (!ch || ch.type !== "channel") return;
+      const moreBtn = e.target && e.target.closest
+        ? e.target.closest(".chat-header-actions #chat-more-btn, .chat-header-actions [title*='More'], .chat-header-actions [aria-label*='More'], .chat-header-actions button:last-child")
+        : null;
+      if (!moreBtn) return;
+      if (moreBtn.id === "tc-ch-hdr-stats" || moreBtn.id === "tc-ch-hdr-manage") return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      openChannelPopupMenu(ch.id, moreBtn);
+    }, true);
+
+    // Keep channel feed DOM synced after renders
+    if (window.App && typeof window.App.renderAll === "function") {
+      const _orig = window.App.renderAll;
+      window.App.renderAll = function () {
+        const out = _orig.apply(this, arguments);
+        setTimeout(enhanceChannelFeedDOM, 0);
+        return out;
+      };
+    }
+    const msgWrap = document.getElementById("messages-container");
+    if (msgWrap && window.MutationObserver) {
+      new MutationObserver(() => enhanceChannelFeedDOM()).observe(msgWrap, { childList: true });
+    }
+    setTimeout(enhanceChannelFeedDOM, 300);
+  }
+
+  if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", wireNativeChannelSystem);
+  else setTimeout(wireNativeChannelSystem, 40);
+})();

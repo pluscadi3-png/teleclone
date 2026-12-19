@@ -63,6 +63,8 @@ class CreateGroupRequest(BaseModel):
     isPublic: Optional[bool] = False
     slowModeSeconds: Optional[int] = 0
     permissions: Optional[dict] = None
+    autoDeleteSeconds: Optional[int] = None
+    welcomeMessage: Optional[str] = None
 
 class CreateChannelRequest(BaseModel):
     name: str
@@ -913,6 +915,17 @@ async def add_member(chat_id: int, body: AddMemberRequest, user: dict = Depends(
             "INSERT OR IGNORE INTO chat_members (chat_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
             (chat_id, target["id"], role, int(time.time())),
         )
+        # TC_PROFILE_EXTRA_V134
+        if body.welcomeMessage is not None:
+            try:
+                conn.execute("UPDATE chats SET welcome_message = ? WHERE id = ?", (body.welcomeMessage.strip()[:500], chat_id))
+            except Exception:
+                pass
+        if body.autoDeleteSeconds is not None:
+            try:
+                conn.execute("UPDATE chats SET auto_delete_seconds = ? WHERE id = ?", (max(0, int(body.autoDeleteSeconds)), chat_id))
+            except Exception:
+                pass
         conn.commit()
         updated = serialize_chat_for_user(conn, chat_id, user["id"])
     finally:
@@ -1198,6 +1211,14 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
 
     
         ttl = int(body.ttlSeconds) if (body.ttlSeconds and int(body.ttlSeconds) > 0) else None
+        # TC_AUTO_DELETE_APPLY_V134
+        if not ttl:
+            try:
+                _ad_r = conn.execute("SELECT auto_delete_seconds FROM chats WHERE id = ?", (chat_id,)).fetchone()
+                if _ad_r and _ad_r["auto_delete_seconds"] and int(_ad_r["auto_delete_seconds"]) > 0:
+                    ttl = int(_ad_r["auto_delete_seconds"])
+            except Exception:
+                pass
         att_obj = body.attachment if isinstance(body.attachment, dict) else None
         att_type = str(att_obj.get("type") or "").lower() if att_obj else ""
         att_src = str(att_obj.get("src") or "").lower() if att_obj else ""
@@ -2402,3 +2423,176 @@ def get_channel_stats(chat_id: int, user: dict = Depends(get_current_user)):
         }
     finally:
         conn.close()
+
+
+# ==================== TC_NATIVE_CHANNEL_API_V134 ====================
+class ChannelAutoDeleteReq(BaseModel):
+    seconds: int = 0
+
+
+def _fmt_auto_delete_label(sec: int) -> str:
+    if sec <= 0:
+        return "Off"
+    if sec == 86400:
+        return "1 day"
+    if sec == 604800:
+        return "1 week"
+    if sec == 2592000:
+        return "1 month"
+    if sec < 3600:
+        return f"{max(1, sec // 60)} minutes"
+    if sec < 86400:
+        h = max(1, sec // 3600)
+        return f"{h} hour" if h == 1 else f"{h} hours"
+    d = max(1, sec // 86400)
+    return f"{d} day" if d == 1 else f"{d} days"
+
+
+@router.get("/chats/{chat_id}/channel-details")
+def get_channel_details(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat:
+            raise HTTPException(status_code=404, detail="Channel not found")
+        ckeys = set(chat.keys())
+
+        # Detect saved contacts for grouping "Contacts in this channel"
+        contact_ids = set()
+        for tbl in ("contacts", "user_contacts"):
+            try:
+                crows = conn.execute(f"SELECT contact_user_id FROM {tbl} WHERE user_id = ?", (user["id"],)).fetchall()
+                for cr in crows:
+                    contact_ids.add(cr[0])
+            except Exception:
+                pass
+
+        # Fetch members with join time and online status
+        cm_cols = {r[1] for r in conn.execute("PRAGMA table_info(chat_members)").fetchall()}
+        j_col = "cm.joined_at" if "joined_at" in cm_cols else "0"
+        u_cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        ls_col = "u.last_seen" if "last_seen" in u_cols else "0"
+        av_col = "u.avatar_url" if "avatar_url" in u_cols else "''"
+
+        mrows = conn.execute(
+            f"""
+            SELECT u.id, u.name, u.username, u.avatar_color, {av_col} AS avatar_url,
+                   {ls_col} AS last_seen, cm.role, {j_col} AS joined_at
+            FROM chat_members cm
+            JOIN users u ON u.id = cm.user_id
+            WHERE cm.chat_id = ?
+            ORDER BY CASE cm.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.name COLLATE NOCASE ASC
+            """,
+            (chat_id,),
+        ).fetchall()
+
+        online_ids = set(ws_manager.active.keys())
+        members = []
+        admin_cnt = 0
+        for r in mrows:
+            role = r["role"] or "member"
+            if role in ("owner", "admin"):
+                admin_cnt += 1
+            jts = int(r["joined_at"] or 0) or int(chat["created_at"] or 0)
+            members.append({
+                "id": r["id"],
+                "name": r["name"] or "User",
+                "username": ("@" + r["username"]) if r["username"] else "",
+                "initials": make_initials(r["name"] or "U"),
+                "avatarColor": r["avatar_color"] or "#3390ec",
+                "avatarUrl": r["avatar_url"] or "",
+                "role": role,
+                "online": r["id"] in online_ids,
+                "isContact": r["id"] in contact_ids,
+                "joinedAt": jts * 1000 if jts else 0,
+                "lastSeen": int(r["last_seen"] or 0) * 1000,
+            })
+
+        # Shared Media (latest 60 photos/videos in channel)
+        media_rows = conn.execute(
+            "SELECT id, attachment_json, created_at FROM messages WHERE chat_id = ? AND attachment_json IS NOT NULL ORDER BY id DESC LIMIT 90",
+            (chat_id,),
+        ).fetchall()
+        shared_media = []
+        for mr in media_rows:
+            att = safe_json(mr["attachment_json"], None)
+            if isinstance(att, dict) and att.get("type") in ("photo", "video") and att.get("src"):
+                shared_media.append({
+                    "id": mr["id"],
+                    "type": att.get("type"),
+                    "src": att.get("src"),
+                    "createdAt": (mr["created_at"] or 0) * 1000,
+                })
+                if len(shared_media) >= 60:
+                    break
+
+        return {
+            "ok": True,
+            "channel": {
+                "id": chat["id"],
+                "type": chat["type"],
+                "title": chat["title"] or "",
+                "username": chat["username"] or "",
+                "description": chat["description"] or "",
+                "avatarUrl": chat["avatar_url"] if "avatar_url" in ckeys and chat["avatar_url"] else "",
+                "avatarColor": chat["avatar_color"] or "#5fa8d3",
+                "initials": make_initials(chat["title"] or "CH"),
+                "isPublic": bool(chat["is_public"]) if "is_public" in ckeys and chat["is_public"] is not None else True,
+                "inviteCode": chat["invite_code"] if "invite_code" in ckeys and chat["invite_code"] else "",
+                "commentsEnabled": bool(chat["comments_enabled"]) if "comments_enabled" in ckeys and chat["comments_enabled"] is not None else True,
+                "signMessages": bool(chat["sign_messages"]) if "sign_messages" in ckeys and chat["sign_messages"] is not None else False,
+                "protectContent": bool(chat["protect_content"]) if "protect_content" in ckeys and chat["protect_content"] is not None else False,
+                "reactionsEnabled": bool(chat["reactions_enabled"]) if "reactions_enabled" in ckeys and chat["reactions_enabled"] is not None else True,
+                "autoDeleteSeconds": int(chat["auto_delete_seconds"]) if "auto_delete_seconds" in ckeys and chat["auto_delete_seconds"] else 0,
+                "welcomeMessage": chat["welcome_message"] if "welcome_message" in ckeys and chat["welcome_message"] else "",
+                "role": mem["role"],
+                "muted": bool(mem["muted"]) if "muted" in mem.keys() else False,
+                "subscriberCount": len(members),
+                "adminCount": admin_cnt,
+            },
+            "members": members,
+            "sharedMedia": shared_media,
+        }
+    finally:
+        conn.close()
+
+
+@router.post("/chats/{chat_id}/auto-delete")
+async def set_channel_auto_delete(
+    chat_id: int,
+    body: ChannelAutoDeleteReq,
+    user: dict = Depends(get_current_user),
+):
+    sec = max(0, min(31536000, int(body.seconds or 0)))
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        mem = ensure_member(conn, chat_id, user["id"])
+        if mem["role"] not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Only admins can change Auto-Delete settings")
+        conn.execute("UPDATE chats SET auto_delete_seconds = ? WHERE id = ?", (sec, chat_id))
+
+        if sec > 0:
+            svc_text = f"Messages in this channel will be automatically deleted after {_fmt_auto_delete_label(sec)}"
+        else:
+            svc_text = "Messages in this channel will no longer be automatically deleted"
+
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO messages (chat_id, sender_id, text, attachment_json, status, silent, created_at)
+            VALUES (?, ?, ?, ?, 'sent', 1, ?)
+            """,
+            (chat_id, user["id"], svc_text, json.dumps({"type": "service", "action": "auto_delete", "seconds": sec}), now),
+        )
+        msg_id = cur.lastrowid
+        conn.commit()
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
+        serialized = serialize_message(conn, row, user["id"])
+    finally:
+        conn.close()
+
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "new_message", "chatId": chat_id, "message": serialized})
+    await ws_manager.broadcast_to_chat(chat_id, {"type": "chat_updated", "chatId": chat_id})
+    return {"ok": True, "autoDeleteSeconds": sec, "label": _fmt_auto_delete_label(sec), "message": serialized}

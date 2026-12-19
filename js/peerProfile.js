@@ -930,6 +930,11 @@
 
   function openPeerProfileFromChat(chat) {
     if (!chat) return;
+    /* TC_NATIVE_CHANNEL_PROFILE_HOOK_V134 */
+    if (chat.type === "channel" && window.TCChannelSystem && typeof window.TCChannelSystem.openChannelProfile === "function") {
+      window.TCChannelSystem.openChannelProfile(chat.id);
+      return;
+    }
     if (chat.type === "saved") {
       // Saved Messages par click -> apna Profile tab open karein
       const profTab = document.querySelector('.bottom-nav-item[data-btab="profile"]');

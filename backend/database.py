@@ -251,6 +251,9 @@ def init_db():
         "ALTER TABLE chats ADD COLUMN protect_content INTEGER DEFAULT 0;",
         "ALTER TABLE chats ADD COLUMN reactions_enabled INTEGER DEFAULT 1;",
     "ALTER TABLE chats ADD COLUMN slow_mode_seconds INTEGER DEFAULT 0;",
+        "ALTER TABLE chats ADD COLUMN auto_delete_seconds INTEGER DEFAULT 0;",
+        "ALTER TABLE chats ADD COLUMN welcome_message TEXT DEFAULT '';",
+        "ALTER TABLE chat_members ADD COLUMN joined_at INTEGER DEFAULT 0;",
     "ALTER TABLE chats ADD COLUMN permissions_json TEXT DEFAULT '{\"sendMessages\":true,\"sendMedia\":true,\"addMembers\":true}';",
     ):
         try:
