@@ -125,6 +125,10 @@
 
   // ==================== 1. TELEGRAM 2-STEP CHANNEL CREATION WIZARD ====================
   function openCreateChannelWizard() {
+    if (typeof window._tcNativeNewChannelWizard === "function") {
+      window._tcNativeNewChannelWizard();
+      return;
+    }
     let state = {
       step: 1,
       name: "",
@@ -2238,6 +2242,7 @@
 
   // Wire into existing systems & capture-phase intercepts
   function wireNativeChannelSystem() {
+    window._tcNativeNewChannelWizard = openNewChannelWizard;
     window.TCChannelSystem = Object.assign(window.TCChannelSystem || {}, {
       openCreateChannelWizard: openNewChannelWizard,
       openChannelProfile,
@@ -2259,12 +2264,14 @@
     // Intercept "New Channel" clicks globally -> Native 2-Step Wizard
     document.addEventListener("click", (e) => {
       const btn = e.target && e.target.closest
-        ? e.target.closest("#fab-new-channel, [data-action='new-channel'], [data-fab='channel'], .tc-new-channel-btn")
+        ? e.target.closest("#fab-new-channel, [data-action='new-channel'], [data-live-fab='new-channel'], [data-fab='channel'], .tc-new-channel-btn")
         : null;
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+      const dr = document.getElementById("nav-drawer"); if (dr) dr.classList.remove("open");
+      const fm = document.getElementById("fab-menu"); if (fm) fm.classList.add("hidden");
       openNewChannelWizard();
     }, true);
 
