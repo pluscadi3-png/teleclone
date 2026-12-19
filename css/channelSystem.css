@@ -1954,3 +1954,65 @@ html body .tc-crop-overlay {
 .tc-tgch-edit-av {
   cursor: pointer;
 }
+
+/* === TC_CHAT_HEADER_SOLID_V141 === */
+/* Override uiFixes.css (html body #app header.chat-header) with higher specificity */
+html body #app #active-chat-shell,
+html body .app-container #active-chat-shell,
+html body .chat-workspace #active-chat-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+html body #app #active-chat-shell header.chat-header,
+html body #app .chat-workspace header.chat-header,
+html body .app-container .chat-workspace header.chat-header,
+html body #active-chat-shell header.chat-header.chat-header,
+html body #app header.chat-header.chat-header {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px) 10px 8px !important;
+  min-height: calc(58px + var(--tc-safe-top, env(safe-area-inset-top, 0px))) !important;
+  background: #0b0c0e !important;
+  background-image: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  z-index: 35 !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 768px) {
+  html body #app #active-chat-shell header.chat-header,
+  html body #app .chat-workspace header.chat-header,
+  html body .app-container .chat-workspace header.chat-header,
+  html body #active-chat-shell header.chat-header.chat-header,
+  html body #app header.chat-header.chat-header {
+    padding-top: max(calc(var(--tc-safe-top, env(safe-area-inset-top, 0px)) + 8px), 34px) !important;
+  }
+}
+
+html[data-theme="light"] body #app #active-chat-shell header.chat-header,
+html[data-theme="light"] body #app .chat-workspace header.chat-header,
+html[data-theme="light"] body .app-container .chat-workspace header.chat-header,
+html[data-theme="light"] body #active-chat-shell header.chat-header.chat-header,
+html[data-theme="light"] body #app header.chat-header.chat-header {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+html body #app #active-chat-shell #messages-container,
+html body .app-container #active-chat-shell #messages-container,
+html body .chat-workspace #messages-container {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  margin-top: 0 !important;
+  padding-top: 12px !important;
+  overflow-y: auto !important;
+}
