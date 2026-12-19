@@ -1945,3 +1945,12 @@ html body .toast {
   cursor: pointer;
 }
 .tc-stat-btab.active { background: rgba(149, 191, 122, 0.16); color: #95bf7a; }
+
+/* === TC_CROPPER_ZINDEX_V140 === */
+html body .tc-av-edit-overlay,
+html body .tc-crop-overlay {
+  z-index: 100250 !important;
+}
+.tc-tgch-edit-av {
+  cursor: pointer;
+}

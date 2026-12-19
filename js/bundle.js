@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_e0641f83";
+window.__TC_BUILD_VER = "b_cf98f6e7";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -29859,12 +29859,28 @@ function renderAttachmentHtml(att, msg) {
     let f = file;
     if (window.TCPhotoCropper && typeof window.TCPhotoCropper.openAvatarEditor === "function") {
       try {
-        const edited = await window.TCPhotoCropper.openAvatarEditor(file, { title: "Crop Channel Photo" });
-        if (edited) f = edited;
-      } catch (_) {}
+        const edited = await window.TCPhotoCropper.openAvatarEditor(file, { title: "Crop & Cover Photo" });
+        if (!edited) return ""; // User cancelled cropper
+        if (edited instanceof Blob) {
+          f = edited;
+        } else if (edited.file instanceof Blob) {
+          f = edited.file;
+        } else if (edited.blob instanceof Blob) {
+          f = edited.blob;
+        } else if (typeof edited === "string" && edited.startsWith("data:")) {
+          f = await (await fetch(edited)).blob();
+        } else if (typeof edited.dataUrl === "string" && edited.dataUrl.startsWith("data:")) {
+          f = await (await fetch(edited.dataUrl)).blob();
+        }
+      } catch (cropErr) {
+        console.warn("[channel] cropper fallback to original file:", cropErr);
+      }
     }
+    toast("Uploading photo...");
+    const ext = (f.type && f.type.includes("png")) ? ".png" : ((f.type && f.type.includes("webp")) ? ".webp" : ".jpg");
+    const fname = (f instanceof File && f.name) ? f.name : ("channel_dp_" + Date.now() + ext);
     const fd = new FormData();
-    fd.append("file", f);
+    fd.append("file", f, fname);
     const up = await api("/api/upload", { method: "POST", body: fd });
     return up.url || (up.attachment && up.attachment.src) || "";
   }
@@ -29940,12 +29956,13 @@ function renderAttachmentHtml(att, msg) {
           titleInp.focus();
         };
         scr.querySelector("#tcWFile").onchange = async (e) => {
-          const f = e.target.files && e.target.files[0];
+          const inp = e.target;
+          const f = inp.files && inp.files[0];
+          inp.value = "";
           if (!f) return;
-          toast("Uploading photo...");
           try {
             const url = await uploadAvatarFile(f);
-            if (url) { state.avatarUrl = url; render(); toast("Photo set"); }
+            if (url) { state.avatarUrl = url; render(); toast("Channel photo ready!"); }
           } catch (err) { toast(err.message || "Upload failed"); }
         };
         const goNext = () => {
@@ -30529,15 +30546,32 @@ function renderAttachmentHtml(att, msg) {
       descInp.oninput = () => { dirty = true; draft.description = descInp.value; };
 
       scr.querySelector("#tcEBack").onclick = () => popScreen(scr);
-      scr.querySelector("#tcESetPhoto").onclick = () => scr.querySelector("#tcEFile").click();
+      const openFilePick = () => scr.querySelector("#tcEFile").click();
+      scr.querySelector("#tcESetPhoto").onclick = openFilePick;
+      const avBtn = scr.querySelector(".tc-tgch-edit-av");
+      if (avBtn) avBtn.onclick = openFilePick;
       scr.querySelector("#tcEFile").onchange = async (e) => {
-        const f = e.target.files && e.target.files[0];
+        const inp = e.target;
+        const f = inp.files && inp.files[0];
+        inp.value = "";
         if (!f) return;
-        toast("Uploading photo...");
         try {
           const url = await uploadAvatarFile(f);
-          if (url) { dirty = true; draft.avatarUrl = url; render(); toast("Photo updated ? tap Save"); }
-        } catch (err) { toast(err.message || "Upload failed"); }
+          if (!url) return;
+          dirty = true;
+          draft.avatarUrl = url;
+          render();
+          const res = await api(`/api/chats/${ch.id}/profile`, {
+            method: "PUT",
+            body: { avatarUrl: url }
+          });
+          if (cache) cache.patchChannel(ch.id, { avatarUrl: url });
+          if (res && res.chat) syncStoreChat(res.chat);
+          if (onSaved) onSaved();
+          toast("Channel photo updated!");
+        } catch (err) {
+          toast(err.message || "Could not set channel photo");
+        }
       };
 
       scr.querySelector("#tcEType").onclick = () => {
