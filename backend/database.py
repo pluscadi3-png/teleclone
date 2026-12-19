@@ -274,6 +274,28 @@ def init_db():
         pass
 
     cur.execute("""
+    CREATE TABLE IF NOT EXISTS channel_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        event_type TEXT NOT NULL,
+        source TEXT DEFAULT '',
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_ch_events_chat_time ON channel_events(chat_id, created_at);")
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS channel_boosts (
+        chat_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (chat_id, user_id),
+        FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    """)
+    cur.execute("""
     CREATE TABLE IF NOT EXISTS message_views (
         message_id INTEGER NOT NULL,
         user_id INTEGER NOT NULL,

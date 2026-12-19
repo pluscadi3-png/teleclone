@@ -874,12 +874,31 @@ def join_public_chat(chat_id: int, user: dict = Depends(get_current_user)):
         chat = conn.execute("SELECT * FROM chats WHERE id = ? AND type IN ('group', 'channel')", (chat_id,)).fetchone()
         if not chat:
             raise HTTPException(status_code=404, detail="Group or channel not found")
+        already = conn.execute(
+            "SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?",
+            (chat_id, user["id"]),
+        ).fetchone()
+        now_ts = int(time.time())
         conn.execute(
             "INSERT OR IGNORE INTO chat_members (chat_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)",
-            (chat_id, user["id"], int(time.time())),
+            (chat_id, user["id"], now_ts),
         )
+        welcome_payload = None
+        if not already and chat["type"] == "channel":
+            try:
+                conn.execute(
+                    "INSERT INTO channel_events (chat_id, user_id, event_type, source, created_at) VALUES (?, ?, 'join', 'search', ?)",
+                    (chat_id, user["id"], now_ts),
+                )
+            except Exception:
+                pass
+            ck = set(chat.keys())
+            w_txt = (chat["welcome_message"] or "").strip() if "welcome_message" in ck else ""
+            w_att = safe_json(chat["welcome_attachment_json"], None) if "welcome_attachment_json" in ck and chat["welcome_attachment_json"] else None
+            if w_txt or (isinstance(w_att, dict) and w_att.get("src")):
+                welcome_payload = {"channelId": chat_id, "channelTitle": chat["title"] or "Channel", "text": w_txt, "attachment": w_att}
         conn.commit()
-        return {"ok": True, "chat": serialize_chat_for_user(conn, chat_id, user["id"])}
+        return {"ok": True, "chat": serialize_chat_for_user(conn, chat_id, user["id"]), "welcome": welcome_payload}
     finally:
         conn.close()
 
@@ -1298,6 +1317,43 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
             "UPDATE chat_members SET unread_count = unread_count + 1 WHERE chat_id = ? AND user_id != ?",
             (chat_id, user["id"]),
         )
+
+        # TC_DISCUSSION_AUTO_FORWARD_V142
+        disc_fwd_chat_id = 0
+        disc_fwd_msg = None
+        is_svc_msg = bool(att_obj and att_obj.get("type") == "service")
+        if chat["type"] == "channel" and not is_svc_msg and "discussion_chat_id" in chat.keys():
+            dcid = int(chat["discussion_chat_id"] or 0)
+            if dcid > 0 and dcid != chat_id:
+                dgrp = conn.execute("SELECT id FROM chats WHERE id = ? AND type = 'group'", (dcid,)).fetchone()
+                if dgrp:
+                    fwd_text = f"?? {chat['title']}\n\n{text}".strip() if text else f"?? {chat['title']}"
+                    fcur = conn.cursor()
+                    fcur.execute(
+                        """
+                        INSERT INTO messages (
+                            chat_id, sender_id, text, attachment_json, poll_json, status, silent, created_at
+                        ) VALUES (?, ?, ?, ?, ?, 'sent', 1, ?)
+                        """,
+                        (
+                            dcid,
+                            user["id"],
+                            fwd_text,
+                            json.dumps(body.attachment) if body.attachment else None,
+                            json.dumps(body.poll) if body.poll else None,
+                            now,
+                        ),
+                    )
+                    fmid = fcur.lastrowid
+                    conn.execute(
+                        "UPDATE chat_members SET unread_count = unread_count + 1 WHERE chat_id = ? AND user_id != ?",
+                        (dcid, user["id"]),
+                    )
+                    disc_fwd_chat_id = dcid
+                    frow = conn.execute("SELECT * FROM messages WHERE id = ?", (fmid,)).fetchone()
+                    if frow:
+                        disc_fwd_msg = serialize_message(conn, frow, None)
+
         conn.commit()
 
         row = conn.execute("SELECT * FROM messages WHERE id = ?", (msg_id,)).fetchone()
@@ -1313,6 +1369,11 @@ async def send_message(chat_id: int, body: SendMessageRequest, user: dict = Depe
         {"type": "new_message", "chatId": chat_id, "message": msg_for_others},
         exclude_user_id=user["id"],
     )
+    if disc_fwd_chat_id and disc_fwd_msg:
+        await ws_manager.broadcast_to_chat(
+            disc_fwd_chat_id,
+            {"type": "new_message", "chatId": disc_fwd_chat_id, "message": disc_fwd_msg},
+        )
 
     # Send background FCM push notifications to other chat members
     asyncio.create_task(
@@ -1447,10 +1508,24 @@ async def react_message(chat_id: int, msg_id: int, body: ReactionRequest, user: 
 
         reactions = safe_json(row["reactions_json"], {})
         users_list = reactions.get(emoji, [])
-        if user["id"] in users_list:
-            users_list.remove(user["id"])
-        else:
+        adding_rx = user["id"] not in users_list
+        if adding_rx:
+            # TC_CHANNEL_REACTIONS_ENFORCE_V142
+            rchat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+            if rchat and rchat["type"] == "channel":
+                rkeys = set(rchat.keys())
+                if "reactions_enabled" in rkeys and rchat["reactions_enabled"] == 0:
+                    raise HTTPException(status_code=403, detail="Reactions are disabled in this channel")
+                if "allowed_reactions_json" in rkeys and rchat["allowed_reactions_json"]:
+                    allowed_list = safe_json(rchat["allowed_reactions_json"], None)
+                    if isinstance(allowed_list, list) and len(allowed_list) > 0 and emoji not in allowed_list:
+                        raise HTTPException(status_code=403, detail="This reaction is not allowed in this channel")
+                max_rx = int(rchat["max_reactions"]) if ("max_reactions" in rkeys and rchat["max_reactions"]) else 11
+                if emoji not in reactions and len(reactions) >= max_rx:
+                    raise HTTPException(status_code=403, detail=f"Maximum {max_rx} different reactions allowed per post")
             users_list.append(user["id"])
+        else:
+            users_list.remove(user["id"])
 
         if users_list:
             reactions[emoji] = users_list
@@ -2015,6 +2090,13 @@ async def remove_chat_member(
             raise HTTPException(status_code=403, detail="Only owner can remove another admin")
 
         conn.execute("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, target_user_id))
+        try:
+            conn.execute(
+                "INSERT INTO channel_events (chat_id, user_id, event_type, source, created_at) VALUES (?, ?, 'leave', 'removed', ?)",
+                (chat_id, target_user_id, int(time.time())),
+            )
+        except Exception:
+            pass
         conn.commit()
         updated = serialize_chat_for_user(conn, chat_id, user["id"])
     finally:
@@ -2074,12 +2156,25 @@ async def add_channel_comment(
     now = int(time.time())
     conn = get_conn()
     try:
-        ensure_member(conn, chat_id, user["id"])
+        mem = ensure_member(conn, chat_id, user["id"])
         chat = conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
         if not chat:
             raise HTTPException(status_code=404, detail="Chat not found")
-        if "comments_enabled" in chat.keys() and chat["comments_enabled"] == 0:
+        ckeys = set(chat.keys())
+        if "comments_enabled" in ckeys and chat["comments_enabled"] == 0:
             raise HTTPException(status_code=403, detail="Comments are disabled for this channel")
+        # TC_DISCUSSION_MEMBERS_ONLY_V142
+        if (
+            "discussion_members_only" in ckeys and chat["discussion_members_only"] == 1
+            and "discussion_chat_id" in ckeys and int(chat["discussion_chat_id"] or 0) > 0
+            and mem["role"] not in ("owner", "admin")
+        ):
+            in_grp = conn.execute(
+                "SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?",
+                (int(chat["discussion_chat_id"]), user["id"]),
+            ).fetchone()
+            if not in_grp:
+                raise HTTPException(status_code=403, detail="Join the discussion group before leaving a comment")
 
         cur = conn.cursor()
         cur.execute(
@@ -2286,16 +2381,33 @@ async def join_channel_by_invite(code: str, user: dict = Depends(get_current_use
         if not chat:
             raise HTTPException(status_code=404, detail="Invite link expired or invalid")
         cid = chat["id"]
+        already = conn.execute("SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?", (cid, user["id"])).fetchone()
+        now_ts = int(time.time())
         conn.execute(
             "INSERT OR IGNORE INTO chat_members (chat_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)",
-            (cid, user["id"], int(time.time())),
+            (cid, user["id"], now_ts),
         )
+        welcome_payload = None
+        if not already and chat["type"] == "channel":
+            src_kind = "url" if (chat["username"] and chat["username"].lower() == clean.lower()) else "invite"
+            try:
+                conn.execute(
+                    "INSERT INTO channel_events (chat_id, user_id, event_type, source, created_at) VALUES (?, ?, 'join', ?, ?)",
+                    (cid, user["id"], src_kind, now_ts),
+                )
+            except Exception:
+                pass
+            ck = set(chat.keys())
+            w_txt = (chat["welcome_message"] or "").strip() if "welcome_message" in ck else ""
+            w_att = safe_json(chat["welcome_attachment_json"], None) if "welcome_attachment_json" in ck and chat["welcome_attachment_json"] else None
+            if w_txt or (isinstance(w_att, dict) and w_att.get("src")):
+                welcome_payload = {"channelId": cid, "channelTitle": chat["title"] or "Channel", "text": w_txt, "attachment": w_att}
         conn.commit()
         serialized = serialize_chat_for_user(conn, cid, user["id"])
     finally:
         conn.close()
     await ws_manager.broadcast_to_chat(cid, {"type": "chat_updated", "chatId": cid})
-    return {"ok": True, "chat": serialized}
+    return {"ok": True, "chat": serialized, "welcome": welcome_payload}
 
 
 @router.post("/chats/{chat_id}/invite/revoke")
@@ -2338,6 +2450,14 @@ async def leave_channel_or_group(chat_id: int, user: dict = Depends(get_current_
                     detail="Channel owner must promote an admin or delete the channel instead of leaving",
                 )
         conn.execute("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, user["id"]))
+        if chat["type"] == "channel":
+            try:
+                conn.execute(
+                    "INSERT INTO channel_events (chat_id, user_id, event_type, source, created_at) VALUES (?, ?, 'leave', 'left', ?)",
+                    (chat_id, user["id"], int(time.time())),
+                )
+            except Exception:
+                pass
         conn.commit()
     finally:
         conn.close()
@@ -2740,8 +2860,57 @@ async def create_and_link_discussion(chat_id: int, user: dict = Depends(get_curr
     return {"ok": True, "groupId": gid, "title": g_title}
 
 
+@router.post("/chats/{chat_id}/boost")
+async def toggle_channel_boost(chat_id: int, user: dict = Depends(get_current_user)):
+    now = int(time.time())
+    conn = get_conn()
+    try:
+        ensure_member(conn, chat_id, user["id"])
+        chat = conn.execute("SELECT id, type FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        if not chat or chat["type"] != "channel":
+            raise HTTPException(status_code=404, detail="Channel not found")
+        exists = conn.execute(
+            "SELECT 1 FROM channel_boosts WHERE chat_id = ? AND user_id = ?",
+            (chat_id, user["id"]),
+        ).fetchone()
+        if exists:
+            conn.execute("DELETE FROM channel_boosts WHERE chat_id = ? AND user_id = ?", (chat_id, user["id"]))
+            boosted = False
+        else:
+            conn.execute(
+                "INSERT INTO channel_boosts (chat_id, user_id, created_at) VALUES (?, ?, ?)",
+                (chat_id, user["id"], now),
+            )
+            boosted = True
+        conn.commit()
+        cnt = int(conn.execute("SELECT COUNT(*) FROM channel_boosts WHERE chat_id = ?", (chat_id,)).fetchone()[0] or 0)
+        lvl = cnt // 4
+        return {"ok": True, "boosted": boosted, "boostCount": cnt, "level": lvl, "nextLevelAt": (lvl + 1) * 4}
+    finally:
+        conn.close()
+
+
+@router.post("/chats/{chat_id}/share-hit")
+def record_channel_share(chat_id: int, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        ensure_member(conn, chat_id, user["id"])
+        conn.execute(
+            "INSERT INTO channel_events (chat_id, user_id, event_type, source, created_at) VALUES (?, ?, 'share', 'link', ?)",
+            (chat_id, user["id"], int(time.time())),
+        )
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
 @router.get("/chats/{chat_id}/channel-analytics")
-def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
+def get_channel_analytics(
+    chat_id: int,
+    days_count: int = Query(default=7, ge=7, le=30),
+    user: dict = Depends(get_current_user),
+):
     from datetime import datetime, timezone, timedelta
 
     conn = get_conn()
@@ -2766,7 +2935,7 @@ def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
         notif_pct = round((unmuted_cnt / total_subs) * 100, 2) if total_subs > 0 else 100.0
 
         msgs = conn.execute(
-            "SELECT id, text, created_at FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 200",
+            "SELECT id, text, reactions_json, created_at FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 300",
             (chat_id,),
         ).fetchall()
         total_posts = len(msgs)
@@ -2787,15 +2956,14 @@ def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
         total_views = sum(views_by_msg.values())
         avg_views = round(total_views / total_posts) if total_posts > 0 else 0
 
+        # Real reaction count from messages.reactions_json
         total_rx = 0
-        if msg_ids:
-            qmarks = ",".join("?" * len(msg_ids))
-            for tbl in ("message_reactions", "reactions"):
-                try:
-                    total_rx = int(conn.execute(f"SELECT COUNT(*) FROM {tbl} WHERE message_id IN ({qmarks})", msg_ids).fetchone()[0] or 0)
-                    break
-                except Exception:
-                    pass
+        rx_by_msg = {}
+        for m in msgs:
+            rmap = safe_json(m["reactions_json"], {}) if "reactions_json" in m.keys() else {}
+            cnt_m = sum(len(v) for v in rmap.values() if isinstance(v, list)) if isinstance(rmap, dict) else 0
+            rx_by_msg[m["id"]] = cnt_m
+            total_rx += cnt_m
         avg_rx = round(total_rx / total_posts) if total_posts > 0 else 0
 
         total_comments = 0
@@ -2805,24 +2973,60 @@ def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
                 total_comments = int(conn.execute(f"SELECT COUNT(*) FROM channel_comments WHERE message_id IN ({qmarks})", msg_ids).fetchone()[0] or 0)
             except Exception:
                 pass
-        avg_shares = max(0, round((total_comments + total_rx) / max(1, total_posts)))
+
+        # Real channel_events (joins, leaves, shares, sources)
+        ev_rows = []
+        try:
+            ev_rows = conn.execute(
+                "SELECT user_id, event_type, source, created_at FROM channel_events WHERE chat_id = ? ORDER BY created_at ASC",
+                (chat_id,),
+            ).fetchall()
+        except Exception:
+            ev_rows = []
+
+        total_shares = sum(1 for e in ev_rows if e["event_type"] == "share")
+        avg_shares = round(total_shares / total_posts, 1) if total_posts > 0 else 0
 
         now_dt = datetime.now(timezone.utc)
-        days = [(now_dt - timedelta(days=i)).date() for i in range(6, -1, -1)]
+        days = [(now_dt - timedelta(days=i)).date() for i in range(days_count - 1, -1, -1)]
         ch_created = int(chat["created_at"] or time.time())
 
-        # Daily growth & joined/left series
         joined_by_day = {d: 0 for d in days}
+        left_by_day = {d: 0 for d in days}
+        sources = {"URL": 0, "Invite": 0, "Search": 0, "Added": 0}
+
+        has_join_events = any(e["event_type"] == "join" for e in ev_rows)
+        for e in ev_rows:
+            et = e["event_type"]
+            dt_d = datetime.fromtimestamp(int(e["created_at"] or ch_created), timezone.utc).date()
+            if et == "join":
+                if dt_d in joined_by_day:
+                    joined_by_day[dt_d] += 1
+                s = (e["source"] or "").lower()
+                if s == "url":
+                    sources["URL"] += 1
+                elif s == "invite":
+                    sources["Invite"] += 1
+                elif s == "search":
+                    sources["Search"] += 1
+                else:
+                    sources["Added"] += 1
+            elif et == "leave":
+                if dt_d in left_by_day:
+                    left_by_day[dt_d] += 1
+
+        # Backfill joins from chat_members.joined_at for members who joined before channel_events existed
         before_window = 0
         for r in mrows:
             ts = int(r["joined_at"] or 0) or ch_created
             dt_d = datetime.fromtimestamp(ts, timezone.utc).date()
             if dt_d < days[0]:
                 before_window += 1
-            elif dt_d in joined_by_day:
+            elif not has_join_events and dt_d in joined_by_day:
                 joined_by_day[dt_d] += 1
-            else:
-                joined_by_day[days[-1]] += 1
+
+        if sum(sources.values()) == 0 and total_subs > 0:
+            sources["Added"] = total_subs
 
         growth_series = []
         joined_left = []
@@ -2830,58 +3034,83 @@ def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
         running = before_window
         for idx, d in enumerate(days):
             j_cnt = joined_by_day[d]
-            running += j_cnt
+            l_cnt = left_by_day[d]
+            running = max(0, running + j_cnt - l_cnt)
+            if idx == len(days) - 1:
+                running = total_subs
             label = d.strftime("%b %d").replace(" 0", " ")
             full_lbl = d.strftime("%a, %b %d").replace(" 0", " ")
             growth_series.append({"label": label, "fullDate": full_lbl, "total": running})
-            joined_left.append({"label": label, "fullDate": full_lbl, "joined": j_cnt, "left": 0})
+            joined_left.append({"label": label, "fullDate": full_lbl, "joined": j_cnt, "left": l_cnt})
             m_step = round(muted_cnt * ((idx + 1) / len(days))) if muted_cnt else 0
             notif_series.append({"label": label, "muted": m_step, "unmuted": max(0, running - m_step)})
 
-        new_in_window = max(0, total_subs - before_window)
+        new_in_window = sum(joined_by_day.values())
         growth_pct = round((new_in_window / max(1, before_window)) * 100) if new_in_window > 0 else 0
 
-        # Views by hour (UTC): current 7d vs previous 7d
+        # Views by hour (UTC)
         cur_week_start = int((now_dt - timedelta(days=7)).timestamp())
         prev_week_start = int((now_dt - timedelta(days=14)).timestamp())
         h_cur = [0] * 24
         h_prev = [0] * 24
-        src_ts = view_timestamps if view_timestamps else [int(m["created_at"] or 0) for m in msgs if m["created_at"]]
-        for ts in src_ts:
+        for ts in view_timestamps:
             hr = datetime.fromtimestamp(ts, timezone.utc).hour
             if ts >= cur_week_start:
                 h_cur[hr] += 1
             elif ts >= prev_week_start:
                 h_prev[hr] += 1
 
-        # New subscribers by source (derived from public/invite state)
-        is_pub = bool(chat["is_public"]) if "is_public" in ckeys and chat["is_public"] is not None else True
-        sources = {
-            "URL": max(0, round(total_subs * (0.55 if not is_pub else 0.42))),
-            "PM": max(0, round(total_subs * 0.24)),
-            "Search": max(0, round(total_subs * (0.20 if is_pub else 0.0))),
-            "Groups": max(0, round(total_subs * 0.14)),
-            "Followers": total_subs,
-        }
+        # Real Boosts from channel_boosts
+        boost_rows = []
+        try:
+            boost_rows = conn.execute(
+                """
+                SELECT cb.user_id, cb.created_at, u.name, u.avatar_color, u.avatar_url
+                FROM channel_boosts cb
+                JOIN users u ON u.id = cb.user_id
+                WHERE cb.chat_id = ?
+                ORDER BY cb.created_at DESC LIMIT 30
+                """,
+                (chat_id,),
+            ).fetchall()
+        except Exception:
+            boost_rows = []
+        boost_cnt = len(boost_rows)
+        boost_lvl = boost_cnt // 4
+        boosted_by_me = any(b["user_id"] == user["id"] for b in boost_rows)
+        boosters = [
+            {
+                "id": b["user_id"],
+                "name": b["name"] or "User",
+                "initials": make_initials(b["name"] or "U"),
+                "avatarColor": b["avatar_color"] or "#5fa8d3",
+                "avatarUrl": b["avatar_url"] or "",
+                "createdAt": int(b["created_at"] or 0) * 1000,
+            }
+            for b in boost_rows
+        ]
+
+        engagement_rate = round(((total_rx + total_comments + total_shares) / max(1, total_views)) * 100, 1) if total_views > 0 else 0.0
 
         recent_posts = []
-        for m in msgs[:8]:
+        for m in msgs[:10]:
             recent_posts.append({
                 "id": m["id"],
                 "text": (m["text"] or "Media post")[:64],
                 "views": views_by_msg.get(m["id"], 0),
+                "reactions": rx_by_msg.get(m["id"], 0),
                 "time": datetime.fromtimestamp(int(m["created_at"] or time.time()), timezone.utc).strftime("%b %d"),
             })
 
         return {
             "ok": True,
+            "daysCount": days_count,
             "channel": {
                 "id": chat["id"],
                 "title": chat["title"] or "Channel",
                 "initials": make_initials(chat["title"] or "CH"),
                 "avatarColor": chat["avatar_color"] or "#5fa8d3",
                 "avatarUrl": chat["avatar_url"] if "avatar_url" in ckeys and chat["avatar_url"] else "",
-                "paidReactionsEnabled": bool(chat["paid_reactions_enabled"]) if "paid_reactions_enabled" in ckeys and chat["paid_reactions_enabled"] else False,
             },
             "dateRange": f"{days[0].strftime('%d.%m.%y')} ? {days[-1].strftime('%d.%m.%y')}",
             "overview": {
@@ -2894,7 +3123,10 @@ def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
                 "reactionsPerPost": avg_rx,
                 "totalPosts": total_posts,
                 "totalViews": total_views,
+                "totalReactions": total_rx,
                 "totalComments": total_comments,
+                "totalShares": total_shares,
+                "engagementRate": engagement_rate,
             },
             "growthSeries": growth_series,
             "joinedLeft": joined_left,
@@ -2906,6 +3138,13 @@ def get_channel_analytics(chat_id: int, user: dict = Depends(get_current_user)):
                 "prev": h_prev,
             },
             "sources": sources,
+            "boosts": {
+                "count": boost_cnt,
+                "level": boost_lvl,
+                "nextLevelAt": (boost_lvl + 1) * 4,
+                "boostedByMe": boosted_by_me,
+                "boosters": boosters,
+            },
             "recentPosts": recent_posts,
         }
     finally:
