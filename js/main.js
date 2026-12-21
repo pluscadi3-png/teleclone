@@ -566,14 +566,25 @@
       const sbHead = document.querySelector("header.sidebar-header");
       if (sbHead) sbHead.classList.remove("tc-search-open");
     }
+    /* TC_SMOOTH_OPEN_CHAT_V146 */
+    window._tcAnimatingOpen = true;
+    clearTimeout(window._tcAnimOpenTimer);
+    if (els.app) els.app.classList.add("tc-opening-chat");
+    window._tcAnimOpenTimer = setTimeout(() => {
+      window._tcAnimatingOpen = false;
+      if (els.app) els.app.classList.remove("tc-opening-chat");
+    }, 260);
+
     Store.selectChat(chatId);
-    renderAll();
+    if (els.emptyState) els.emptyState.classList.add("hidden");
     els.app.classList.add("mobile-chat-open");
 
-    // Hook for Module 2
-    if (typeof window.onChatOpened === "function") {
-      window.onChatOpened(chatId);
-    }
+    requestAnimationFrame(() => {
+      renderAll();
+      if (typeof window.onChatOpened === "function") {
+        window.onChatOpened(chatId);
+      }
+    });
   }
 
   // ==================== CONTEXT MENU (RIGHT-CLICK / LONG-PRESS) ====================

@@ -655,7 +655,12 @@
         if (!isHydratingAvatars && !document.hidden) scheduleHydrate();
       }, 280);
     };
-    const observer = new MutationObserver(triggerAvatarHydrate);
+    const observer = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
+      const mc = document.getElementById("messages-container");
+      if (mc && muts.every((m) => mc.contains(m.target))) return;
+      triggerAvatarHydrate();
+    });
     observer.observe(document.body, { childList: true, subtree: true });
 
     window.addEventListener("focus", refreshAvatarMap);
@@ -1547,6 +1552,7 @@
 
     let _uiBtnTimer = 0;
     const obs = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
       const mc = document.getElementById("messages-container");
       if (mc && muts.every((m) => mc.contains(m.target))) return;
       if (_uiBtnTimer) return;
@@ -1699,6 +1705,7 @@
     findArchivedRow();
     let _uiTrayTimer = 0;
     const obs = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
       const mc = document.getElementById("messages-container");
       if (mc && muts.every((m) => mc.contains(m.target))) return;
       if (_uiTrayTimer) return;

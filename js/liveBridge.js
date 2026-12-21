@@ -918,24 +918,46 @@
     // Hook into chat open to load real message history from DB
     const prevOpen = window.App.openChat;
     // Fix: Sidebar se chat click karte hi DB se messages load hon
+    /* TC_SINGLE_LOAD_OPEN_V146 */
     const prevOnChatOpened = window.onChatOpened;
+    let _lastOpenFetchId = null;
+    let _lastOpenFetchTs = 0;
+    function scheduleChatMessagesLoad(resolved, hasCached) {
+      if (!resolved) return;
+      const now = Date.now();
+      if (_lastOpenFetchId === String(resolved) && now - _lastOpenFetchTs < 250) return;
+      _lastOpenFetchId = String(resolved);
+      _lastOpenFetchTs = now;
+      const delay = hasCached ? 240 : 30;
+      setTimeout(() => {
+        if (String(Store.getState().activeChatId) === String(resolved)) {
+          loadChatMessages(resolved);
+        }
+      }, delay);
+    }
+
     window.onChatOpened = function (chatId) {
       const resolved = resolveChatId(chatId);
       if (typeof prevOnChatOpened === "function") prevOnChatOpened(resolved || chatId);
-      if (resolved) loadChatMessages(resolved);
+      if (resolved) {
+        const opened = Store.getChatById(resolved);
+        const hasCached = Boolean(opened && Array.isArray(opened.messages) && opened.messages.length);
+        scheduleChatMessagesLoad(resolved, hasCached);
+      }
     };
     window.App.openChat = function (chatId) {
       const resolved = resolveChatId(chatId);
       if (!resolved) return;
       prevOpen(resolved);
       const opened = Store.getChatById(resolved);
-      if (opened && Array.isArray(opened.messages) && opened.messages.length) {
+      const hasCached = Boolean(opened && Array.isArray(opened.messages) && opened.messages.length);
+      if (hasCached) {
         _renderedMsgSig.set(resolved, msgListSignature(opened.messages));
       } else {
         _renderedMsgSig.delete(resolved);
       }
       bindOlderHistoryScroll();
-      loadChatMessages(resolved);
+      scheduleChatMessagesLoad(resolved, hasCached);
     };
 
     // Emit typing over WS

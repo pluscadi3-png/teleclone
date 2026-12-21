@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_b9d67173";
+window.__TC_BUILD_VER = "b_37823873";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -1663,14 +1663,25 @@ window.__TC_BUILD_VER = "b_b9d67173";
       const sbHead = document.querySelector("header.sidebar-header");
       if (sbHead) sbHead.classList.remove("tc-search-open");
     }
+    /* TC_SMOOTH_OPEN_CHAT_V146 */
+    window._tcAnimatingOpen = true;
+    clearTimeout(window._tcAnimOpenTimer);
+    if (els.app) els.app.classList.add("tc-opening-chat");
+    window._tcAnimOpenTimer = setTimeout(() => {
+      window._tcAnimatingOpen = false;
+      if (els.app) els.app.classList.remove("tc-opening-chat");
+    }, 260);
+
     Store.selectChat(chatId);
-    renderAll();
+    if (els.emptyState) els.emptyState.classList.add("hidden");
     els.app.classList.add("mobile-chat-open");
 
-    // Hook for Module 2
-    if (typeof window.onChatOpened === "function") {
-      window.onChatOpened(chatId);
-    }
+    requestAnimationFrame(() => {
+      renderAll();
+      if (typeof window.onChatOpened === "function") {
+        window.onChatOpened(chatId);
+      }
+    });
   }
 
   // ==================== CONTEXT MENU (RIGHT-CLICK / LONG-PRESS) ====================
@@ -6871,24 +6882,46 @@ function renderAttachmentHtml(att, msg) {
     // Hook into chat open to load real message history from DB
     const prevOpen = window.App.openChat;
     // Fix: Sidebar se chat click karte hi DB se messages load hon
+    /* TC_SINGLE_LOAD_OPEN_V146 */
     const prevOnChatOpened = window.onChatOpened;
+    let _lastOpenFetchId = null;
+    let _lastOpenFetchTs = 0;
+    function scheduleChatMessagesLoad(resolved, hasCached) {
+      if (!resolved) return;
+      const now = Date.now();
+      if (_lastOpenFetchId === String(resolved) && now - _lastOpenFetchTs < 250) return;
+      _lastOpenFetchId = String(resolved);
+      _lastOpenFetchTs = now;
+      const delay = hasCached ? 240 : 30;
+      setTimeout(() => {
+        if (String(Store.getState().activeChatId) === String(resolved)) {
+          loadChatMessages(resolved);
+        }
+      }, delay);
+    }
+
     window.onChatOpened = function (chatId) {
       const resolved = resolveChatId(chatId);
       if (typeof prevOnChatOpened === "function") prevOnChatOpened(resolved || chatId);
-      if (resolved) loadChatMessages(resolved);
+      if (resolved) {
+        const opened = Store.getChatById(resolved);
+        const hasCached = Boolean(opened && Array.isArray(opened.messages) && opened.messages.length);
+        scheduleChatMessagesLoad(resolved, hasCached);
+      }
     };
     window.App.openChat = function (chatId) {
       const resolved = resolveChatId(chatId);
       if (!resolved) return;
       prevOpen(resolved);
       const opened = Store.getChatById(resolved);
-      if (opened && Array.isArray(opened.messages) && opened.messages.length) {
+      const hasCached = Boolean(opened && Array.isArray(opened.messages) && opened.messages.length);
+      if (hasCached) {
         _renderedMsgSig.set(resolved, msgListSignature(opened.messages));
       } else {
         _renderedMsgSig.delete(resolved);
       }
       bindOlderHistoryScroll();
-      loadChatMessages(resolved);
+      scheduleChatMessagesLoad(resolved, hasCached);
     };
 
     // Emit typing over WS
@@ -11499,7 +11532,12 @@ function renderAttachmentHtml(att, msg) {
         if (!isHydratingAvatars && !document.hidden) scheduleHydrate();
       }, 280);
     };
-    const observer = new MutationObserver(triggerAvatarHydrate);
+    const observer = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
+      const mc = document.getElementById("messages-container");
+      if (mc && muts.every((m) => mc.contains(m.target))) return;
+      triggerAvatarHydrate();
+    });
     observer.observe(document.body, { childList: true, subtree: true });
 
     window.addEventListener("focus", refreshAvatarMap);
@@ -12391,6 +12429,7 @@ function renderAttachmentHtml(att, msg) {
 
     let _uiBtnTimer = 0;
     const obs = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
       const mc = document.getElementById("messages-container");
       if (mc && muts.every((m) => mc.contains(m.target))) return;
       if (_uiBtnTimer) return;
@@ -12543,6 +12582,7 @@ function renderAttachmentHtml(att, msg) {
     findArchivedRow();
     let _uiTrayTimer = 0;
     const obs = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
       const mc = document.getElementById("messages-container");
       if (mc && muts.every((m) => mc.contains(m.target))) return;
       if (_uiTrayTimer) return;
@@ -25956,11 +25996,14 @@ function renderAttachmentHtml(att, msg) {
     initWebHistoryBackGuard();
 
     let sugTimer = 0;
-    const obs = new MutationObserver(() => {
-      if (window._tcIsScrolling || sugTimer) return;
+    const obs = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling || sugTimer) return;
+      const mc = document.getElementById("messages-container");
+      const cl = document.getElementById("chat-list");
+      if (muts.every((m) => (mc && mc.contains(m.target)) || (cl && cl.contains(m.target)))) return;
       sugTimer = setTimeout(() => {
         sugTimer = 0;
-        scanAllInputsForSuggestions();
+        if (!window._tcAnimatingOpen && !window._tcIsScrolling) scanAllInputsForSuggestions();
       }, 450);
     });
     obs.observe(document.body, { childList: true, subtree: true });
@@ -35580,21 +35623,22 @@ function renderAttachmentHtml(att, msg) {
 
   function boot() {
     upgradeRoot(document.body);
+    /* TC_TGICONS_PERF_V146 */
     const mo = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
+      const mc = document.getElementById("messages-container");
       for (let i = 0; i < muts.length; i++) {
         const m = muts[i];
+        if (mc && m.target && mc.contains(m.target)) continue;
         if (m.type === "childList") {
           for (let j = 0; j < m.addedNodes.length; j++) {
             const n = m.addedNodes[j];
             if (n.nodeType === 1) schedule(n);
-            else if (n.nodeType === 3 && m.target && m.target.nodeType === 1) schedule(m.target);
           }
-        } else if (m.type === "characterData" && m.target && m.target.parentElement) {
-          schedule(m.target.parentElement);
         }
       }
     });
-    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    mo.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === "loading") {

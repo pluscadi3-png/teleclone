@@ -2198,3 +2198,11 @@ html body .tc-ct-online-dot {
   z-index: 4 !important;
   pointer-events: none !important;
 }
+
+/* === TC_SMOOTH_OPEN_CHAT_V146 === */
+@media (max-width: 768px) {
+  html body .app-container.tc-opening-chat .sidebar,
+  html body .app-container.tc-opening-chat .chat-workspace {
+    will-change: transform !important;
+  }
+}

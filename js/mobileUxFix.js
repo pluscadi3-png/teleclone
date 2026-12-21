@@ -399,11 +399,14 @@
     initWebHistoryBackGuard();
 
     let sugTimer = 0;
-    const obs = new MutationObserver(() => {
-      if (window._tcIsScrolling || sugTimer) return;
+    const obs = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling || sugTimer) return;
+      const mc = document.getElementById("messages-container");
+      const cl = document.getElementById("chat-list");
+      if (muts.every((m) => (mc && mc.contains(m.target)) || (cl && cl.contains(m.target)))) return;
       sugTimer = setTimeout(() => {
         sugTimer = 0;
-        scanAllInputsForSuggestions();
+        if (!window._tcAnimatingOpen && !window._tcIsScrolling) scanAllInputsForSuggestions();
       }, 450);
     });
     obs.observe(document.body, { childList: true, subtree: true });

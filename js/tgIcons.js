@@ -295,21 +295,22 @@
 
   function boot() {
     upgradeRoot(document.body);
+    /* TC_TGICONS_PERF_V146 */
     const mo = new MutationObserver((muts) => {
+      if (window._tcAnimatingOpen || window._tcIsScrolling) return;
+      const mc = document.getElementById("messages-container");
       for (let i = 0; i < muts.length; i++) {
         const m = muts[i];
+        if (mc && m.target && mc.contains(m.target)) continue;
         if (m.type === "childList") {
           for (let j = 0; j < m.addedNodes.length; j++) {
             const n = m.addedNodes[j];
             if (n.nodeType === 1) schedule(n);
-            else if (n.nodeType === 3 && m.target && m.target.nodeType === 1) schedule(m.target);
           }
-        } else if (m.type === "characterData" && m.target && m.target.parentElement) {
-          schedule(m.target.parentElement);
         }
       }
     });
-    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    mo.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === "loading") {
