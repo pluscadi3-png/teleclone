@@ -560,8 +560,10 @@ function renderAttachmentHtml(att, msg) {
     const searchQ = inChatSearchQuery.trim().toLowerCase();
     let matchCount = 0;
 
+    clearTimeout(window._tcSkelWatchTimer);
     if (msgs.length === 0) {
-      if (chat._messagesLoaded === false || (chat._messagesLoaded === undefined && String(chat.id || "").match(/^\d+$/))) {
+      /* TC_SKEL_GUARD_V147 */
+      if (!chat._messagesLoadFailed && (chat._messagesLoaded === false || (chat._messagesLoaded === undefined && String(chat.id || "").match(/^\d+$/)))) {
         const showAv = chat.type === "group";
         const heights = [108, 72, 66, 118, 66, 98];
         els.messagesContainer.innerHTML = `
@@ -575,6 +577,14 @@ function renderAttachmentHtml(att, msg) {
           </div>
         `;
         els.searchCount.textContent = "";
+        const targetSkelId = String(chat.id);
+        window._tcSkelWatchTimer = setTimeout(() => {
+          const cur = getActiveChat();
+          if (cur && String(cur.id) === targetSkelId && (!cur.messages || cur.messages.length === 0) && els.messagesContainer.querySelector(".tc-chat-skeleton-wrap")) {
+            cur._messagesLoadFailed = true;
+            renderActiveChat(false);
+          }
+        }, 4000);
         return;
       }
       if (chat.isBot) {

@@ -577,6 +577,7 @@
 
     Store.selectChat(chatId);
     if (els.emptyState) els.emptyState.classList.add("hidden");
+    if (els.activeChatShell) els.activeChatShell.classList.remove("hidden");
     els.app.classList.add("mobile-chat-open");
 
     requestAnimationFrame(() => {

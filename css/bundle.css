@@ -16206,8 +16206,8 @@ html body #messages-container .msg-row.channel-post .msg-bubble > .ch-comments-b
  cursor: pointer;
  flex-shrink: 0;
 }
-html body #active-chat-shell,
-html body #active-chat-view {
+html body #active-chat-shell:not(.hidden),
+html body #active-chat-view:not(.hidden) {
  display: flex !important;
  flex-direction: column !important;
  overflow: hidden !important;
@@ -17335,9 +17335,9 @@ html body .tc-crop-overlay {
 .tc-tgch-edit-av {
  cursor: pointer;
 }
-html body #app #active-chat-shell,
-html body .app-container #active-chat-shell,
-html body .chat-workspace #active-chat-shell {
+html body #app #active-chat-shell:not(.hidden),
+html body .app-container #active-chat-shell:not(.hidden),
+html body .chat-workspace #active-chat-shell:not(.hidden) {
  display: flex !important;
  flex-direction: column !important;
  height: 100% !important;
@@ -17558,4 +17558,15 @@ html body .tc-ct-online-dot {
  html body .app-container.tc-opening-chat .chat-workspace {
  will-change: transform !important;
  }
+}
+html body #app #active-chat-shell.hidden,
+html body .app-container #active-chat-shell.hidden,
+html body .chat-workspace #active-chat-shell.hidden,
+html body #active-chat-shell.hidden,
+html body #active-chat-view.hidden,
+html body #app #chat-empty-state.hidden,
+html body .app-container #chat-empty-state.hidden,
+html body .chat-workspace #chat-empty-state.hidden,
+html body #chat-empty-state.hidden {
+ display: none !important;
 }

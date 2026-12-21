@@ -739,8 +739,8 @@ html body #messages-container .msg-row.channel-post .msg-bubble > .ch-comments-b
 
 /* === TC_CHAT_HEADER_SOLID_V130 === */
 /* Keep chat shell a strict flex column so messages clip cleanly below header bar */
-html body #active-chat-shell,
-html body #active-chat-view {
+html body #active-chat-shell:not(.hidden),
+html body #active-chat-view:not(.hidden) {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -1957,9 +1957,9 @@ html body .tc-crop-overlay {
 
 /* === TC_CHAT_HEADER_SOLID_V141 === */
 /* Override uiFixes.css (html body #app header.chat-header) with higher specificity */
-html body #app #active-chat-shell,
-html body .app-container #active-chat-shell,
-html body .chat-workspace #active-chat-shell {
+html body #app #active-chat-shell:not(.hidden),
+html body .app-container #active-chat-shell:not(.hidden),
+html body .chat-workspace #active-chat-shell:not(.hidden) {
   display: flex !important;
   flex-direction: column !important;
   height: 100% !important;
@@ -2205,4 +2205,17 @@ html body .tc-ct-online-dot {
   html body .app-container.tc-opening-chat .chat-workspace {
     will-change: transform !important;
   }
+}
+
+/* === TC_ACTIVE_SHELL_HIDDEN_V147 === */
+html body #app #active-chat-shell.hidden,
+html body .app-container #active-chat-shell.hidden,
+html body .chat-workspace #active-chat-shell.hidden,
+html body #active-chat-shell.hidden,
+html body #active-chat-view.hidden,
+html body #app #chat-empty-state.hidden,
+html body .app-container #chat-empty-state.hidden,
+html body .chat-workspace #chat-empty-state.hidden,
+html body #chat-empty-state.hidden {
+  display: none !important;
 }

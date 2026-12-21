@@ -303,6 +303,7 @@
       chat.messages = merged;
       chat.unreadCount = 0;
       chat._messagesLoaded = true;
+      chat._messagesLoadFailed = false;
       chat._lastSyncedAt = Date.now();
       chat._hasMore = res.hasMore !== undefined ? Boolean(res.hasMore) : serverMsgs.length >= 50;
 
@@ -312,10 +313,13 @@
         scheduleRenderAll();
       }
 
-      if (window.ChatUI && String(Store.getState().activeChatId) === String(cid) && mySeq === _msgReqSeq) {
-        if (msgsChanged) {
+      /* TC_MSG_LOAD_SAFETY_V147 */
+      const activeResolved = resolveChatId(Store.getState().activeChatId);
+      const hasStuckSkel = Boolean(document.querySelector("#messages-container .tc-chat-skeleton-wrap"));
+      if (window.ChatUI && activeResolved === String(cid) && (mySeq === _msgReqSeq || hasStuckSkel)) {
+        if (msgsChanged || hasStuckSkel) {
           _renderedMsgSig.set(cid, newSig);
-          window.ChatUI.renderActiveChat(hadLocalMsgs);
+          window.ChatUI.renderActiveChat(hadLocalMsgs && !hasStuckSkel);
         }
         bindOlderHistoryScroll();
       }
@@ -323,12 +327,19 @@
       _inFlightMsgLoad.delete(cid);
       if (retryAttempt < 1) {
         setTimeout(() => {
-          if (String(Store.getState().activeChatId) === String(cid)) {
+          if (resolveChatId(Store.getState().activeChatId) === String(cid)) {
             loadChatMessages(cid, retryAttempt + 1);
           }
         }, 1200);
       } else {
         setChatLoadingNotice(false);
+        const failedChat = Store.getChatById(cid);
+        if (failedChat) {
+          failedChat._messagesLoadFailed = true;
+          if (window.ChatUI && resolveChatId(Store.getState().activeChatId) === String(cid)) {
+            window.ChatUI.renderActiveChat(false);
+          }
+        }
         console.error("Failed to load messages:", err);
       }
     }

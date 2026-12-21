@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_37823873";
+window.__TC_BUILD_VER = "b_f9193461";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -1674,6 +1674,7 @@ window.__TC_BUILD_VER = "b_37823873";
 
     Store.selectChat(chatId);
     if (els.emptyState) els.emptyState.classList.add("hidden");
+    if (els.activeChatShell) els.activeChatShell.classList.remove("hidden");
     els.app.classList.add("mobile-chat-open");
 
     requestAnimationFrame(() => {
@@ -3095,8 +3096,10 @@ function renderAttachmentHtml(att, msg) {
     const searchQ = inChatSearchQuery.trim().toLowerCase();
     let matchCount = 0;
 
+    clearTimeout(window._tcSkelWatchTimer);
     if (msgs.length === 0) {
-      if (chat._messagesLoaded === false || (chat._messagesLoaded === undefined && String(chat.id || "").match(/^\d+$/))) {
+      /* TC_SKEL_GUARD_V147 */
+      if (!chat._messagesLoadFailed && (chat._messagesLoaded === false || (chat._messagesLoaded === undefined && String(chat.id || "").match(/^\d+$/)))) {
         const showAv = chat.type === "group";
         const heights = [108, 72, 66, 118, 66, 98];
         els.messagesContainer.innerHTML = `
@@ -3110,6 +3113,14 @@ function renderAttachmentHtml(att, msg) {
           </div>
         `;
         els.searchCount.textContent = "";
+        const targetSkelId = String(chat.id);
+        window._tcSkelWatchTimer = setTimeout(() => {
+          const cur = getActiveChat();
+          if (cur && String(cur.id) === targetSkelId && (!cur.messages || cur.messages.length === 0) && els.messagesContainer.querySelector(".tc-chat-skeleton-wrap")) {
+            cur._messagesLoadFailed = true;
+            renderActiveChat(false);
+          }
+        }, 4000);
         return;
       }
       if (chat.isBot) {
@@ -6267,6 +6278,7 @@ function renderAttachmentHtml(att, msg) {
       chat.messages = merged;
       chat.unreadCount = 0;
       chat._messagesLoaded = true;
+      chat._messagesLoadFailed = false;
       chat._lastSyncedAt = Date.now();
       chat._hasMore = res.hasMore !== undefined ? Boolean(res.hasMore) : serverMsgs.length >= 50;
 
@@ -6276,10 +6288,13 @@ function renderAttachmentHtml(att, msg) {
         scheduleRenderAll();
       }
 
-      if (window.ChatUI && String(Store.getState().activeChatId) === String(cid) && mySeq === _msgReqSeq) {
-        if (msgsChanged) {
+      /* TC_MSG_LOAD_SAFETY_V147 */
+      const activeResolved = resolveChatId(Store.getState().activeChatId);
+      const hasStuckSkel = Boolean(document.querySelector("#messages-container .tc-chat-skeleton-wrap"));
+      if (window.ChatUI && activeResolved === String(cid) && (mySeq === _msgReqSeq || hasStuckSkel)) {
+        if (msgsChanged || hasStuckSkel) {
           _renderedMsgSig.set(cid, newSig);
-          window.ChatUI.renderActiveChat(hadLocalMsgs);
+          window.ChatUI.renderActiveChat(hadLocalMsgs && !hasStuckSkel);
         }
         bindOlderHistoryScroll();
       }
@@ -6287,12 +6302,19 @@ function renderAttachmentHtml(att, msg) {
       _inFlightMsgLoad.delete(cid);
       if (retryAttempt < 1) {
         setTimeout(() => {
-          if (String(Store.getState().activeChatId) === String(cid)) {
+          if (resolveChatId(Store.getState().activeChatId) === String(cid)) {
             loadChatMessages(cid, retryAttempt + 1);
           }
         }, 1200);
       } else {
         setChatLoadingNotice(false);
+        const failedChat = Store.getChatById(cid);
+        if (failedChat) {
+          failedChat._messagesLoadFailed = true;
+          if (window.ChatUI && resolveChatId(Store.getState().activeChatId) === String(cid)) {
+            window.ChatUI.renderActiveChat(false);
+          }
+        }
         console.error("Failed to load messages:", err);
       }
     }
