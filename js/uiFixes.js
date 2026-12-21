@@ -319,17 +319,45 @@
     menu.style.left = "0px";
     menu.style.top = "0px";
 
-    const mw = menu.offsetWidth || 220;
+    /* TC_MENU_ALIGN_FIX_V152 */
+    const mw = menu.offsetWidth || 216;
     const mh = menu.offsetHeight || 280;
-    const pad = 10;
-    const preferRight = x + mw + pad > window.innerWidth;
-    const preferBottom = y + mh + pad > window.innerHeight;
-    const left = Math.max(pad, Math.min(preferRight ? x - mw : x, window.innerWidth - mw - pad));
-    const top = Math.max(pad, Math.min(preferBottom ? y - mh : y, window.innerHeight - mh - pad));
+    const pad = 12;
+    let left = x;
+    let top = y;
+    let alignRight = false;
+
+    const activeShell = document.getElementById("active-chat-shell");
+    const moreBtn =
+      activeShell && !activeShell.classList.contains("hidden")
+        ? activeShell.querySelector("#chat-more-btn, #chat-menu-btn, [data-chat-more], .chat-header-actions button:last-child")
+        : null;
+
+    if (moreBtn) {
+      const r = moreBtn.getBoundingClientRect();
+      if (r.width > 0 && y < r.bottom + 45 && x >= r.left - 260) {
+        left = Math.min(r.right - mw, window.innerWidth - mw - pad);
+        top = r.bottom + 8;
+        alignRight = true;
+      }
+    }
+
+    if (!alignRight && left + mw + pad > window.innerWidth) {
+      left = window.innerWidth - mw - pad;
+      alignRight = true;
+    }
+    left = Math.max(pad, left);
+
+    const preferBottom = !alignRight && top + mh + pad > window.innerHeight;
+    if (preferBottom) {
+      top = Math.max(pad, Math.min(y - mh, window.innerHeight - mh - pad));
+    } else {
+      top = Math.max(pad, Math.min(top, window.innerHeight - mh - pad));
+    }
 
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
-    menu.style.transformOrigin = `${preferRight ? "right" : "left"} ${preferBottom ? "bottom" : "top"}`;
+    menu.style.transformOrigin = `${alignRight ? "right" : "left"} ${preferBottom ? "bottom" : "top"}`;
     menu.style.visibility = "";
     requestAnimationFrame(() => menu.classList.add("tc-open"));
 
