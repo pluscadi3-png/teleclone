@@ -180,7 +180,7 @@
     const el = getMsgScrollEl();
     if (!el) return;
     let loader = document.getElementById("tcMsgLoadNotice");
-    if (!show) {
+    if (!show || el.querySelector(".msg-row, .message-row, .message-bubble")) {
       if (loader) loader.remove();
       return;
     }
@@ -191,6 +191,10 @@
         "text-align:center;padding:18px 12px;color:#8e94a5;font-size:13px;font-weight:500;";
       loader.textContent = "Loading messages...";
       el.prepend(loader);
+      setTimeout(() => {
+        const cur = document.getElementById("tcMsgLoadNotice");
+        if (cur && el.querySelector(".msg-row, .message-row, .message-bubble")) cur.remove();
+      }, 600);
     }
   }
 
@@ -586,25 +590,36 @@
         await syncChats();
       } else if (data.type === "user_status") {
         const uid = String(data.userId);
+        const nextOn = !!data.online;
+        const nextTxt = nextOn ? "online" : "last seen recently";
         let changed = false;
         let activeHit = false;
         state.chats.forEach((c) => {
-          if (c.peerUserId === uid && !c.isBot) {
-            const nextOn = !!data.online;
-            const nextTxt = nextOn ? "online" : "last seen recently";
+          const pid = String(c.peerUserId || c.peerId || "");
+          if (pid === uid && !c.isBot) {
             if (c.online !== nextOn || c.statusText !== nextTxt) {
               c.online = nextOn;
               c.statusText = nextTxt;
               changed = true;
-              if (String(state.activeChatId) === String(c.id)) activeHit = true;
             }
+            if (String(state.activeChatId) === String(c.id)) activeHit = true;
           }
         });
         if (changed) scheduleRenderAll();
         if (activeHit) {
-          const stEl = document.getElementById("preview-chat-status");
-          if (stEl) stEl.textContent = data.online ? "online" : "last seen recently";
+          ["chat-status", "active-chat-status", "preview-chat-status"].forEach((sid) => {
+            const el = document.getElementById(sid);
+            if (el) {
+              el.textContent = nextTxt;
+              el.classList.toggle("online", nextOn);
+            }
+          });
+          document.querySelectorAll(".chat-header .chat-status, .chat-header .chat-header-status").forEach((el) => {
+            el.textContent = nextTxt;
+            el.classList.toggle("online", nextOn);
+          });
         }
+        window.dispatchEvent(new CustomEvent("tc:user_status", { detail: { userId: uid, online: nextOn } }));
         } else if (data.type === "story_posted") {
         await loadLiveStories();
       } else if (data.type === "typing") {
@@ -618,7 +633,7 @@
       clearInterval(wsPingTimer);
       if (getToken()) {
         clearTimeout(wsReconnectTimer);
-        wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+        wsReconnectTimer = setTimeout(connectWebSocket, 2200);
       }
     };
   }
@@ -1925,4 +1940,36 @@
       return false;
     }
   };
+})();
+
+/* === TC_PRESENCE_RESYNC_V145 === */
+(function () {
+  if (window._tcPresenceResyncV145) return;
+  window._tcPresenceResyncV145 = true;
+  let lastSyncTs = 0;
+  function triggerPresenceRefresh() {
+    const now = Date.now();
+    if (now - lastSyncTs < 3000) return;
+    lastSyncTs = now;
+    if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") {
+      window.LiveBridge.syncAll().catch(() => {});
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) triggerPresenceRefresh();
+  });
+  window.addEventListener("online", triggerPresenceRefresh);
+  // Keep empty-state & stuck message loader cleanly synced
+  setInterval(() => {
+    const st = window.Store && Store.getState ? Store.getState() : null;
+    if (st && st.activeChatId) {
+      const es = document.getElementById("chat-empty-state");
+      if (es && !es.classList.contains("hidden")) es.classList.add("hidden");
+    }
+    const notice = document.getElementById("tcMsgLoadNotice");
+    const mc = document.getElementById("messages-container");
+    if (notice && mc && mc.querySelector(".msg-row, .message-row, .message-bubble")) {
+      notice.remove();
+    }
+  }, 1000);
 })();

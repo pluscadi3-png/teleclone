@@ -16,7 +16,12 @@ class ConnectionManager:
 
     async def connect(self, user_id: int, ws: WebSocket):
         await ws.accept()
-        first_connection = user_id not in self.active or len(self.active[user_id]) == 0
+        existing = self.active.get(user_id)
+        if existing:
+            # Prune closed/stale sockets from mobile background switches
+            stale = [s for s in list(existing) if getattr(s, "client_state", None) and getattr(s.client_state, "name", "") != "CONNECTED"]
+            for s in stale:
+                existing.discard(s)
         self.active.setdefault(user_id, set()).add(ws)
 
         now = int(time.time())
@@ -27,8 +32,8 @@ class ConnectionManager:
         finally:
             conn.close()
 
-        if first_connection:
-            await self.broadcast_presence(user_id, online=True, last_seen=now)
+        # Always broadcast fresh online=True on connect/reconnect so peers never miss status
+        await self.broadcast_presence(user_id, online=True, last_seen=now)
 
     async def disconnect(self, user_id: int, ws: WebSocket):
         conns = self.active.get(user_id)

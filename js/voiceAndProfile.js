@@ -698,6 +698,8 @@
   document.addEventListener(
     "click",
     (e) => {
+      /* TC_DISABLE_LEGACY_USERINFO_V145: let modern peerProfile.js / channelSystem.js handle header clicks */
+      if (window.TCPeerProfile || window.TCChannelSystem || window._tcPeerProfileReady) return;
       const header = e.target.closest(
         ".chat-header, #chatHeader, .conversation-header, .chat-top-bar"
       );

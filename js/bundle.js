@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_3124ec1b";
+window.__TC_BUILD_VER = "b_b9d67173";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -6133,7 +6133,7 @@ function renderAttachmentHtml(att, msg) {
     const el = getMsgScrollEl();
     if (!el) return;
     let loader = document.getElementById("tcMsgLoadNotice");
-    if (!show) {
+    if (!show || el.querySelector(".msg-row, .message-row, .message-bubble")) {
       if (loader) loader.remove();
       return;
     }
@@ -6144,6 +6144,10 @@ function renderAttachmentHtml(att, msg) {
         "text-align:center;padding:18px 12px;color:#8e94a5;font-size:13px;font-weight:500;";
       loader.textContent = "Loading messages...";
       el.prepend(loader);
+      setTimeout(() => {
+        const cur = document.getElementById("tcMsgLoadNotice");
+        if (cur && el.querySelector(".msg-row, .message-row, .message-bubble")) cur.remove();
+      }, 600);
     }
   }
 
@@ -6539,25 +6543,36 @@ function renderAttachmentHtml(att, msg) {
         await syncChats();
       } else if (data.type === "user_status") {
         const uid = String(data.userId);
+        const nextOn = !!data.online;
+        const nextTxt = nextOn ? "online" : "last seen recently";
         let changed = false;
         let activeHit = false;
         state.chats.forEach((c) => {
-          if (c.peerUserId === uid && !c.isBot) {
-            const nextOn = !!data.online;
-            const nextTxt = nextOn ? "online" : "last seen recently";
+          const pid = String(c.peerUserId || c.peerId || "");
+          if (pid === uid && !c.isBot) {
             if (c.online !== nextOn || c.statusText !== nextTxt) {
               c.online = nextOn;
               c.statusText = nextTxt;
               changed = true;
-              if (String(state.activeChatId) === String(c.id)) activeHit = true;
             }
+            if (String(state.activeChatId) === String(c.id)) activeHit = true;
           }
         });
         if (changed) scheduleRenderAll();
         if (activeHit) {
-          const stEl = document.getElementById("preview-chat-status");
-          if (stEl) stEl.textContent = data.online ? "online" : "last seen recently";
+          ["chat-status", "active-chat-status", "preview-chat-status"].forEach((sid) => {
+            const el = document.getElementById(sid);
+            if (el) {
+              el.textContent = nextTxt;
+              el.classList.toggle("online", nextOn);
+            }
+          });
+          document.querySelectorAll(".chat-header .chat-status, .chat-header .chat-header-status").forEach((el) => {
+            el.textContent = nextTxt;
+            el.classList.toggle("online", nextOn);
+          });
         }
+        window.dispatchEvent(new CustomEvent("tc:user_status", { detail: { userId: uid, online: nextOn } }));
         } else if (data.type === "story_posted") {
         await loadLiveStories();
       } else if (data.type === "typing") {
@@ -6571,7 +6586,7 @@ function renderAttachmentHtml(att, msg) {
       clearInterval(wsPingTimer);
       if (getToken()) {
         clearTimeout(wsReconnectTimer);
-        wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+        wsReconnectTimer = setTimeout(connectWebSocket, 2200);
       }
     };
   }
@@ -7880,6 +7895,38 @@ function renderAttachmentHtml(att, msg) {
   };
 })();
 
+/* === TC_PRESENCE_RESYNC_V145 === */
+(function () {
+  if (window._tcPresenceResyncV145) return;
+  window._tcPresenceResyncV145 = true;
+  let lastSyncTs = 0;
+  function triggerPresenceRefresh() {
+    const now = Date.now();
+    if (now - lastSyncTs < 3000) return;
+    lastSyncTs = now;
+    if (window.LiveBridge && typeof window.LiveBridge.syncAll === "function") {
+      window.LiveBridge.syncAll().catch(() => {});
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) triggerPresenceRefresh();
+  });
+  window.addEventListener("online", triggerPresenceRefresh);
+  // Keep empty-state & stuck message loader cleanly synced
+  setInterval(() => {
+    const st = window.Store && Store.getState ? Store.getState() : null;
+    if (st && st.activeChatId) {
+      const es = document.getElementById("chat-empty-state");
+      if (es && !es.classList.contains("hidden")) es.classList.add("hidden");
+    }
+    const notice = document.getElementById("tcMsgLoadNotice");
+    const mc = document.getElementById("messages-container");
+    if (notice && mc && mc.querySelector(".msg-row, .message-row, .message-bubble")) {
+      notice.remove();
+    }
+  }, 1000);
+})();
+
 ;
 /* === js/bottomNav.js === */
 /* =========================================================
@@ -8032,6 +8079,27 @@ function renderAttachmentHtml(att, msg) {
     syncBottomProfileAv();
     setTimeout(syncBottomProfileAv, 800);
     setTimeout(syncBottomProfileAv, 2400);
+    /* TC_CONTACTS_PREFETCH_V145 */
+    setTimeout(() => {
+      if (!cachedContacts.length) {
+        api("/api/contacts").then((res) => {
+          if (Array.isArray(res && res.contacts)) cachedContacts = res.contacts;
+        }).catch(() => {});
+      }
+    }, 900);
+    window.addEventListener("tc:user_status", (ev) => {
+      const d = ev && ev.detail;
+      if (!d || !Array.isArray(cachedContacts) || !cachedContacts.length) return;
+      let hit = false;
+      cachedContacts.forEach((c) => {
+        if (String(c.userId || c.peerUserId || c.id) === String(d.userId)) {
+          c.online = !!d.online;
+          c.statusText = d.online ? "online" : "last seen recently";
+          hit = true;
+        }
+      });
+      if (hit && activeTab === "contacts") renderContactsView(contactsSearchQuery);
+    });
 
     nav.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-btab]");
@@ -8077,7 +8145,11 @@ function renderAttachmentHtml(att, msg) {
     if (chatList) chatList.classList.toggle("hidden", !isChats);
     if (fabBtn) fabBtn.classList.toggle("hidden", !isChats);
     if (fabMenu) fabMenu.classList.add("hidden");
-    if (panel) panel.classList.toggle("hidden", isChats);
+    if (panel) {
+      panel.classList.toggle("hidden", isChats);
+      panel.style.display = isChats ? "none" : "";
+      if (isChats) panel.innerHTML = "";
+    }
 
     if (tab === "contacts") loadAndRenderContacts();
     else if (tab === "profile") loadAndRenderProfile();
@@ -8455,18 +8527,23 @@ function renderAttachmentHtml(att, msg) {
   let contactsFilterChip = "all"; // "all" | "online" | "saved"
   let contactsSearchQuery = "";
 
+  let _contactsReqSeq = 0;
   async function loadAndRenderContacts() {
     const panel = $("sidebar-tab-panel");
-    if (!panel) return;
-    if (!cachedContacts.length) {
+    if (!panel || activeTab !== "contacts") return;
+    const reqId = ++_contactsReqSeq;
+    if (cachedContacts.length) {
+      renderContactsView(contactsSearchQuery);
+    } else {
       panel.innerHTML = `<div class="tc-ct-loading">Loading contacts...</div>`;
     }
     try {
-      const res = await api(`/api/contacts?_t=${Date.now()}`);
+      const res = await api("/api/contacts");
       cachedContacts = Array.isArray(res.contacts) ? res.contacts : [];
     } catch {
       cachedContacts = cachedContacts || [];
     }
+    if (reqId !== _contactsReqSeq || activeTab !== "contacts") return;
     renderContactsView(contactsSearchQuery);
   }
 
@@ -13205,6 +13282,8 @@ function renderAttachmentHtml(att, msg) {
   document.addEventListener(
     "click",
     (e) => {
+      /* TC_DISABLE_LEGACY_USERINFO_V145: let modern peerProfile.js / channelSystem.js handle header clicks */
+      if (window.TCPeerProfile || window.TCChannelSystem || window._tcPeerProfileReady) return;
       const header = e.target.closest(
         ".chat-header, #chatHeader, .conversation-header, .chat-top-bar"
       );

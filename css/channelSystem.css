@@ -2183,3 +2183,18 @@ html body .modal:not(.hidden) .modal-content,
 html body .modal:not(.hidden) .modal-dialog {
   animation-duration: 0.18s !important;
 }
+
+/* === TC_BUGFIX_POLISH_V145 === */
+html body #sidebar-tab-panel.hidden {
+  display: none !important;
+}
+html body #chat-empty-state.hidden,
+html body .app-container.mobile-chat-open #chat-empty-state,
+html body .chat-workspace:has(#active-chat-shell:not(.hidden)) #chat-empty-state {
+  display: none !important;
+}
+html body .online-indicator,
+html body .tc-ct-online-dot {
+  z-index: 4 !important;
+  pointer-events: none !important;
+}

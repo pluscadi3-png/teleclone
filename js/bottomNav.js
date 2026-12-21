@@ -148,6 +148,27 @@
     syncBottomProfileAv();
     setTimeout(syncBottomProfileAv, 800);
     setTimeout(syncBottomProfileAv, 2400);
+    /* TC_CONTACTS_PREFETCH_V145 */
+    setTimeout(() => {
+      if (!cachedContacts.length) {
+        api("/api/contacts").then((res) => {
+          if (Array.isArray(res && res.contacts)) cachedContacts = res.contacts;
+        }).catch(() => {});
+      }
+    }, 900);
+    window.addEventListener("tc:user_status", (ev) => {
+      const d = ev && ev.detail;
+      if (!d || !Array.isArray(cachedContacts) || !cachedContacts.length) return;
+      let hit = false;
+      cachedContacts.forEach((c) => {
+        if (String(c.userId || c.peerUserId || c.id) === String(d.userId)) {
+          c.online = !!d.online;
+          c.statusText = d.online ? "online" : "last seen recently";
+          hit = true;
+        }
+      });
+      if (hit && activeTab === "contacts") renderContactsView(contactsSearchQuery);
+    });
 
     nav.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-btab]");
@@ -193,7 +214,11 @@
     if (chatList) chatList.classList.toggle("hidden", !isChats);
     if (fabBtn) fabBtn.classList.toggle("hidden", !isChats);
     if (fabMenu) fabMenu.classList.add("hidden");
-    if (panel) panel.classList.toggle("hidden", isChats);
+    if (panel) {
+      panel.classList.toggle("hidden", isChats);
+      panel.style.display = isChats ? "none" : "";
+      if (isChats) panel.innerHTML = "";
+    }
 
     if (tab === "contacts") loadAndRenderContacts();
     else if (tab === "profile") loadAndRenderProfile();
@@ -571,18 +596,23 @@
   let contactsFilterChip = "all"; // "all" | "online" | "saved"
   let contactsSearchQuery = "";
 
+  let _contactsReqSeq = 0;
   async function loadAndRenderContacts() {
     const panel = $("sidebar-tab-panel");
-    if (!panel) return;
-    if (!cachedContacts.length) {
+    if (!panel || activeTab !== "contacts") return;
+    const reqId = ++_contactsReqSeq;
+    if (cachedContacts.length) {
+      renderContactsView(contactsSearchQuery);
+    } else {
       panel.innerHTML = `<div class="tc-ct-loading">Loading contacts...</div>`;
     }
     try {
-      const res = await api(`/api/contacts?_t=${Date.now()}`);
+      const res = await api("/api/contacts");
       cachedContacts = Array.isArray(res.contacts) ? res.contacts : [];
     } catch {
       cachedContacts = cachedContacts || [];
     }
+    if (reqId !== _contactsReqSeq || activeTab !== "contacts") return;
     renderContactsView(contactsSearchQuery);
   }
 
