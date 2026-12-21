@@ -45,21 +45,32 @@
     return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
-  function showConfirmModal({ title, body, checkLabel, defaultChecked, confirmText, instantClose, onConfirm }) {
+  function showConfirmModal({ title, body, checkLabel, defaultChecked, confirmText, instantClose, avatarUrl, avatarColor, initials, onConfirm }) {
     const old = document.getElementById("tc-ca-modal-overlay");
     if (old) old.remove();
+
+    const hasAv = Boolean(avatarUrl || initials);
+    const avHtml = hasAv
+      ? (avatarUrl
+          ? `<div class="tc-ca-avatar"><img src="${esc(avatarUrl)}" alt="" referrerpolicy="no-referrer" /></div>`
+          : `<div class="tc-ca-avatar" style="background:${esc(avatarColor || "#3390ec")}">${esc(initials)}</div>`)
+      : "";
 
     const ov = document.createElement("div");
     ov.id = "tc-ca-modal-overlay";
     ov.className = "tc-ca-overlay";
     ov.innerHTML = `
       <div class="tc-ca-dialog" role="dialog" aria-modal="true">
-        <div class="tc-ca-title">${esc(title)}</div>
+        <div class="tc-ca-head">
+          ${avHtml}
+          <div class="tc-ca-title">${esc(title)}</div>
+        </div>
         <div class="tc-ca-body">${esc(body)}</div>
         ${checkLabel ? `
           <label class="tc-ca-check">
             <input type="checkbox" id="tc-ca-for-both" ${defaultChecked ? "checked" : ""} />
-            <span>${esc(checkLabel)}</span>
+            <span class="tc-ca-check-box" aria-hidden="true"></span>
+            <span class="tc-ca-check-lbl">${esc(checkLabel)}</span>
           </label>
         ` : ""}
         <div class="tc-ca-actions">
@@ -69,7 +80,10 @@
       </div>
     `;
 
-    const close = () => ov.remove();
+    const close = () => {
+      ov.classList.add("tc-closing");
+      setTimeout(() => ov.remove(), 120);
+    };
     ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
     ov.querySelector("#tc-ca-cancel").onclick = close;
     ov.querySelector("#tc-ca-ok").onclick = async () => {
@@ -77,7 +91,7 @@
       const forBoth = Boolean(cb && cb.checked);
       const okBtn = ov.querySelector("#tc-ca-ok");
       if (instantClose) {
-        close();
+        ov.remove();
         try { await onConfirm(forBoth); } catch (err) { toast((err && err.message) || "Action failed"); }
         return;
       }
@@ -202,7 +216,10 @@
 
     showConfirmModal({
       title: "Clear History",
-      body: `Clear all messages in "${chat.name}"?`,
+      avatarUrl: chat.avatarUrl,
+      avatarColor: chat.avatarColor || chat.color,
+      initials: chat.initials || String(chat.name || "?").trim()[0].toUpperCase(),
+      body: `Are you sure you want to clear all message history with ${chat.name}?`,
       checkLabel: canBoth ? `Also clear for ${chat.name}` : "",
       confirmText: "Clear History",
       instantClose: true,
@@ -331,6 +348,9 @@
 
     showConfirmModal({
       title: isChOwner ? "Delete Channel" : (isGroup ? "Leave & Delete Chat" : "Delete Chat"),
+      avatarUrl: chat.avatarUrl,
+      avatarColor: chat.avatarColor || chat.color,
+      initials: chat.initials || String(chat.name || "?").trim()[0].toUpperCase(),
       body: isChOwner
         ? `Delete channel "${chat.name}"?`
         : (isGroup ? `Leave and remove "${chat.name}" from your chat list?` : `Delete chat with "${chat.name}"?`),

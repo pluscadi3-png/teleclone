@@ -245,60 +245,92 @@
     return menu;
   }
 
+  /* === TC_TG_MODERN_MENU_V149 === */
+  const LCTX_ICONS = {
+    pin: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`,
+    mute: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
+    unmute: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
+    archive: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="2"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>`,
+    unarchive: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="2"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M12 17v-5"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>`,
+    manage: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    clear: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>`,
+    block: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`,
+    unblock: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>`,
+    trash: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`
+  };
+
   function closeCtxMenu() {
     const menu = $("live-chat-ctx-menu");
-    if (menu) menu.classList.add("hidden");
+    if (menu) {
+      menu.classList.remove("tc-open");
+      menu.classList.add("hidden");
+    }
   }
 
   function openChatActionMenu(chatId, x, y) {
     const chat = Store.getChatById(chatId);
     if (!chat) return;
 
-    // Purane duplicate context menus chhupa dein
     document.querySelectorAll(".context-menu, #chat-context-menu").forEach((el) => el.classList.add("hidden"));
 
     const menu = getCtxMenu();
+    const canManage = chat.type === "channel" && (chat.myRole === "owner" || chat.myRole === "admin");
+    const canBlock = (chat.type === "personal" || chat.type === "secret") && !chat.isBot && chat.peerUserId;
+    const canDelete = chat.type !== "saved";
+
     menu.innerHTML = `
       <button type="button" class="live-ctx-item" data-lctx="pin">
-        <span>📌</span><span>${chat.pinned ? "Unpin Chat" : "Pin Chat"}</span>
+        <span class="live-ctx-ico">${LCTX_ICONS.pin}</span>
+        <span class="live-ctx-lbl">${chat.pinned ? "Unpin Chat" : "Pin Chat"}</span>
       </button>
       <button type="button" class="live-ctx-item" data-lctx="mute">
-        <span>${chat.muted ? "🔔" : "🔇"}</span><span>${chat.muted ? "Unmute" : "Mute"}</span>
+        <span class="live-ctx-ico">${chat.muted ? LCTX_ICONS.unmute : LCTX_ICONS.mute}</span>
+        <span class="live-ctx-lbl">${chat.muted ? "Unmute Notifications" : "Mute Notifications"}</span>
       </button>
       <button type="button" class="live-ctx-item" data-lctx="archive">
-        <span>${chat.archived ? "📤" : "📦"}</span><span>${chat.archived ? "Unarchive Chat" : "Archive Chat"}</span>
+        <span class="live-ctx-ico">${chat.archived ? LCTX_ICONS.unarchive : LCTX_ICONS.archive}</span>
+        <span class="live-ctx-lbl">${chat.archived ? "Unarchive Chat" : "Archive Chat"}</span>
       </button>
-      ${
-        chat.type === "channel" && (chat.myRole === "owner" || chat.myRole === "admin")
-          ? `<button type="button" class="live-ctx-item" data-lctx="manage-channel">
-               <span>&#9881;&#65039;</span><span>Manage Channel</span>
-             </button>`
-          : ""
-      }
+      ${canManage ? `
+      <button type="button" class="live-ctx-item" data-lctx="manage-channel">
+        <span class="live-ctx-ico">${LCTX_ICONS.manage}</span>
+        <span class="live-ctx-lbl">Manage Channel</span>
+      </button>` : ""}
+      <div class="live-ctx-sep" role="separator"></div>
       <button type="button" class="live-ctx-item danger" data-lctx="clear">
-        <span>&#129529;</span><span>Clear History</span>
+        <span class="live-ctx-ico">${LCTX_ICONS.clear}</span>
+        <span class="live-ctx-lbl">Clear History</span>
       </button>
-      ${
-        (chat.type === "personal" || chat.type === "secret") && !chat.isBot && chat.peerUserId
-          ? `<button type="button" class="live-ctx-item danger" data-lctx="block">
-               <span>${chat.blockedByMe ? "&#9989;" : "&#128683;"}</span><span>${chat.blockedByMe ? "Unblock User" : "Block User"}</span>
-             </button>`
-          : ""
-      }
-      ${
-        chat.type !== "saved"
-          ? `<button type="button" class="live-ctx-item danger" data-lctx="delete">
-               <span>🗑️</span><span>Delete Chat</span>
-             </button>`
-          : ""
-      }
+      ${canBlock ? `
+      <button type="button" class="live-ctx-item ${chat.blockedByMe ? "" : "danger"}" data-lctx="block">
+        <span class="live-ctx-ico">${chat.blockedByMe ? LCTX_ICONS.unblock : LCTX_ICONS.block}</span>
+        <span class="live-ctx-lbl">${chat.blockedByMe ? "Unblock User" : "Block User"}</span>
+      </button>` : ""}
+      ${canDelete ? `
+      <button type="button" class="live-ctx-item danger" data-lctx="delete">
+        <span class="live-ctx-ico">${LCTX_ICONS.trash}</span>
+        <span class="live-ctx-lbl">${chat.type === "channel" ? (chat.myRole === "owner" ? "Delete Channel" : "Leave Channel") : (chat.type === "group" ? "Leave Group" : "Delete Chat")}</span>
+      </button>` : ""}
     `;
 
-    const left = Math.max(8, Math.min(x, window.innerWidth - 210));
-    const top = Math.max(8, Math.min(y, window.innerHeight - 315));
+    menu.classList.remove("hidden", "tc-open");
+    menu.style.visibility = "hidden";
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+
+    const mw = menu.offsetWidth || 220;
+    const mh = menu.offsetHeight || 280;
+    const pad = 10;
+    const preferRight = x + mw + pad > window.innerWidth;
+    const preferBottom = y + mh + pad > window.innerHeight;
+    const left = Math.max(pad, Math.min(preferRight ? x - mw : x, window.innerWidth - mw - pad));
+    const top = Math.max(pad, Math.min(preferBottom ? y - mh : y, window.innerHeight - mh - pad));
+
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
-    menu.classList.remove("hidden");
+    menu.style.transformOrigin = `${preferRight ? "right" : "left"} ${preferBottom ? "bottom" : "top"}`;
+    menu.style.visibility = "";
+    requestAnimationFrame(() => menu.classList.add("tc-open"));
 
     menu.onclick = (e) => {
       const btn = e.target.closest("[data-lctx]");
