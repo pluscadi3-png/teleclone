@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_f9193461";
+window.__TC_BUILD_VER = "b_3bc144b8";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -6235,6 +6235,7 @@ function renderAttachmentHtml(att, msg) {
   async function loadChatMessages(chatId, retryAttempt = 0) {
     const cid = resolveChatId(chatId);
     if (!cid) return;
+    if (window._tcPendingClearChats && window._tcPendingClearChats.has(String(cid))) return;
     if (retryAttempt === 0 && _inFlightMsgLoad.has(cid)) return;
 
     const preChat = Store.getChatById(cid);
@@ -6543,6 +6544,8 @@ function renderAttachmentHtml(att, msg) {
         const chat = Store.getChatById(String(data.chatId));
         if (chat) {
           chat.messages = [];
+        chat._messagesLoaded = true;
+        chat._hasMore = false;
           chat.unreadCount = 0;
           chat.lastMessage = "No messages yet";
           chat.lastSender = "";
@@ -28009,13 +28012,101 @@ function renderAttachmentHtml(att, msg) {
   }
   window.TCConfirmModal = showConfirmModal;
 
+  /* === TC_SMOOTH_CLEAR_UNDO_V148 === */
+  const _pendingClearJobs = new Map();
+  const _pendingDeleteJobs = new Map();
+  window._tcPendingClearChats = window._tcPendingClearChats || new Set();
+
+  function showUndoBar(label, seconds, onUndo, onExpire) {
+    const prev = document.getElementById("tc-undo-toast");
+    if (prev) {
+      if (typeof prev._forceCommit === "function") prev._forceCommit();
+      prev.remove();
+    }
+
+    let remaining = seconds;
+    let settled = false;
+    const el = document.createElement("div");
+    el.id = "tc-undo-toast";
+    el.className = "tc-undo-toast";
+    el.innerHTML = `
+      <div class="tc-undo-ring-wrap">
+        <svg class="tc-undo-svg" viewBox="0 0 28 28" width="26" height="26">
+          <circle class="tc-undo-track" cx="14" cy="14" r="11"></circle>
+          <circle class="tc-undo-prog" cx="14" cy="14" r="11" style="animation-duration:${seconds}s"></circle>
+        </svg>
+        <span class="tc-undo-sec">${remaining}</span>
+      </div>
+      <span class="tc-undo-text">${esc(label)}</span>
+      <button type="button" class="tc-undo-btn">Undo</button>
+    `;
+
+    const dismiss = () => {
+      el.classList.remove("show");
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 180);
+    };
+
+    const tickTimer = setInterval(() => {
+      remaining -= 1;
+      const sEl = el.querySelector(".tc-undo-sec");
+      if (sEl && remaining >= 0) sEl.textContent = String(remaining);
+    }, 1000);
+
+    const finishCommit = () => {
+      if (settled) return;
+      settled = true;
+      clearInterval(tickTimer);
+      clearTimeout(expireTimer);
+      el._forceCommit = null;
+      dismiss();
+      if (typeof onExpire === "function") onExpire();
+    };
+
+    const expireTimer = setTimeout(finishCommit, seconds * 1000);
+    el._forceCommit = finishCommit;
+
+    el.querySelector(".tc-undo-btn").onclick = () => {
+      if (settled) return;
+      settled = true;
+      clearInterval(tickTimer);
+      clearTimeout(expireTimer);
+      el._forceCommit = null;
+      dismiss();
+      if (typeof onUndo === "function") onUndo();
+    };
+
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
+    return { flush: finishCommit };
+  }
+
+  function flushAllPendingActions(useKeepalive = false) {
+    for (const [cid, job] of Array.from(_pendingClearJobs.entries())) {
+      job.commit(useKeepalive);
+    }
+    for (const [cid, job] of Array.from(_pendingDeleteJobs.entries())) {
+      job.commit(useKeepalive);
+    }
+  }
+
+  window.addEventListener("pagehide", () => flushAllPendingActions(true));
+
+  document.addEventListener("focusin", (e) => {
+    const t = e.target;
+    if (!t || (t.id !== "msg-input" && t.id !== "message-input")) return;
+    const aid = window.Store && Store.getState ? String(Store.getState().activeChatId || "") : "";
+    if (aid && _pendingClearJobs.has(aid)) {
+      _pendingClearJobs.get(aid).commit(false);
+    }
+  });
+
   function closeActiveChatUI() {
     const state = Store.getState();
     state.activeChatId = null;
     const app = document.querySelector(".app-container") || document.getElementById("app");
     if (app) app.classList.remove("mobile-chat-open");
-    const activeView = document.getElementById("active-chat-view");
-    const emptyState = document.getElementById("empty-chat-state");
+    const activeView = document.getElementById("active-chat-shell") || document.getElementById("active-chat-view");
+    const emptyState = document.getElementById("chat-empty-state") || document.getElementById("empty-chat-state");
     if (activeView) activeView.classList.add("hidden");
     if (emptyState) emptyState.classList.remove("hidden");
     syncBlockBanner();
@@ -28024,24 +28115,126 @@ function renderAttachmentHtml(att, msg) {
   function clearChat(chatId) {
     const chat = getChat(chatId);
     if (!chat) return;
+    const cid = String(chat.id);
     const canBoth = chat.type === "personal" || chat.type === "secret";
+
     showConfirmModal({
       title: "Clear History",
       body: `Clear all messages in "${chat.name}"?`,
       checkLabel: canBoth ? `Also clear for ${chat.name}` : "",
       confirmText: "Clear History",
-      onConfirm: async (forBoth) => {
-        await apiReq(`/api/chats/${chat.id}/clear`, { method: "POST", body: { forBoth } });
-        chat.messages = [];
-        chat.unreadCount = 0;
-        chat.lastMessage = "No messages yet";
-        chat.lastSender = "";
-        chat.pinnedMessageId = null;
-        if (window.App) window.App.renderAll();
-        if (String(Store.getState().activeChatId) === String(chat.id) && window.ChatUI) {
-          window.ChatUI.renderActiveChat(false);
+      instantClose: true,
+      onConfirm: (forBoth) => {
+        if (_pendingClearJobs.has(cid)) {
+          _pendingClearJobs.get(cid).commit(false);
         }
-        toast(forBoth ? "Chat cleared for both" : "Chat history cleared");
+
+        const snapshot = {
+          messages: Array.isArray(chat.messages) ? chat.messages.slice() : [],
+          unreadCount: chat.unreadCount || 0,
+          lastMessage: chat.lastMessage || "",
+          lastSender: chat.lastSender || "",
+          lastTime: chat.lastTime || "",
+          pinnedMessageId: chat.pinnedMessageId || null,
+          _hasMore: chat._hasMore,
+          _messagesLoaded: chat._messagesLoaded
+        };
+
+        const applyClearedState = () => {
+          chat.messages = [];
+          chat.unreadCount = 0;
+          chat.lastMessage = "No messages yet";
+          chat.lastSender = "";
+          chat.pinnedMessageId = null;
+          chat._messagesLoaded = true;
+          chat._messagesLoadFailed = false;
+          chat._hasMore = false;
+          if (window.App) window.App.renderAll();
+          if (String(Store.getState().activeChatId) === cid && window.ChatUI) {
+            window.ChatUI.renderActiveChat(false);
+          }
+        };
+
+        const restoreSnapshot = () => {
+          const live = getChat(cid) || chat;
+          live.messages = snapshot.messages;
+          live.unreadCount = snapshot.unreadCount;
+          live.lastMessage = snapshot.lastMessage;
+          live.lastSender = snapshot.lastSender;
+          live.lastTime = snapshot.lastTime;
+          live.pinnedMessageId = snapshot.pinnedMessageId;
+          live._hasMore = snapshot._hasMore;
+          live._messagesLoaded = snapshot._messagesLoaded;
+          if (window.App) window.App.renderAll();
+          if (String(Store.getState().activeChatId) === cid && window.ChatUI) {
+            window.ChatUI.renderActiveChat(false);
+          }
+        };
+
+        window._tcPendingClearChats.add(cid);
+
+        // Smooth GPU fade-out of visible messages before rendering empty state
+        const isActive = String(Store.getState().activeChatId) === cid;
+        const msgBox = isActive ? document.getElementById("messages-container") : null;
+        const visibleNodes = msgBox ? Array.from(msgBox.querySelectorAll(":scope > .msg-row, :scope > .date-divider")) : [];
+        if (visibleNodes.length > 0) {
+          msgBox.classList.add("tc-clearing-chat");
+          setTimeout(() => {
+            msgBox.classList.remove("tc-clearing-chat");
+            if (_pendingClearJobs.has(cid)) applyClearedState();
+          }, 165);
+        } else {
+          applyClearedState();
+        }
+
+        let committed = false;
+        const commitToServer = (useKeepalive = false) => {
+          if (committed) return;
+          committed = true;
+          _pendingClearJobs.delete(cid);
+          const token = localStorage.getItem(JWT_KEY) || "";
+          if (useKeepalive) {
+            try {
+              fetch(`/api/chats/${cid}/clear`, {
+                method: "POST",
+                keepalive: true,
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(token ? { Authorization: "Bearer " + token } : {})
+                },
+                body: JSON.stringify({ forBoth })
+              }).catch(() => {});
+            } catch (_) {}
+            window._tcPendingClearChats.delete(cid);
+            return;
+          }
+          apiReq(`/api/chats/${cid}/clear`, { method: "POST", body: { forBoth }, timeoutMs: 12000 })
+            .then(() => {
+              window._tcPendingClearChats.delete(cid);
+            })
+            .catch((err) => {
+              window._tcPendingClearChats.delete(cid);
+              restoreSnapshot();
+              toast((err && err.message) || "Failed to clear chat history");
+            });
+        };
+
+        const job = { commit: commitToServer };
+        _pendingClearJobs.set(cid, job);
+
+        showUndoBar(
+          forBoth ? "History cleared for both" : "Chat history cleared",
+          4,
+          () => {
+            if (committed) return;
+            committed = true;
+            _pendingClearJobs.delete(cid);
+            window._tcPendingClearChats.delete(cid);
+            if (msgBox) msgBox.classList.remove("tc-clearing-chat");
+            restoreSnapshot();
+          },
+          () => commitToServer(false)
+        );
       }
     });
   }
@@ -28049,9 +28242,11 @@ function renderAttachmentHtml(att, msg) {
   function deleteChat(chatId) {
     const chat = getChat(chatId);
     if (!chat || chat.type === "saved") return;
+    const cid = String(chat.id);
     const isChOwner = chat.type === "channel" && chat.myRole === "owner";
     const canBoth = chat.type === "personal" || chat.type === "secret" || isChOwner;
     const isGroup = chat.type === "group" || chat.type === "channel";
+
     showConfirmModal({
       title: isChOwner ? "Delete Channel" : (isGroup ? "Leave & Delete Chat" : "Delete Chat"),
       body: isChOwner
@@ -28059,16 +28254,68 @@ function renderAttachmentHtml(att, msg) {
         : (isGroup ? `Leave and remove "${chat.name}" from your chat list?` : `Delete chat with "${chat.name}"?`),
       checkLabel: isChOwner ? "Delete channel for all subscribers" : (canBoth ? `Also delete for ${chat.name}` : ""),
       confirmText: isChOwner ? "Delete Channel" : (isGroup ? "Leave Chat" : "Delete Chat"),
-      onConfirm: async (forBoth) => {
-        const q = forBoth ? "?forBoth=true" : "";
-        await apiReq(`/api/chats/${chat.id}${q}`, { method: "DELETE" });
-        const state = Store.getState();
-        state.chats = (state.chats || []).filter((c) => String(c.id) !== String(chat.id));
-        if (String(state.activeChatId) === String(chat.id)) {
-          closeActiveChatUI();
+      instantClose: true,
+      onConfirm: (forBoth) => {
+        if (_pendingClearJobs.has(cid)) {
+          _pendingClearJobs.delete(cid);
+          window._tcPendingClearChats.delete(cid);
         }
+        const state = Store.getState();
+        const prevIdx = (state.chats || []).findIndex((c) => String(c.id) === cid);
+        const removedChat = prevIdx >= 0 ? state.chats[prevIdx] : chat;
+        const wasActive = String(state.activeChatId) === cid;
+
+        // 0ms optimistic removal
+        state.chats = (state.chats || []).filter((c) => String(c.id) !== cid);
+        if (wasActive) closeActiveChatUI();
         if (window.App) window.App.renderAll();
-        toast(forBoth ? "Chat deleted for both" : "Chat deleted");
+
+        const restoreDeleted = () => {
+          const st = Store.getState();
+          if (!st.chats.some((c) => String(c.id) === cid)) {
+            const idx = Math.max(0, Math.min(prevIdx >= 0 ? prevIdx : 0, st.chats.length));
+            st.chats.splice(idx, 0, removedChat);
+          }
+          if (window.App) window.App.renderAll();
+        };
+
+        let committed = false;
+        const commitDelete = (useKeepalive = false) => {
+          if (committed) return;
+          committed = true;
+          _pendingDeleteJobs.delete(cid);
+          const q = forBoth ? "?forBoth=true" : "";
+          const token = localStorage.getItem(JWT_KEY) || "";
+          if (useKeepalive) {
+            try {
+              fetch(`/api/chats/${cid}${q}`, {
+                method: "DELETE",
+                keepalive: true,
+                headers: token ? { Authorization: "Bearer " + token } : {}
+              }).catch(() => {});
+            } catch (_) {}
+            return;
+          }
+          apiReq(`/api/chats/${cid}${q}`, { method: "DELETE", timeoutMs: 12000 })
+            .catch((err) => {
+              restoreDeleted();
+              toast((err && err.message) || "Failed to delete chat");
+            });
+        };
+
+        _pendingDeleteJobs.set(cid, { commit: commitDelete });
+
+        showUndoBar(
+          forBoth ? "Chat deleted for both" : "Chat deleted",
+          4,
+          () => {
+            if (committed) return;
+            committed = true;
+            _pendingDeleteJobs.delete(cid);
+            restoreDeleted();
+          },
+          () => commitDelete(false)
+        );
       }
     });
   }

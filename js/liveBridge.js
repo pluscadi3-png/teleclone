@@ -260,6 +260,7 @@
   async function loadChatMessages(chatId, retryAttempt = 0) {
     const cid = resolveChatId(chatId);
     if (!cid) return;
+    if (window._tcPendingClearChats && window._tcPendingClearChats.has(String(cid))) return;
     if (retryAttempt === 0 && _inFlightMsgLoad.has(cid)) return;
 
     const preChat = Store.getChatById(cid);
@@ -568,6 +569,8 @@
         const chat = Store.getChatById(String(data.chatId));
         if (chat) {
           chat.messages = [];
+        chat._messagesLoaded = true;
+        chat._hasMore = false;
           chat.unreadCount = 0;
           chat.lastMessage = "No messages yet";
           chat.lastSender = "";

@@ -17570,3 +17570,108 @@ html body .chat-workspace #chat-empty-state.hidden,
 html body #chat-empty-state.hidden {
  display: none !important;
 }
+#messages-container.tc-clearing-chat > .msg-row,
+#messages-container.tc-clearing-chat > .date-divider {
+ opacity: 0 !important;
+ transform: translateY(-6px) scale(0.985) !important;
+ transition: opacity 0.16s ease-out, transform 0.16s ease-out !important;
+ pointer-events: none !important;
+}
+.tc-ca-overlay {
+ animation: tcCaFadeIn 0.14s ease-out;
+}
+.tc-ca-dialog {
+ animation: tcCaPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tcCaFadeIn {
+ from { opacity: 0; }
+ to { opacity: 1; }
+}
+@keyframes tcCaPopIn {
+ from { opacity: 0; transform: scale(0.94); }
+ to { opacity: 1; transform: scale(1); }
+}
+.tc-undo-toast {
+ position: fixed;
+ left: 50%;
+ bottom: 84px;
+ z-index: 12000;
+ display: inline-flex;
+ align-items: center;
+ gap: 11px;
+ min-width: 240px;
+ max-width: calc(100vw - 28px);
+ padding: 10px 14px 10px 12px;
+ border-radius: 14px;
+ background: rgba(24, 27, 34, 0.96);
+ color: #f3f6fa;
+ border: 1px solid rgba(255, 255, 255, 0.08);
+ box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+ transform: translate3d(-50%, 16px, 0) scale(0.96);
+ opacity: 0;
+ transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease-out;
+}
+.tc-undo-toast.show {
+ transform: translate3d(-50%, 0, 0) scale(1);
+ opacity: 1;
+}
+.tc-undo-ring-wrap {
+ position: relative;
+ width: 26px;
+ height: 26px;
+ flex: 0 0 26px;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+}
+.tc-undo-svg {
+ transform: rotate(-90deg);
+}
+.tc-undo-track {
+ fill: none;
+ stroke: rgba(255, 255, 255, 0.15);
+ stroke-width: 2.2;
+}
+.tc-undo-prog {
+ fill: none;
+ stroke: #5caef8;
+ stroke-width: 2.2;
+ stroke-linecap: round;
+ stroke-dasharray: 69.12;
+ stroke-dashoffset: 0;
+ animation: tcUndoRing linear forwards;
+}
+@keyframes tcUndoRing {
+ from { stroke-dashoffset: 0; }
+ to { stroke-dashoffset: 69.12; }
+}
+.tc-undo-sec {
+ position: absolute;
+ font-size: 11px;
+ font-weight: 700;
+ color: #ffffff;
+ line-height: 1;
+}
+.tc-undo-text {
+ font-size: 13.5px;
+ font-weight: 500;
+ color: #eef2f7;
+ flex: 1;
+ white-space: nowrap;
+ overflow: hidden;
+ text-overflow: ellipsis;
+}
+.tc-undo-btn {
+ border: none;
+ background: transparent;
+ color: #5caef8;
+ font-size: 13.5px;
+ font-weight: 700;
+ padding: 5px 8px;
+ border-radius: 8px;
+ cursor: pointer;
+ flex-shrink: 0;
+}
+.tc-undo-btn:hover {
+ background: rgba(92, 174, 248, 0.14);
+}
