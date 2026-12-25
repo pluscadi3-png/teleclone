@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_dbd46555";
+window.__TC_BUILD_VER = "b_14607fec";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -11042,6 +11042,7 @@ function renderAttachmentHtml(att, msg) {
   }
 
   function applyRealTheme(theme) {
+    /* TC_THEME_SYNC_V160 */
     const mode = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", mode);
     document.body.setAttribute("data-theme", mode);
@@ -11049,8 +11050,22 @@ function renderAttachmentHtml(att, msg) {
     document.documentElement.classList.toggle("dark-theme", mode === "dark");
     localStorage.setItem(THEME_KEY, mode);
 
+    if (mode === "light") {
+      ["tc-theme-oled", "tc-theme-dark", "tc-theme-blue", "tc-theme-crimson", "tc-theme-sunset", "tc-theme-cyber", "tc-theme-forest", "tc-theme-rose"].forEach((c) => {
+        document.body.classList.remove(c);
+      });
+      if (!document.body.classList.contains("tc-theme-arctic")) {
+        document.body.classList.add("tc-theme-light");
+        document.documentElement.setAttribute("data-tc-theme", "light");
+      }
+    }
+
     if (window.Store) {
       Store.getState().theme = mode;
+    }
+    if (typeof window._tcSyncProThemeMode === "function" && !window._tcSyncingTheme) {
+      window._tcSyncingTheme = true;
+      try { window._tcSyncProThemeMode(mode); } finally { window._tcSyncingTheme = false; }
     }
     syncThemeToggles(mode);
   }
@@ -16185,6 +16200,25 @@ function renderAttachmentHtml(att, msg) {
       btn.style.display = hidden.has(fid) ? "none" : "";
     });
   }
+
+
+  /* === TC_THEME_SYNC_V160 === */
+  window._tcSyncProThemeMode = function (mode) {
+    try {
+      const p = getPrefs();
+      const isLight = mode === "light";
+      const curIsLight = p.theme === "light" || p.theme === "arctic";
+      if (isLight && !curIsLight) {
+        if (p.theme) localStorage.setItem("tc_last_dark_theme", p.theme);
+        savePrefs({ theme: "light" });
+      } else if (!isLight && curIsLight) {
+        const prevDark = localStorage.getItem("tc_last_dark_theme") || "oled";
+        savePrefs({ theme: prevDark === "light" || prevDark === "arctic" ? "oled" : prevDark });
+      } else {
+        applyPreferences(p);
+      }
+    } catch (_) {}
+  };
 
   // ===== 3. Sound Notification Synth (Zero external audio files needed) =====
   function playNotifSound(toneName) {

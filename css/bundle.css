@@ -19119,3 +19119,155 @@ html[data-theme="light"] body .fab-menu button:hover,
 html[data-theme="light"] body .plus-attach-menu button:hover {
  background: rgba(15, 23, 42, 0.055) !important;
 }
+html[data-theme="light"],
+html[data-theme="light"] body,
+html[data-theme="light"] body[class*="tc-theme-"] {
+ --accent-color: #3390ec !important;
+ --accent-hover: #2481cc !important;
+ --accent-soft: rgba(51, 144, 236, 0.13) !important;
+ --bg-primary: #ffffff !important;
+ --bg-secondary: #f0f2f5 !important;
+ --bg-hover: #f3f5f8 !important;
+ --bg-active-chat: #3390ec !important;
+ --bg-drawer: #ffffff !important;
+ --bg-elevated: #ffffff !important;
+ --border-color: #e5e7eb !important;
+ --text-primary: #111b21 !important;
+ --text-secondary: #68737d !important;
+ --text-muted: #8c96a0 !important;
+ --badge-bg: #3390ec !important;
+ --tc-theme-accent: #3390ec !important;
+}
+html[data-theme="light"][data-tc-theme="arctic"],
+html[data-theme="light"][data-tc-theme="arctic"] body,
+html[data-theme="light"][data-tc-theme="arctic"] body[class*="tc-theme-"] {
+ --accent-color: #0284c7 !important;
+ --accent-hover: #0369a1 !important;
+ --bg-primary: #fafdff !important;
+ --bg-secondary: #eef5fb !important;
+ --bg-active-chat: #0284c7 !important;
+ --badge-bg: #0284c7 !important;
+ --tc-theme-accent: #0284c7 !important;
+}
+html[data-theme="light"] body #app .sidebar,
+html[data-theme="light"] body .app-container .sidebar,
+html[data-theme="light"] body .sidebar > header.sidebar-header,
+html[data-theme="light"] body .sidebar > #folders-bar,
+html[data-theme="light"] body .sidebar > #chat-list {
+ background: var(--bg-primary, #ffffff) !important;
+ background-color: var(--bg-primary, #ffffff) !important;
+ color: #111827 !important;
+}
+html[data-theme="light"] body header.sidebar-header .tc-sb-brand,
+html[data-theme="light"] body header.sidebar-header .sidebar-title,
+html[data-theme="light"] body header.sidebar-header h1,
+html[data-theme="light"] body header.sidebar-header span {
+ color: #111827 !important;
+}
+html[data-theme="light"] body .folder-tab.active,
+html[data-theme="light"] body .folders-bar .folder-tab.active {
+ color: var(--accent-color, #3390ec) !important;
+ border-bottom-color: var(--accent-color, #3390ec) !important;
+}
+html[data-theme="light"] body #chat-list .chat-item .chat-sender-prefix,
+html[data-theme="light"] body #chat-list .chat-item .chat-last-sender {
+ color: var(--accent-color, #3390ec) !important;
+}
+html[data-theme="light"] body #chat-list .chat-item.active,
+html[data-theme="light"] body .sidebar #chat-list .chat-item.active {
+ background: var(--bg-active-chat, #3390ec) !important;
+ background-color: var(--bg-active-chat, #3390ec) !important;
+ color: #ffffff !important;
+}
+html[data-theme="light"] body #chat-list .chat-item.active *,
+html[data-theme="light"] body .sidebar #chat-list .chat-item.active * {
+ color: #ffffff !important;
+}
+html[data-theme="light"] body .sidebar .fab-btn,
+html[data-theme="light"] body #fab-btn {
+ background: var(--accent-color, #3390ec) !important;
+ background-color: var(--accent-color, #3390ec) !important;
+ color: #ffffff !important;
+ box-shadow: 0 6px 18px rgba(51, 144, 236, 0.36) !important;
+}
+html[data-theme="light"] body #nav-drawer .drawer-header,
+html[data-theme="light"] body .nav-drawer .drawer-header {
+ background: linear-gradient(135deg, #4ba3f2 0%, #3390ec 100%) !important;
+ color: #ffffff !important;
+}
+html[data-theme="light"][data-tc-theme="arctic"] body #nav-drawer .drawer-header,
+html[data-theme="light"][data-tc-theme="arctic"] body .nav-drawer .drawer-header {
+ background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%) !important;
+}
+html[data-theme="light"] body #nav-drawer,
+html[data-theme="light"] body .nav-drawer {
+ background: #ffffff !important;
+ color: #111827 !important;
+}
+html[data-theme="light"] body #app #active-chat-shell header.chat-header,
+html[data-theme="light"] body #app .chat-workspace header.chat-header,
+html[data-theme="light"] body .app-container .chat-workspace header.chat-header,
+html[data-theme="light"] body #active-chat-shell header.chat-header.chat-header,
+html[data-theme="light"] body #app header.chat-header.chat-header {
+ background: linear-gradient(to bottom, rgba(214, 232, 206, 0.72) 0%, rgba(214, 232, 206, 0.18) 65%, rgba(214, 232, 206, 0) 100%) !important;
+ border-bottom: none !important;
+ box-shadow: none !important;
+}
+html[data-theme="light"][data-tc-theme="arctic"] body #app #active-chat-shell header.chat-header,
+html[data-theme="light"][data-tc-theme="arctic"] body #app .chat-workspace header.chat-header,
+html[data-theme="light"][data-tc-theme="arctic"] body .app-container .chat-workspace header.chat-header,
+html[data-theme="light"][data-tc-theme="arctic"] body #active-chat-shell header.chat-header.chat-header,
+html[data-theme="light"][data-tc-theme="arctic"] body #app header.chat-header.chat-header {
+ background: linear-gradient(to bottom, rgba(215, 235, 250, 0.75) 0%, rgba(215, 235, 250, 0) 100%) !important;
+}
+html[data-theme="light"] body header.chat-header #mobile-back-btn,
+html[data-theme="light"] body header.chat-header .tc-chat-profile-pill,
+html[data-theme="light"] body header.chat-header .chat-header-actions {
+ background: rgba(255, 255, 255, 0.95) !important;
+ background-color: rgba(255, 255, 255, 0.95) !important;
+ border: 1px solid rgba(15, 23, 42, 0.08) !important;
+ box-shadow: 0 3px 12px rgba(15, 23, 42, 0.11) !important;
+ color: #111827 !important;
+}
+html[data-theme="light"] body header.chat-header #preview-chat-title,
+html[data-theme="light"] body header.chat-header .tc-chat-profile-pill #preview-chat-title {
+ color: #111827 !important;
+}
+html[data-theme="light"] body header.chat-header #preview-chat-status,
+html[data-theme="light"] body header.chat-header .tc-chat-profile-pill #preview-chat-status {
+ color: #64748b !important;
+}
+html[data-theme="light"] body #app #active-chat-shell #chat-composer,
+html[data-theme="light"] body #active-chat-shell #chat-composer,
+html[data-theme="light"] body .app-container #chat-composer {
+ background: transparent !important;
+ background-color: transparent !important;
+ border-top: none !important;
+ box-shadow: none !important;
+}
+html[data-theme="light"] body #chat-composer #composer-action-btn,
+html[data-theme="light"] body #active-chat-shell #composer-action-btn {
+ background: var(--accent-color, #3390ec) !important;
+ background-color: var(--accent-color, #3390ec) !important;
+ color: #ffffff !important;
+ box-shadow: 0 4px 14px rgba(51, 144, 236, 0.36) !important;
+}
+html[data-theme="light"] body #chat-composer .ch-composer-btn,
+html[data-theme="light"] body #chat-composer #ch-silent-btn {
+ background: rgba(255, 255, 255, 0.95) !important;
+ color: #475569 !important;
+ border: 1px solid rgba(15, 23, 42, 0.08) !important;
+ box-shadow: 0 2px 10px rgba(15, 23, 42, 0.09) !important;
+}
+html[data-theme="light"] body #bottom-nav .bottom-nav-item.active {
+ background: rgba(51, 144, 236, 0.13) !important;
+ color: var(--accent-color, #3390ec) !important;
+}
+html[data-theme="light"] body #bottom-nav .bottom-nav-item.active svg,
+html[data-theme="light"] body #bottom-nav .bottom-nav-item.active span {
+ color: var(--accent-color, #3390ec) !important;
+}
+html[data-theme="light"] body #bottom-nav .bottom-nav-item.active svg path[fill]:not([fill="none"]),
+html[data-theme="light"] body #bottom-nav .bottom-nav-item.active svg rect[fill]:not([fill="none"]) {
+ fill: var(--accent-color, #3390ec) !important;
+}

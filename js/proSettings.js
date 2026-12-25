@@ -422,6 +422,25 @@
     });
   }
 
+
+  /* === TC_THEME_SYNC_V160 === */
+  window._tcSyncProThemeMode = function (mode) {
+    try {
+      const p = getPrefs();
+      const isLight = mode === "light";
+      const curIsLight = p.theme === "light" || p.theme === "arctic";
+      if (isLight && !curIsLight) {
+        if (p.theme) localStorage.setItem("tc_last_dark_theme", p.theme);
+        savePrefs({ theme: "light" });
+      } else if (!isLight && curIsLight) {
+        const prevDark = localStorage.getItem("tc_last_dark_theme") || "oled";
+        savePrefs({ theme: prevDark === "light" || prevDark === "arctic" ? "oled" : prevDark });
+      } else {
+        applyPreferences(p);
+      }
+    } catch (_) {}
+  };
+
   // ===== 3. Sound Notification Synth (Zero external audio files needed) =====
   function playNotifSound(toneName) {
     const p = getPrefs();

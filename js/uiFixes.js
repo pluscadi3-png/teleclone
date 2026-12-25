@@ -68,6 +68,7 @@
   }
 
   function applyRealTheme(theme) {
+    /* TC_THEME_SYNC_V160 */
     const mode = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", mode);
     document.body.setAttribute("data-theme", mode);
@@ -75,8 +76,22 @@
     document.documentElement.classList.toggle("dark-theme", mode === "dark");
     localStorage.setItem(THEME_KEY, mode);
 
+    if (mode === "light") {
+      ["tc-theme-oled", "tc-theme-dark", "tc-theme-blue", "tc-theme-crimson", "tc-theme-sunset", "tc-theme-cyber", "tc-theme-forest", "tc-theme-rose"].forEach((c) => {
+        document.body.classList.remove(c);
+      });
+      if (!document.body.classList.contains("tc-theme-arctic")) {
+        document.body.classList.add("tc-theme-light");
+        document.documentElement.setAttribute("data-tc-theme", "light");
+      }
+    }
+
     if (window.Store) {
       Store.getState().theme = mode;
+    }
+    if (typeof window._tcSyncProThemeMode === "function" && !window._tcSyncingTheme) {
+      window._tcSyncingTheme = true;
+      try { window._tcSyncProThemeMode(mode); } finally { window._tcSyncingTheme = false; }
     }
     syncThemeToggles(mode);
   }
