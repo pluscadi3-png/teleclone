@@ -10202,9 +10202,7 @@ body.tc-theme-blue {
 }
 
 body.tc-theme-light {
-  --tc-out-bubble-bg: linear-gradient(155deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
-  --tc-out-bubble-solid: #2563eb;
-  --tc-theme-accent: #2563eb;
+  --tc-theme-accent: #3390ec;
 }
 
 /* 1. Slim, compact coloured frame around Outgoing & Incoming Media (Photo/Video/Album) */
