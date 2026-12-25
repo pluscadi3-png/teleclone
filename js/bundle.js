@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_17855ce5";
+window.__TC_BUILD_VER = "b_35e1ce2b";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -33095,7 +33095,7 @@ function renderAttachmentHtml(att, msg) {
 
     if (total === 0) {
       return `
-        <svg class="tc-st-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+        <svg class="tc-sb-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
           <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,0.45)" stroke-width="1.8" stroke-dasharray="4 4"/>
         </svg>
       `;
@@ -33113,7 +33113,7 @@ function renderAttachmentHtml(att, msg) {
       .join("");
 
     return `
-      <svg class="tc-st-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <svg class="tc-sb-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#34d399"/>
@@ -33146,7 +33146,7 @@ function renderAttachmentHtml(att, msg) {
     const sig = stories
       .map((s) => `${s.id}:${s.hasLiveStory ? 1 : 0}:${s.totalCount}:${s.unseenCount}:${s.seen ? 1 : 0}:${s.avatarUrl || ""}:${s.name}`)
       .join("|");
-    if (!force && sig === _lastBarSig && bar.querySelector(".tc-st-item")) return;
+    if (!force && sig === _lastBarSig && bar.querySelector(".tc-sb-item")) return;
     _lastBarSig = sig;
 
     bar.innerHTML = stories
@@ -33154,22 +33154,22 @@ function renderAttachmentHtml(att, msg) {
         const avStyle = st.avatarUrl ? "" : `background:${esc(st.color || "#3390ec")}`;
         const countBadge =
           st.totalCount > 1 && !st.isMine
-            ? `<span class="tc-st-count-pill">${st.totalCount}</span>`
+            ? `<span class="tc-sb-count-pill">${st.totalCount}</span>`
             : "";
         const addBadge = st.isMine
-          ? `<button type="button" class="tc-st-add-badge" data-story-add="1" title="Add to Story" aria-label="Add Story">${ICONS.plus}</button>`
+          ? `<button type="button" class="tc-sb-add-badge" data-story-add="1" title="Add to Story" aria-label="Add Story">${ICONS.plus}</button>`
           : "";
         return `
-          <div class="story-item tc-st-item ${st.seen ? "is-seen" : ""} ${st.hasLiveStory ? "has-live" : ""}" data-story-id="${esc(st.id)}" data-story-uid="${esc(st.userId || "")}">
-            <div class="tc-st-ring-wrap">
+          <div class="story-item tc-sb-item ${st.seen ? "is-seen" : ""} ${st.hasLiveStory ? "has-live" : ""}" data-story-id="${esc(st.id)}" data-story-uid="${esc(st.userId || "")}">
+            <div class="tc-sb-ring-wrap">
               ${buildSegmentedRingSvg(st, 64)}
-              <div class="tc-st-avatar" style="${avStyle}">
+              <div class="tc-sb-avatar" style="${avStyle}">
                 ${avatarInnerHtml(st)}
               </div>
               ${addBadge}
               ${countBadge}
             </div>
-            <span class="story-name tc-st-name">${esc(st.isMine ? "My Story" : st.name)}</span>
+            <span class="story-name tc-sb-name">${esc(st.isMine ? "My Story" : st.name)}</span>
           </div>
         `;
       })
@@ -33293,7 +33293,7 @@ function renderAttachmentHtml(att, msg) {
     if (!stageEl) return;
     for (let i = 0; i < 4; i++) {
       const p = document.createElement("span");
-      p.className = "tc-st-float-emoji";
+      p.className = "tc-sb-float-emoji";
       p.textContent = emoji;
       const offsetX = (Math.random() - 0.5) * 90;
       const delay = i * 55;
