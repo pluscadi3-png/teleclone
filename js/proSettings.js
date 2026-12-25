@@ -339,8 +339,22 @@
     if (!body.classList.contains(targetCls)) body.classList.add(targetCls);
     const isLightTheme = activeTheme === "light" || activeTheme === "arctic";
     const nextDataTheme = isLightTheme ? "light" : "dark";
-    if (root.getAttribute("data-theme") !== nextDataTheme) root.setAttribute("data-theme", nextDataTheme);
+    const themeChanged = root.getAttribute("data-theme") !== nextDataTheme;
+    if (themeChanged) {
+      root.classList.add("tc-theme-switching");
+      clearTimeout(window._tcThemeSwTimer);
+      window._tcThemeSwTimer = setTimeout(() => root.classList.remove("tc-theme-switching"), 240);
+      root.setAttribute("data-theme", nextDataTheme);
+    }
+    if (body.getAttribute("data-theme") !== nextDataTheme) body.setAttribute("data-theme", nextDataTheme);
     if (root.getAttribute("data-tc-theme") !== activeTheme) root.setAttribute("data-tc-theme", activeTheme);
+    let metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (!metaTheme) {
+      metaTheme = document.createElement("meta");
+      metaTheme.name = "theme-color";
+      document.head.appendChild(metaTheme);
+    }
+    metaTheme.setAttribute("content", isLightTheme ? (activeTheme === "arctic" ? "#f4f9fd" : "#ffffff") : "#0b0c0e");
     root.style.setProperty("--tc-msg-font-size", `${Number(p.fontSize) || 15}px`);
     root.style.setProperty("--tc-bubble-radius", `${Number(p.bubbleRadius) || 16}px`);
 
@@ -354,8 +368,8 @@
       cyber:   { bg: "linear-gradient(155deg, #0891b2 0%, #0e7490 58%, #155e75 100%)", solid: "#0e7490", accent: "#22d3ee" },
       forest:  { bg: "linear-gradient(155deg, #10b981 0%, #059669 58%, #047857 100%)", solid: "#059669", accent: "#34d399" },
       rose:    { bg: "linear-gradient(155deg, #db2777 0%, #be185d 58%, #9d174d 100%)", solid: "#be185d", accent: "#f472b6" },
-      arctic:  { bg: "linear-gradient(155deg, #0284c7 0%, #0369a1 58%, #075985 100%)", solid: "#0369a1", accent: "#0284c7" },
-      light:   { bg: "linear-gradient(155deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%)", solid: "#2563eb", accent: "#2563eb" }
+      arctic:  { bg: "linear-gradient(155deg, #e1f2fe 0%, #cde9fd 100%)", solid: "#d6edfd", accent: "#0284c7", text: "#0f172a", meta: "#0369a1", isPastel: true },
+      light:   { bg: "linear-gradient(155deg, #effdde 0%, #e1f7cb 100%)", solid: "#e6f9d4", accent: "#3390ec", text: "#111b21", meta: "#4fae4e", isPastel: true }
     };
     const customPalettes = {
       green:   { bg: "linear-gradient(155deg, #5a9c3b 0%, #4b8630 58%, #3d7026 100%)", solid: "#4b8630", accent: "#7bc65b" },
@@ -370,9 +384,14 @@
     };
     const basePal = themePalettes[activeTheme] || themePalettes.oled;
     const activePal = (p.bubbleColor && p.bubbleColor !== "theme" && customPalettes[p.bubbleColor]) || basePal;
+    const usePastelOut = Boolean(activePal.isPastel);
     root.style.setProperty("--tc-out-bubble-bg", activePal.bg);
     root.style.setProperty("--tc-out-bubble-solid", activePal.solid);
     root.style.setProperty("--tc-theme-accent", activePal.accent);
+    root.style.setProperty("--tc-out-text-color", usePastelOut ? activePal.text : "#ffffff");
+    root.style.setProperty("--tc-out-meta-color", usePastelOut ? activePal.meta : "rgba(255, 255, 255, 0.78)");
+    body.classList.toggle("tc-pastel-out-bubble", usePastelOut);
+    body.classList.toggle("tc-custom-dark-bubble", isLightTheme && !usePastelOut);
 
     // Wallpaper
     const customImg = localStorage.getItem(WALLPAPER_IMG_KEY) || "";

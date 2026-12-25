@@ -3383,3 +3383,498 @@ html[data-theme="light"] header.sidebar-header #tc-hdr-stories-pill .tc-hdr-st-a
 html[data-theme="light"] header.sidebar-header #tc-hdr-stories-pill .tc-hdr-st-add:hover {
   background: rgba(15, 23, 42, 0.065) !important;
 }
+
+/* === TC_REALISTIC_DAY_LIGHT_MODE_V159 === */
+/* Smooth brief transition when toggling Day / Night */
+html.tc-theme-switching,
+html.tc-theme-switching body,
+html.tc-theme-switching .sidebar,
+html.tc-theme-switching .chat-workspace,
+html.tc-theme-switching header,
+html.tc-theme-switching #bottom-nav,
+html.tc-theme-switching .msg-bubble {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+}
+
+/* 1. Core Telegram Day Mode Tokens */
+html[data-theme="light"] {
+  --accent-color: #3390ec;
+  --accent-hover: #2481cc;
+  --accent-soft: rgba(51, 144, 236, 0.13);
+  --bg-primary: #ffffff;
+  --bg-secondary: #f0f2f5;
+  --bg-hover: #f3f5f8;
+  --bg-active-chat: #3390ec;
+  --bg-chat-canvas: #cde0c9;
+  --bg-drawer: #ffffff;
+  --bg-elevated: #ffffff;
+  --border-color: #e4e7ec;
+  --text-primary: #111b21;
+  --text-secondary: #68737d;
+  --text-muted: #8c96a0;
+  --badge-bg: #3390ec;
+  --badge-muted-bg: #c4c9cc;
+  --tc-out-bubble-bg: linear-gradient(155deg, #effdde 0%, #e1f7cb 100%);
+  --tc-out-bubble-solid: #e6f9d4;
+  --tc-out-text-color: #111b21;
+  --tc-out-meta-color: #4fae4e;
+}
+
+html[data-theme="light"][data-tc-theme="arctic"] {
+  --accent-color: #0284c7;
+  --accent-hover: #0369a1;
+  --bg-primary: #fafdff;
+  --bg-secondary: #eef5fb;
+  --bg-hover: #ebf3fa;
+  --bg-active-chat: #0284c7;
+  --border-color: #dce7f3;
+  --tc-out-bubble-bg: linear-gradient(155deg, #e1f2fe 0%, #cde9fd 100%);
+  --tc-out-bubble-solid: #d6edfd;
+  --tc-out-text-color: #0f172a;
+  --tc-out-meta-color: #0369a1;
+}
+
+/* 2. Sidebar, Header, Folders, Stories Bar & Chat List */
+html[data-theme="light"] body,
+html[data-theme="light"] body #app,
+html[data-theme="light"] body .app-container,
+html[data-theme="light"] body .sidebar,
+html[data-theme="light"] body .sidebar #chat-list,
+html[data-theme="light"] body .sidebar .chat-list {
+  background: var(--bg-primary) !important;
+  background-color: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] body .sidebar {
+  border-right: 1px solid var(--border-color) !important;
+}
+
+html[data-theme="light"] body header.sidebar-header {
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  border-bottom: none !important;
+}
+
+html[data-theme="light"] body header.sidebar-header .icon-btn,
+html[data-theme="light"] body header.sidebar-header button {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] body header.sidebar-header .icon-btn:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+}
+
+html[data-theme="light"] body .sidebar-search,
+html[data-theme="light"] body header.sidebar-header input[type="search"],
+html[data-theme="light"] body header.sidebar-header input[type="text"],
+html[data-theme="light"] body #global-search {
+  background: #f1f4f8 !important;
+  color: #111827 !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] body #global-search::placeholder {
+  color: #8a94a0 !important;
+}
+
+html[data-theme="light"] body #folders-bar,
+html[data-theme="light"] body .folders-bar {
+  background: var(--bg-primary) !important;
+  border-bottom: 1px solid #eceff4 !important;
+}
+
+html[data-theme="light"] body .folder-tab {
+  color: #667085 !important;
+}
+
+html[data-theme="light"] body .folder-tab.active {
+  color: var(--accent-color) !important;
+}
+
+html[data-theme="light"] body .folder-tab.active::after {
+  background: var(--accent-color) !important;
+}
+
+html[data-theme="light"] body #stories-bar {
+  background: var(--bg-primary) !important;
+  border-bottom-color: #eceff4 !important;
+}
+
+html[data-theme="light"] body #stories-bar .tc-sb-name {
+  color: #1f2937 !important;
+}
+
+html[data-theme="light"] body #stories-bar .tc-sb-add-badge,
+html[data-theme="light"] body #stories-bar .tc-sb-count-pill {
+  border-color: #ffffff !important;
+}
+
+html[data-theme="light"] body #archived-banner-row,
+html[data-theme="light"] body .archived-view-header {
+  background: var(--bg-primary) !important;
+  color: #111827 !important;
+  border-bottom-color: #eceff4 !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item {
+  background: transparent !important;
+  color: #111b21 !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item:hover {
+  background: #f4f6f9 !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item .chat-name {
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item .chat-last-msg,
+html[data-theme="light"] body #chat-list .chat-item .chat-time,
+html[data-theme="light"] body #chat-list .chat-item .pin-icon {
+  color: #68737d !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item.active {
+  background: var(--bg-active-chat) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item.active .chat-name,
+html[data-theme="light"] body #chat-list .chat-item.active .chat-last-msg,
+html[data-theme="light"] body #chat-list .chat-item.active .chat-time,
+html[data-theme="light"] body #chat-list .chat-item.active .pin-icon,
+html[data-theme="light"] body #chat-list .chat-item.active .chat-sender-prefix {
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] body #chat-list .chat-item.active .bot-badge {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] body .sidebar .fab-btn {
+  background: var(--accent-color) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(51, 144, 236, 0.36) !important;
+}
+
+/* 3. Floating Bottom Nav Pill (Crisp Frosted White) */
+html[data-theme="light"] body .sidebar > nav#bottom-nav.bottom-nav,
+html[data-theme="light"] body #bottom-nav.bottom-nav {
+  background: rgba(255, 255, 255, 0.96) !important;
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(15, 23, 42, 0.085) !important;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.13), 0 1px 4px rgba(15, 23, 42, 0.06) !important;
+}
+
+html[data-theme="light"] body #bottom-nav .bottom-nav-item {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] body #bottom-nav .bottom-nav-item.active {
+  background: rgba(51, 144, 236, 0.13) !important;
+  color: var(--accent-color) !important;
+}
+
+/* 4. Authentic Telegram Day Chat Wallpaper (Pastel Mint-Sage + Dark Doodles) */
+html[data-theme="light"] body:not(.tc-has-wallpaper) .chat-workspace {
+  background-color: #cde0c9 !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'260'%20height%3D'260'%20viewBox%3D'0%200%20260%20260'%3E%3Cg%20fill%3D'none'%20stroke%3D'%232d5239'%20stroke-opacity%3D'0.115'%20stroke-width%3D'1.55'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'18'%20y%3D'20'%20width%3D'30'%20height%3D'24'%20rx%3D'5'%2F%3E%3Ccircle%20cx%3D'33'%20cy%3D'32'%20r%3D'6.5'%2F%3E%3Ccircle%20cx%3D'42'%20cy%3D'25'%20r%3D'1.3'%2F%3E%3Cpath%20d%3D'M92%2048h40v18c0%203-2%205-5%205H97c-3%200-5-2-5-5V48z'%2F%3E%3Cpath%20d%3D'M90%2048c0-5%205-8%2010-6%203-4%2010-4%2013%200%205-2%2010%201%2010%206'%2F%3E%3Cpath%20d%3D'M102%2036v-8M112%2034v-8M122%2036v-8'%2F%3E%3Cpath%20d%3D'M102%2024c0-2%202-3%200-5M112%2022c0-2%202-3%200-5M122%2024c0-2%202-3%200-5'%2F%3E%3Cpath%20d%3D'M186%2024c-4-6-13-4-13%203%200%206%208%2011%2013%2015%205-4%2013-9%2013-15%200-7-9-9-13-3z'%2F%3E%3Cpath%20d%3D'M224%2022l3%208%208%203-8%203-3%208-3-8-8-3%208-3z'%2F%3E%3Cpath%20d%3D'M26%20108c-6%200-10-4-10-10v-14h22v14c0%206-4%2010-12%2010z'%2F%3E%3Cpath%20d%3D'M38%2088h5c3%200%205%202%205%205s-2%205-5%205h-5'%2F%3E%3Cpath%20d%3D'M21%2077c0-3%203-3%203-6M29%2077c0-3%203-3%203-6'%2F%3E%3Crect%20x%3D'84'%20y%3D'102'%20width%3D'32'%20height%3D'28'%20rx%3D'4'%2F%3E%3Cpath%20d%3D'M84%20111h32M93%2097v8M107%2097v8'%2F%3E%3Cpath%20d%3D'M93%20122h5M103%20122h5'%2F%3E%3Cpath%20d%3D'M156%20126l14-32%2014%2032-14-5-14%205z'%2F%3E%3Ccircle%20cx%3D'170'%20cy%3D'108'%20r%3D'2.2'%2F%3E%3Ccircle%20cx%3D'165'%20cy%3D'116'%20r%3D'2'%2F%3E%3Crect%20x%3D'212'%20y%3D'88'%20width%3D'30'%20height%3D'24'%20rx%3D'4'%2F%3E%3Cpath%20d%3D'M212%2096h30M227%2088v24'%2F%3E%3Cpath%20d%3D'M227%2088c-3-6-10-6-10-2s6%204%2010%202c4%202%2010%202%2010-2s-7-4-10%202z'%2F%3E%3Cpath%20d%3D'M34%20156v24c0%204-4%206-8%205s-6-4-4-7%206-4%2010-2'%2F%3E%3Cpath%20d%3D'M34%20156l16-4v22c0%204-4%206-8%205s-6-4-4-7%206-4%2010-2'%2F%3E%3Ccircle%20cx%3D'106'%20cy%3D'174'%20r%3D'13'%2F%3E%3Cpath%20d%3D'M100%20171h.1M112%20171h.1M100%20179c2%203%2010%203%2012%200'%2F%3E%3Cpath%20d%3D'M162%20156h28c4%200%207%203%207%207v14c0%204-3%207-7%207h-14l-9%207v-7h-5c-4%200-7-3-7-7v-14c0-4%203-7%207-7z'%2F%3E%3Cpath%20d%3D'M226%20154c-8%202-12%2011-9%2019%203%208%2012%2012%2020%209-7%201-13-4-14-11-1-7%202-13%208-17h-5z'%2F%3E%3Cpath%20d%3D'M22%20224l12-10%2012%2010v16H22z'%2F%3E%3Cpath%20d%3D'M30%20240v-9h8v9'%2F%3E%3Ccircle%20cx%3D'96'%20cy%3D'228'%20r%3D'6'%2F%3E%3Ccircle%20cx%3D'88'%20cy%3D'218'%20r%3D'2.5'%2F%3E%3Ccircle%20cx%3D'96'%20cy%3D'215'%20r%3D'2.5'%2F%3E%3Ccircle%20cx%3D'104'%20cy%3D'218'%20r%3D'2.5'%2F%3E%3Cpath%20d%3D'M154%20222l18-10-6%2022-5-7z'%2F%3E%3Cpath%20d%3D'M214%20236c2-11%209-18%2020-20-2%2011-9%2018-20%2020z'%2F%3E%3Cpath%20d%3D'M214%20236l12-12'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),
+    linear-gradient(145deg, #dcebd1 0%, #c8dfc9 44%, #d6e5bf 78%, #c2dccb 100%) !important;
+  background-repeat: repeat, no-repeat !important;
+  background-size: 260px 260px, cover !important;
+}
+
+html[data-theme="light"][data-tc-theme="arctic"] body:not(.tc-has-wallpaper) .chat-workspace {
+  background-color: #d6e8f8 !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'260'%20height%3D'260'%20viewBox%3D'0%200%20260%20260'%3E%3Cg%20fill%3D'none'%20stroke%3D'%231e4e79'%20stroke-opacity%3D'0.105'%20stroke-width%3D'1.55'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'18'%20y%3D'20'%20width%3D'30'%20height%3D'24'%20rx%3D'5'%2F%3E%3Ccircle%20cx%3D'33'%20cy%3D'32'%20r%3D'6.5'%2F%3E%3Cpath%20d%3D'M186%2024c-4-6-13-4-13%203%200%206%208%2011%2013%2015%205-4%2013-9%2013-15%200-7-9-9-13-3z'%2F%3E%3Cpath%20d%3D'M224%2022l3%208%208%203-8%203-3%208-3-8-8-3%208-3z'%2F%3E%3Crect%20x%3D'84'%20y%3D'102'%20width%3D'32'%20height%3D'28'%20rx%3D'4'%2F%3E%3Cpath%20d%3D'M156%20126l14-32%2014%2032-14-5-14%205z'%2F%3E%3Ccircle%20cx%3D'106'%20cy%3D'174'%20r%3D'13'%2F%3E%3Cpath%20d%3D'M162%20156h28c4%200%207%203%207%207v14c0%204-3%207-7%207h-14l-9%207v-7h-5c-4%200-7-3-7-7v-14c0-4%203-7%207-7z'%2F%3E%3Cpath%20d%3D'M226%20154c-8%202-12%2011-9%2019%203%208%2012%2012%2020%209-7%201-13-4-14-11-1-7%202-13%208-17h-5z'%2F%3E%3Cpath%20d%3D'M154%20222l18-10-6%2022-5-7z'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),
+    linear-gradient(145deg, #e4f1fc 0%, #d2e6f8 50%, #dfeefb 100%) !important;
+  background-repeat: repeat, no-repeat !important;
+  background-size: 260px 260px, cover !important;
+}
+
+html[data-theme="light"] body #chat-empty-state,
+html[data-theme="light"] body .empty-chat-state {
+  background: transparent !important;
+}
+
+html[data-theme="light"] body #chat-empty-state .empty-pill,
+html[data-theme="light"] body #chat-empty-state p,
+html[data-theme="light"] body #chat-empty-state span {
+  background: rgba(42, 68, 52, 0.36) !important;
+  color: #ffffff !important;
+  border: none !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* 5. Floating Chat Header Pills, Search/Pinned Bars & Composer */
+html[data-theme="light"] body header.chat-header #mobile-back-btn,
+html[data-theme="light"] body header.chat-header .chat-header-info,
+html[data-theme="light"] body header.chat-header .chat-header-actions {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.09) !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body header.chat-header #preview-chat-name,
+html[data-theme="light"] body header.chat-header .chat-header-name {
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body header.chat-header #preview-chat-status,
+html[data-theme="light"] body header.chat-header .chat-header-status {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] body header.chat-header .icon-btn,
+html[data-theme="light"] body header.chat-header button {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] body header.chat-header .icon-btn:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+}
+
+html[data-theme="light"] body #in-chat-search-bar,
+html[data-theme="light"] body #pinned-bar {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #111827 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] body #chat-composer #composer-input-wrap,
+html[data-theme="light"] body .chat-composer #composer-input-wrap {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(15, 23, 42, 0.085) !important;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.1) !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body #chat-composer #msg-input {
+  color: #111827 !important;
+  caret-color: var(--accent-color) !important;
+}
+
+html[data-theme="light"] body #chat-composer #msg-input::placeholder {
+  color: #8c96a0 !important;
+}
+
+html[data-theme="light"] body #chat-composer #composer-input-wrap .icon-btn,
+html[data-theme="light"] body #chat-composer #composer-input-wrap button {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] body #chat-composer #composer-action-btn {
+  background: var(--accent-color) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(51, 144, 236, 0.36) !important;
+}
+
+html[data-theme="light"] body #reply-preview-bar,
+html[data-theme="light"] body .reply-preview-bar,
+html[data-theme="light"] body #composer-reply-bar {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #111827 !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 6. Authentic Telegram Day Message Bubbles & Date Dividers */
+html[data-theme="light"] body #messages-container .date-divider {
+  background: rgba(42, 68, 52, 0.34) !important;
+  color: #ffffff !important;
+  border: none !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+html[data-theme="light"] body #messages-container .msg-row.incoming .msg-bubble,
+html[data-theme="light"] body #messages-container .msg-bubble.them {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #111b21 !important;
+  border: 1px solid rgba(15, 23, 42, 0.045) !important;
+  box-shadow: 0 1px 2.5px rgba(15, 23, 42, 0.09) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row.incoming .msg-text,
+html[data-theme="light"] body #messages-container .msg-bubble.them .msg-text {
+  color: #111b21 !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row.incoming .msg-meta,
+html[data-theme="light"] body #messages-container .msg-bubble.them .msg-meta,
+html[data-theme="light"] body #messages-container .msg-row.incoming .msg-time {
+  color: #707579 !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row.outgoing .msg-bubble,
+html[data-theme="light"] body #messages-container .msg-bubble.me {
+  background: var(--tc-out-bubble-bg, linear-gradient(155deg, #effdde 0%, #e1f7cb 100%)) !important;
+  color: var(--tc-out-text-color, #111b21) !important;
+  border: 1px solid rgba(40, 110, 48, 0.08) !important;
+  box-shadow: 0 1px 2.5px rgba(24, 62, 34, 0.11) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row.outgoing .msg-text,
+html[data-theme="light"] body #messages-container .msg-bubble.me .msg-text {
+  color: var(--tc-out-text-color, #111b21) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row.outgoing .msg-meta,
+html[data-theme="light"] body #messages-container .msg-bubble.me .msg-meta,
+html[data-theme="light"] body #messages-container .msg-row.outgoing .msg-time,
+html[data-theme="light"] body #messages-container .msg-row.outgoing .msg-ticks {
+  color: var(--tc-out-meta-color, #4fae4e) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-bubble .msg-reply-box {
+  background: rgba(51, 144, 236, 0.09) !important;
+  border-left: 3px solid var(--accent-color) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-row.outgoing .msg-bubble .msg-reply-box {
+  background: rgba(58, 146, 62, 0.11) !important;
+  border-left-color: #4fae4e !important;
+}
+
+html[data-theme="light"] body.tc-custom-dark-bubble #messages-container .msg-row.outgoing .msg-bubble .msg-reply-box {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-left-color: #ffffff !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-reaction-pill,
+html[data-theme="light"] body #messages-container .reaction-pill {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #111827 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] body #messages-container .msg-reaction-pill.active,
+html[data-theme="light"] body #messages-container .reaction-pill.active {
+  background: rgba(51, 144, 236, 0.18) !important;
+  color: #1d6fc2 !important;
+  border-color: rgba(51, 144, 236, 0.38) !important;
+}
+
+html[data-theme="light"] body #messages-container .bot-intro-card {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #111827 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 7. Settings, Profile, Contacts & Peer Profile (Telegram Light Grouped Style) */
+html[data-theme="light"] body #sidebar-tab-panel,
+html[data-theme="light"] body .tc-pro-settings-panel,
+html[data-theme="light"] body .tc-pro-profile-panel,
+html[data-theme="light"] body .tc-pf-root,
+html[data-theme="light"] body .tc-up-overlay {
+  background: #f0f2f5 !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body .tc-st-card,
+html[data-theme="light"] body .tc-st-form-card,
+html[data-theme="light"] body .tc-pf-card,
+html[data-theme="light"] body .tc-pf-info-card,
+html[data-theme="light"] body .tc-pf-section,
+html[data-theme="light"] body .tc-up-card,
+html[data-theme="light"] body .tc-up-info-card,
+html[data-theme="light"] body .tc-up-media-card,
+html[data-theme="light"] body .tc-up-action-btn,
+html[data-theme="light"] body .settings-card {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid rgba(15, 23, 42, 0.065) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.045) !important;
+}
+
+html[data-theme="light"] body .tc-st-card-label,
+html[data-theme="light"] body .tc-up-action-btn {
+  color: var(--accent-color) !important;
+}
+
+html[data-theme="light"] body .tc-st-row,
+html[data-theme="light"] body .tc-st-acc-row,
+html[data-theme="light"] body .tc-up-row,
+html[data-theme="light"] body .tc-pf-row {
+  color: #111827 !important;
+  border-color: #eef1f5 !important;
+}
+
+html[data-theme="light"] body .tc-st-row:hover,
+html[data-theme="light"] body .tc-st-acc-row:hover {
+  background: #f5f7fa !important;
+}
+
+html[data-theme="light"] body .tc-st-name,
+html[data-theme="light"] body .tc-st-row-title,
+html[data-theme="light"] body .tc-pf-name,
+html[data-theme="light"] body .tc-up-name,
+html[data-theme="light"] body .tc-up-val {
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body .tc-st-sub,
+html[data-theme="light"] body .tc-st-row-sub,
+html[data-theme="light"] body .tc-st-lbl,
+html[data-theme="light"] body .tc-pf-sub,
+html[data-theme="light"] body .tc-up-sub,
+html[data-theme="light"] body .tc-up-lbl {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] body .tc-st-float-btn,
+html[data-theme="light"] body .tc-pf-float-btn,
+html[data-theme="light"] body .tc-st-top-pill {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #111827 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] body .tc-st-input,
+html[data-theme="light"] body .tc-st-textarea,
+html[data-theme="light"] body .tc-st-select {
+  background: #f2f5f9 !important;
+  color: #111827 !important;
+  border: 1px solid #dce2ea !important;
+}
+
+/* 8. Modals, Drawers, Popups, Emoji Picker & Menus in Light Mode */
+html[data-theme="light"] body .modal-content,
+html[data-theme="light"] body .tc-dl-sheet,
+html[data-theme="light"] body #emoji-picker,
+html[data-theme="light"] body #attach-menu,
+html[data-theme="light"] body .plus-attach-menu,
+html[data-theme="light"] body #msg-context-menu,
+html[data-theme="light"] body .context-menu,
+html[data-theme="light"] body .tc-st-more-menu,
+html[data-theme="light"] body #tcUpMoreMenu,
+html[data-theme="light"] body .fab-menu {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="light"] body .tc-dl-sheet .tc-dl-title,
+html[data-theme="light"] body .context-menu button,
+html[data-theme="light"] body #msg-context-menu button,
+html[data-theme="light"] body .fab-menu button,
+html[data-theme="light"] body .plus-attach-menu button {
+  color: #111827 !important;
+}
+
+html[data-theme="light"] body .context-menu button:hover,
+html[data-theme="light"] body #msg-context-menu button:hover,
+html[data-theme="light"] body .fab-menu button:hover,
+html[data-theme="light"] body .plus-attach-menu button:hover {
+  background: rgba(15, 23, 42, 0.055) !important;
+}
