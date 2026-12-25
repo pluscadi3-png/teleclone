@@ -18649,33 +18649,47 @@ html[data-theme="light"] .tc-hdr-st-btn {
  cursor: pointer;
 }
 .tc-stc-publish-btn:disabled { opacity: 0.6; cursor: default; }
-header.sidebar-header:has(#tc-hdr-stories-pill) > *:has(+ #tc-hdr-stories-pill) {
+header.sidebar-header:has(> #tc-hdr-stories-pill) > *:has(+ #tc-hdr-stories-pill),
+header.sidebar-header :has(> #tc-hdr-stories-pill) > *:has(+ #tc-hdr-stories-pill) {
  flex: 0 0 auto !important;
  margin-right: 0 !important;
 }
 header.sidebar-header #tc-hdr-stories-pill {
- margin-left: 10px !important;
+ display: inline-flex !important;
+ align-items: center !important;
+ justify-content: center !important;
+ margin-left: auto !important;
  margin-right: auto !important;
- gap: 4px !important;
+ flex: 0 0 auto !important;
+ gap: 0 !important;
+}
+header.sidebar-header #tc-hdr-stories-pill + * {
+ margin-left: 0 !important;
 }
 header.sidebar-header.tc-search-open #tc-hdr-stories-pill {
  display: none !important;
 }
-@media (max-width: 480px) {
- header.sidebar-header #tc-hdr-stories-pill {
- margin-left: 8px !important;
- }
- header.sidebar-header .tc-hdr-st-btn {
- height: 28px !important;
- padding: 2px 8px 2px 4px !important;
- font-size: 12px !important;
- gap: 5px !important;
- }
- header.sidebar-header .tc-hdr-st-btn:not(:has(.tc-hdr-st-stack)) {
- padding-left: 9px !important;
- }
- header.sidebar-header .tc-hdr-st-add {
- width: 26px !important;
- height: 26px !important;
- }
+header.sidebar-header #tc-hdr-stories-pill .tc-hdr-st-add {
+ width: 32px !important;
+ height: 32px !important;
+ border-radius: 50% !important;
+ border: 1px solid rgba(255, 255, 255, 0.14) !important;
+ background: rgba(255, 255, 255, 0.08) !important;
+ color: #ffffff !important;
+ display: inline-flex !important;
+ align-items: center !important;
+ justify-content: center !important;
+ cursor: pointer !important;
+ transition: transform 0.12s ease, background-color 0.14s ease !important;
+}
+header.sidebar-header #tc-hdr-stories-pill .tc-hdr-st-add:hover {
+ background: rgba(255, 255, 255, 0.16) !important;
+}
+header.sidebar-header #tc-hdr-stories-pill .tc-hdr-st-add:active {
+ transform: scale(0.92) !important;
+}
+html[data-theme="light"] header.sidebar-header #tc-hdr-stories-pill .tc-hdr-st-add {
+ background: rgba(15, 23, 42, 0.06) !important;
+ border-color: rgba(15, 23, 42, 0.12) !important;
+ color: #0f172a !important;
 }

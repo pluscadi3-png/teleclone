@@ -243,6 +243,7 @@
   }
 
   function renderHeaderStoriesPill() {
+    /* TC_HDR_SINGLE_PLUS_V157 */
     if (!getToken()) return;
     const header = document.querySelector("header.sidebar-header");
     if (!header) return;
@@ -252,77 +253,46 @@
       pillWrap = document.createElement("div");
       pillWrap.id = "tc-hdr-stories-pill";
       pillWrap.className = "tc-hdr-stories-pill";
-      /* TC_HDR_STORIES_POS_V155 */
-      const kids = Array.from(header.children);
-      const titleEl = kids.find((el) => {
-        if (el.querySelector("input, button")) return false;
-        const txt = (el.textContent || "").trim();
-        return /teleclone|helligram/i.test(txt) && txt.length < 40;
-      });
-      if (titleEl) {
-        titleEl.insertAdjacentElement("afterend", pillWrap);
-      } else {
-        const rightCtrl = kids.find(
-          (el) =>
-            (el.matches("button, .icon-btn, .sidebar-header-actions, .header-actions, .sidebar-actions") ||
-              el.querySelector("button, .icon-btn")) &&
-            !/menu|drawer|hamburger/i.test((el.id || "") + " " + (el.className || ""))
-        );
-        if (rightCtrl) header.insertBefore(pillWrap, rightCtrl);
-        else header.appendChild(pillWrap);
-      }
-
+      pillWrap.innerHTML = `<button type="button" class="tc-hdr-st-add" data-hdr-story-add="1" title="Post a Story" aria-label="Post a Story">${ICONS.plus}</button>`;
       pillWrap.addEventListener("click", (e) => {
         const addBtn = e.target.closest("[data-hdr-story-add]");
-        if (addBtn) {
-          e.stopPropagation();
-          openStoryCreator();
-          return;
-        }
-        const toggleBtn = e.target.closest("[data-hdr-story-toggle]");
-        if (toggleBtn) {
-          e.stopPropagation();
-          const isOpen = document.body.classList.toggle("tc-stories-open");
-          if (isOpen) renderStoryBarEnhanced(true);
-          renderHeaderStoriesPill();
-        }
+        if (!addBtn) return;
+        e.stopPropagation();
+        openStoryCreator();
       });
     }
 
-    const stories = getStoriesFromStore();
-    const liveStacks = stories.filter((s) => s.hasLiveStory && s.totalCount > 0);
-    const unseenUsers = liveStacks.filter((s) => !s.isMine && s.unseenCount > 0).length;
-    const isOpen = document.body.classList.contains("tc-stories-open");
+    // Locate the exact element holding TeleClone title so + sits strictly between TeleClone and Search/Menu
+    const titleNode = Array.from(header.querySelectorAll("*")).find((el) => {
+      if (el.id === "tc-hdr-stories-pill" || el.closest("#tc-hdr-stories-pill")) return false;
+      if (el.children.length > 0) return false;
+      return /^(teleclone|helligram)$/i.test((el.textContent || "").trim());
+    });
 
-    const sig = `${liveStacks.map((s) => `${s.userId}:${s.unseenCount}:${s.avatarUrl}`).join(",")}|${isOpen ? 1 : 0}`;
-    if (sig === _lastPillSig) return;
-    _lastPillSig = sig;
+    let brandEl = null;
+    if (titleNode) {
+      const tRect = titleNode.getBoundingClientRect();
+      let cur = titleNode;
+      while (cur.parentElement && cur.parentElement !== header) {
+        const parentHasRightBtns = Array.from(cur.parentElement.querySelectorAll("button, .icon-btn")).some((b) => {
+          if (cur.contains(b) || b.closest("#tc-hdr-stories-pill")) return false;
+          const r = b.getBoundingClientRect();
+          return r.width > 0 && r.left >= tRect.right - 2;
+        });
+        if (parentHasRightBtns) {
+          brandEl = cur;
+          break;
+        }
+        cur = cur.parentElement;
+      }
+      if (!brandEl) brandEl = cur;
+    }
 
-    const previewStacks = liveStacks.slice(0, 3);
-    const avatarsHtml = previewStacks.length
-      ? `<div class="tc-hdr-st-stack">
-          ${previewStacks
-            .map(
-              (s) => `
-            <span class="tc-hdr-st-mini ${s.seen ? "seen" : ""}" style="${s.avatarUrl ? "" : `background:${esc(s.color || "#3390ec")}`}">
-              ${avatarInnerHtml(s)}
-            </span>`
-            )
-            .join("")}
-        </div>`
-      : "";
-
-    const label = liveStacks.length
-      ? `${liveStacks.length} ${liveStacks.length === 1 ? "Story" : "Stories"}`
-      : "Stories";
-
-    pillWrap.innerHTML = `
-      <button type="button" class="tc-hdr-st-btn ${unseenUsers > 0 ? "has-unseen" : ""} ${isOpen ? "active" : ""}" data-hdr-story-toggle="1" title="Toggle Stories">
-        ${avatarsHtml}
-        <span class="tc-hdr-st-lbl">${esc(label)}</span>
-      </button>
-      <button type="button" class="tc-hdr-st-add" data-hdr-story-add="1" title="Post a Story" aria-label="Post a Story">${ICONS.plus}</button>
-    `;
+    if (brandEl && brandEl.nextElementSibling !== pillWrap) {
+      brandEl.insertAdjacentElement("afterend", pillWrap);
+    } else if (!pillWrap.parentElement) {
+      header.appendChild(pillWrap);
+    }
   }
 
   // ==================== 3. REALISTIC 9:16 TELEGRAM STORY VIEWER ====================
