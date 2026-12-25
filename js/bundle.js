@@ -1,4 +1,4 @@
-window.__TC_BUILD_VER = "b_cd8cd391";
+window.__TC_BUILD_VER = "b_6f129e09";
 /* === js/store.js === */
 /* =========================================================
    TELECLONE CENTRAL STATE STORE (BOT & BACKEND READY)
@@ -33187,7 +33187,7 @@ function renderAttachmentHtml(att, msg) {
       pillWrap = document.createElement("div");
       pillWrap.id = "tc-hdr-stories-pill";
       pillWrap.className = "tc-hdr-stories-pill";
-      pillWrap.innerHTML = `<button type="button" class="tc-hdr-st-add" data-hdr-story-add="1" title="Post a Story" aria-label="Post a Story">${ICONS.plus}</button>`;
+      pillWrap.innerHTML = `<button type="button" class="tc-hdr-st-add" data-hdr-story-add="1" title="Post a Story" aria-label="Post a Story"><svg class="tc-hdr-st-svg" viewBox="0 0 26 26" width="24" height="24" fill="none" aria-hidden="true"><defs><linearGradient id="tcHdrStoryPlusGrad" x1="2" y1="2" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#34d399"/><stop offset="52%" stop-color="#2aabee"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient></defs><circle cx="13" cy="13" r="10.2" fill="rgba(42,171,238,0.08)"/><path d="M15.72 2.86A10.5 10.5 0 1 1 2.86 10.28" stroke="url(#tcHdrStoryPlusGrad)" stroke-width="2.1" stroke-linecap="round"/><path d="M4.10 7.44A10.5 10.5 0 0 1 6.54 4.73" stroke="url(#tcHdrStoryPlusGrad)" stroke-width="2.1" stroke-linecap="round"/><path d="M9.41 3.13A10.5 10.5 0 0 1 12.63 2.51" stroke="url(#tcHdrStoryPlusGrad)" stroke-width="2.1" stroke-linecap="round"/><path d="M13 8.9V17.1M8.9 13H17.1" stroke="currentColor" stroke-width="2.15" stroke-linecap="round"/></svg></button>`;
       pillWrap.addEventListener("click", (e) => {
         const addBtn = e.target.closest("[data-hdr-story-add]");
         if (!addBtn) return;
