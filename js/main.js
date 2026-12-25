@@ -555,9 +555,15 @@
   }
 
   function openChat(chatId) {
-    // v89: auto-clear sidebar search so returning from @BotFather or any search result shows all chats
+    /* TC_BUTTER_CHAT_OPEN_V153 */
     const st = Store.getState();
+    const prevActiveId = st && st.activeChatId ? String(st.activeChatId) : "";
+    const targetId = String(chatId);
+    const isMobile = window.innerWidth <= 768;
+    let searchWasOpen = false;
+
     if (st && (st.searchQuery || st.searchFilter !== "all")) {
+      searchWasOpen = true;
       st.searchQuery = "";
       st.searchFilter = "all";
       if (els.searchInput) els.searchInput.value = "";
@@ -566,26 +572,87 @@
       const sbHead = document.querySelector("header.sidebar-header");
       if (sbHead) sbHead.classList.remove("tc-search-open");
     }
-    /* TC_SMOOTH_OPEN_CHAT_V146 */
-    window._tcAnimatingOpen = true;
-    clearTimeout(window._tcAnimOpenTimer);
-    if (els.app) els.app.classList.add("tc-opening-chat");
-    window._tcAnimOpenTimer = setTimeout(() => {
-      window._tcAnimatingOpen = false;
-      if (els.app) els.app.classList.remove("tc-opening-chat");
-    }, 260);
 
+    // Cancel any previous in-flight open animation timers
+    if (window._tcOpenSlideRaf) cancelAnimationFrame(window._tcOpenSlideRaf);
+    clearTimeout(window._tcAnimOpenTimer);
+    clearTimeout(window._tcPostOpenRenderTimer);
+
+    // 1. Instant 0ms tactile row highlight (no full sidebar rebuild yet)
+    const listEl = document.getElementById("chat-list");
+    if (listEl) {
+      listEl.querySelectorAll(".chat-item.active").forEach((row) => {
+        if (row.getAttribute("data-chat-id") !== targetId) row.classList.remove("active");
+      });
+      const safeSel = targetId.replace(/"/g, '\"');
+      const nextRow = listEl.querySelector(`.chat-item[data-chat-id="${safeSel}"]`);
+      if (nextRow) {
+        nextRow.classList.add("active");
+        const badge = nextRow.querySelector(".unread-badge");
+        if (badge) badge.remove();
+      }
+    }
+
+    // 2. Select chat & update header + messages BEFORE showing/sliding (zero old-chat flash)
     Store.selectChat(chatId);
+    renderActiveChatPreview();
     if (els.emptyState) els.emptyState.classList.add("hidden");
     if (els.activeChatShell) els.activeChatShell.classList.remove("hidden");
-    els.app.classList.add("mobile-chat-open");
 
-    requestAnimationFrame(() => {
-      renderAll();
-      if (typeof window.onChatOpened === "function") {
-        window.onChatOpened(chatId);
+    if (typeof window.onChatOpened === "function") {
+      window.onChatOpened(chatId);
+    }
+
+    if (isMobile) {
+      // Promote layers, wait 1 frame for rasterization, then run pure 60fps GPU slide
+      window._tcAnimatingOpen = true;
+      window._tcAnimOpenEndAt = Date.now() + 250;
+      if (els.app) els.app.classList.add("tc-opening-chat");
+
+      window._tcOpenSlideRaf = requestAnimationFrame(() => {
+        window._tcOpenSlideRaf = 0;
+        if (String(Store.getState().activeChatId) === targetId && els.app) {
+          els.app.classList.add("mobile-chat-open");
+        }
+      });
+
+      window._tcAnimOpenTimer = setTimeout(() => {
+        window._tcAnimatingOpen = false;
+        window._tcAnimOpenEndAt = 0;
+        if (els.app) els.app.classList.remove("tc-opening-chat");
+        if (searchWasOpen) {
+          renderAll();
+        } else {
+          renderFolders();
+          renderChatList();
+        }
+      }, 260);
+    } else {
+      // Desktop: crisp GPU glide-in on messages when opening or switching chat
+      window._tcAnimatingOpen = false;
+      window._tcAnimOpenEndAt = 0;
+      if (els.app) els.app.classList.add("mobile-chat-open");
+
+      const msgBox = document.getElementById("messages-container");
+      if (msgBox && (prevActiveId !== targetId || !prevActiveId)) {
+        msgBox.classList.remove("tc-chat-entering");
+        void msgBox.offsetWidth;
+        msgBox.classList.add("tc-chat-entering");
+        clearTimeout(window._tcMsgEnterTimer);
+        window._tcMsgEnterTimer = setTimeout(() => {
+          msgBox.classList.remove("tc-chat-entering");
+        }, 190);
       }
-    });
+
+      window._tcPostOpenRenderTimer = setTimeout(() => {
+        if (searchWasOpen) {
+          renderAll();
+        } else {
+          renderFolders();
+          renderChatList();
+        }
+      }, 90);
+    }
   }
 
   // ==================== CONTEXT MENU (RIGHT-CLICK / LONG-PRESS) ====================

@@ -287,6 +287,11 @@
 
     try {
       const res = await api(`/api/chats/${cid}/messages?limit=50`);
+      /* TC_WAIT_SLIDE_V153 */
+      if (window.innerWidth <= 768 && window._tcAnimatingOpen && window._tcAnimOpenEndAt) {
+        const waitMs = Math.min(260, window._tcAnimOpenEndAt - Date.now());
+        if (waitMs > 12) await new Promise((r) => setTimeout(r, waitMs));
+      }
       _inFlightMsgLoad.delete(cid);
       const chat = Store.getChatById(cid);
       if (!chat) return;
