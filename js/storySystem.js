@@ -252,9 +252,25 @@
       pillWrap = document.createElement("div");
       pillWrap.id = "tc-hdr-stories-pill";
       pillWrap.className = "tc-hdr-stories-pill";
-      const actions = header.querySelector(".sidebar-header-actions, .header-actions");
-      if (actions) header.insertBefore(pillWrap, actions);
-      else header.appendChild(pillWrap);
+      /* TC_HDR_STORIES_POS_V155 */
+      const kids = Array.from(header.children);
+      const titleEl = kids.find((el) => {
+        if (el.querySelector("input, button")) return false;
+        const txt = (el.textContent || "").trim();
+        return /teleclone|helligram/i.test(txt) && txt.length < 40;
+      });
+      if (titleEl) {
+        titleEl.insertAdjacentElement("afterend", pillWrap);
+      } else {
+        const rightCtrl = kids.find(
+          (el) =>
+            (el.matches("button, .icon-btn, .sidebar-header-actions, .header-actions, .sidebar-actions") ||
+              el.querySelector("button, .icon-btn")) &&
+            !/menu|drawer|hamburger/i.test((el.id || "") + " " + (el.className || ""))
+        );
+        if (rightCtrl) header.insertBefore(pillWrap, rightCtrl);
+        else header.appendChild(pillWrap);
+      }
 
       pillWrap.addEventListener("click", (e) => {
         const addBtn = e.target.closest("[data-hdr-story-add]");
