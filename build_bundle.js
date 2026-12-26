@@ -47,6 +47,7 @@ const JS_FILES = [
   "js/channelPro.js",
   "js/channelSystem.js",
   "js/storySystem.js",
+  "js/videoCallZoomFix.js",
   "js/groupSystem.js",
   "js/photoCropper.js",
   "js/videoEditor.js",

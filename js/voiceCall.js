@@ -286,7 +286,7 @@
     }
 
     const attempts = [
-      { facingMode: facingMode || "user", width: { ideal: 720 }, height: { ideal: 1280 } },
+      { facingMode: facingMode || "user", width: { ideal: 960 }, height: { ideal: 720 } },
       { facingMode: facingMode || "user" },
       true
     ];
@@ -768,7 +768,7 @@
       let newStream;
       try {
         newStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { exact: nextMode }, width: { ideal: 720 }, height: { ideal: 1280 } },
+          video: { facingMode: { exact: nextMode }, width: { ideal: 960 }, height: { ideal: 720 } },
           audio: false
         });
       } catch (_) {
